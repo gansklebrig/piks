@@ -499,7 +499,7 @@ object Einzelheiten {
         if (ex != null && ex.kamera.isNotEmpty()) b.dazu(a.zeile(R.drawable.ic_kamera, ex.kamera, ex.werte))
         val ort = i.ort
         if (i.lat != null && i.lon != null) b.zeile(R.drawable.ic_ort, ort.ifEmpty { "Aufnahmeort" }, "Auf der Karte zeigen") { a.schichtAuf(Karte(a, i.lat, i.lon)) }
-        b.zeile(R.drawable.ic_ordner, m.pfad.split('/').joinToString(" / ") { Ordner.schoen(it) }.ifEmpty { "Hauptordner" }, "Ordner öffnen") { a.ordnerOeffnen(m.pfad) }
+        b.zeile(R.drawable.ic_ordner, m.pfad.split('/').let { t -> if (t.size > 1 && t[0] in setOf("DCIM", "Pictures", "Movies")) t.drop(1) else t }.joinToString(" / ") { Ordner.schoen(it) }.ifEmpty { "Hauptordner" }, "Ordner öffnen") { a.ordnerOeffnen(m.pfad) }
         val al = Lager.alben.filter { it.regel == null && (Lager.albumInhalt[it.id]?.contains(m.id) == true) }
         if (al.isNotEmpty()) b.zeile(R.drawable.ic_album, al.joinToString(", ") { it.name }, "In diesen Alben") { a.albumOeffnen(al[0]) }
         i.personen.forEach { p -> b.zeile(R.drawable.ic_person, p.name.ifEmpty { "Unbenannte Person" }, "Alle Bilder mit dieser Person") { a.personOeffnen(p) } }

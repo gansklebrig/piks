@@ -20,6 +20,7 @@ class Drehregler(c: Context) : View(c) {
     var gewechselt: (() -> Unit)? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var x0 = 0f; private var y0 = 0f; private var v0 = 0f; private var i0 = 0; private var bewegt = false; private var wahl = false; private var rest = 0
     init { isFocusable = true; vorlesen() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); vorlesen() }
     private fun vorlesen() { val w = werte.getOrNull(i) ?: return; contentDescription = "Drehregler ${w.name}: ${text(w)}" }
     private fun text(w: Wert): String { val v = wert; val t = if (w.schritt < 1f) String.format(java.util.Locale.GERMAN, "%.1f", v) else v.toInt().toString(); return (if (v > 0) "+" else "") + t + w.einheit }
     private val halten = Runnable { if (!bewegt && werte.size > 1) { wahl = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); invalidate() } }

@@ -96,6 +96,7 @@ def bestand():
     for i, n in enumerate(("obama.jpg", "obama2.jpg", "two_people.jpg", "biden.jpg")): run(f"curl -sSL -o {d}/kam/p{i}.jpg https://raw.githubusercontent.com/ageitgey/face_recognition/master/examples/{n}"); run(f"exiftool -q -overwrite_original '-DateTimeOriginal=2023:05:0{i+1} 12:00:00' {d}/kam/p{i}.jpg")
     run(f"convert {d}/kam/feuer1.jpg -rotate 90 {d}/sc/Screenshot_1.png"); run(f"convert -size 300x300 plasma:orange-black plasma:gold-black plasma:red-black -delay 30 -loop 0 {d}/wa/party.gif")
     run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30:duration=20 -f lavfi -i sine=frequency=330:duration=20 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time=2026-12-20T15:00:00Z {d}/kam/video.mp4", 120)
+    run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=320x180:rate=15:duration=240 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=2018-03-01T15:00:00Z {d}/kam/lang.mp4", 120)
     run(f"for i in $(seq 1 90); do convert {d}/kam/$(ls {d}/kam | grep jpg | sed -n \"$((i % 14 + 1))p\") -resize 500x -modulate $((70 + i % 50)) {d}/eig/e$i.jpg; exiftool -q -overwrite_original \"-DateTimeOriginal=202$((i % 6)):0$((i % 9 + 1)):1$((i % 9)) 10:00:00\" {d}/eig/e$i.jpg; done", 300)
     for a, b in (("kam", "DCIM/Camera"), ("wa", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"), ("sc", "Pictures/Screenshots"), ("eig", "Pictures/Urlaub")):
         adb(f"mkdir -p '\"/sdcard/{b}\"'"); run(f"adb push {d}/{a}/. '/sdcard/{b}/'", 240)
@@ -173,7 +174,7 @@ def main():
         tipp("Mehr", True); tipp("Zurück zum Original"); tipp("Zurücksetzen", True); time.sleep(1); erlauben(); time.sleep(1); neu(); return f"Farbigkeit {s:.3f}"
     @schritt("Video: Farben ändern und neu berechnen")
     def _():
-        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); mitte(); tipp("Pause", True, 5, muss=False); tipp("Bearbeiten", True); time.sleep(3); foto("A_video_kuerzen")
+        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3); foto("A_video_kuerzen")
         tipp("Farbe", True); foto("A_video_farbe"); filterwahl("Schwarzweiß"); foto("A_video_sw"); tipp("Speichern", True); time.sleep(3); foto("A_video_rechnet"); braucht("neues Video", 240); time.sleep(2)
         s, sp = saettigung("/sdcard/DCIM/Camera/*_bearbeitet*.mp4", True)
         if s > .03: raise RuntimeError(f"Video ist nicht schwarzweiß ({s:.3f})")
@@ -181,9 +182,10 @@ def main():
         neu(); return f"Farbigkeit {s:.3f}, {sp}"
     @schritt("Video: abspielen, kürzen")
     def _():
-        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); foto("A_video"); W, H = groesse(); adb(f"input tap {W//2} {int(H*.75)}"); time.sleep(1.5); foto("A_video_laeuft")
+        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); k = finde("Video ")   # das letzte = das lange von 2018
+        tippen(k[2]); time.sleep(1.5); foto("A_video"); W, H = groesse(); adb(f"input tap {W//2} {int(H*.75)}"); time.sleep(1.5); foto("A_video_laeuft")
         if da("Teilen", 1): raise RuntimeError("zweiter Tipp zeigt Knöpfe, statt das Video zu starten")
-        mitte(); braucht("Pause", 4); foto("A_video_knoepfe"); tipp("Pause", True); braucht("Weiter abspielen", 4); tipp("Bearbeiten", True); time.sleep(3); foto("A_schnitt")
+        mitte(); foto("A_video_knoepfe"); tipp("Pause", True, 20); braucht("Weiter abspielen", 10); zurueck(); time.sleep(1); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3); foto("A_schnitt")
         b = finde("Video-Ausschnitt")[2]; y = (b[1]+b[3])//2; adb(f"input swipe {b[0]+20} {y} {b[0]+(b[2]-b[0])//3} {y} 500"); time.sleep(.7); foto("A_schnitt2"); tipp("Einzelbild", True); braucht("Einzelbild gespeichert", 12); tipp("Speichern", True); braucht("neues Video", 25)
         f = adb("ls /sdcard/DCIM/Camera"); neu()
         if "gek" not in f: raise RuntimeError("gekürztes Video fehlt: " + f)

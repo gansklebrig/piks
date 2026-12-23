@@ -84,7 +84,7 @@ class FarbTafel(private val c: Context, private val f: Farbe, private val neu: (
             val r = c.chips(l, st) { dr.i = it }; dr.gewechselt = { chipMarkieren(r, dr.i) }; unten.removeAllViews(); unten.addView(r) }
         s.addView(c.chips(listOf("Alle Farben") + Farbe.FARBEN, welche) { welche = it; zeig() }); s.addView(unten); dr.geaendert = neu; zeig()
         s.addView(c.reglerZeile(dr, c.symbolText(R.drawable.ic_zuruecksetzen, "Diese auf 0") { if (welche == 0) f.ton.fill(0f) else for (i in 0..2) f.einzel[(welche - 1) * 3 + i] = 0f; dr.invalidate(); neu(true) },
-            c.symbolText(R.drawable.ic_undo, "Alles auf 0") { f.ton.fill(0f); f.einzel.fill(0f); dr.invalidate(); neu(true) }))
+            c.symbolText(R.drawable.ic_zu, "Alles auf 0") { f.ton.fill(0f); f.einzel.fill(0f); dr.invalidate(); neu(true) }))
     }
     fun filter(s: LinearLayout) {
         val z = LinearLayout(c).apply { setPadding(dp(16), dp(14), dp(16), dp(14)); Farbe.FILTER.forEachIndexed { i, x -> addView(Probe(i, x.first), LinearLayout.LayoutParams(dp(84), dp(128)).apply { marginEnd = dp(8) }) } }
