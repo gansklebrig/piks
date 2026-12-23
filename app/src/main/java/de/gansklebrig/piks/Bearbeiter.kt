@@ -131,7 +131,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         s.addView(LinearLayout(c).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), Rand.oben, dp(8), 0); minimumHeight = dp(52) + Rand.oben
             addView(c.text("Abbrechen", 16f).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { zurueck() } })
-            addView(View(c), lin(0, 1, 1f)); addView(zurueckKnopf); addView(View(c), lin(0, 1, 1f))
+            addView(View(c), lin(0, 1, 1f)); addView(zurueckKnopf); addView(c.symbol(R.drawable.ic_auto, "Zauberstab: automatisch verbessern", Stil.GOLD) { zaubern() }); addView(View(c), lin(0, 1, 1f))
             addView(sichern.apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { speichern() } })
         })
         s.addView(schau, lin(VOLL, 0, 1f)); s.addView(unten, lin(VOLL, INHALT))
@@ -156,6 +156,21 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
     private fun undo() { val j = verlauf.removeLastOrNull() ?: return; r.lies(j); letzter = j; schau.wahl = null; schau.nachgeben(); schau.faerben(); zeigeTeil(teil); knopfStand() }
     private fun knopfStand() { zurueckKnopf.alpha = if (verlauf.isEmpty()) .25f else 1f; zurueckKnopf.isEnabled = verlauf.isNotEmpty(); val g = r.json() != anfang; sichern.alpha = if (g) 1f else .4f; sichern.isEnabled = g }
 
+    /** Ein Tipp: Licht und Farben ausgleichen, schiefen Horizont gerade rücken. Der Pfeil nimmt es zurück. */
+    private fun zaubern() {
+        val b = bild ?: return; val a = context.act
+        Lager.io.execute {
+            val s = 200f / maxOf(b.width, b.height); val k = if (s < 1) Bitmap.createScaledBitmap(b, maxOf(1, (b.width * s).toInt()), maxOf(1, (b.height * s).toInt()), true) else b
+            val px = IntArray(k.width * k.height); k.getPixels(px, 0, k.width, 0, 0, k.width, k.height); val rat = Zauber.rat(px, k.width, k.height)
+            haupt.post {
+                if (!isAttachedToWindow) return@post
+                rat.auf(r.farbe); var gerade = 0f
+                if (rat.winkel != 0f && r.winkel == 0f) { gerade = Math.round(rat.winkel * 2) / 2f; val w = if (r.fh != r.fv) gerade else -gerade; r.umformen(b.width, b.height) { r.winkel = w } }
+                schau.faerben(); schau.invalidate(); merken(); zeigeTeil(teil)
+                Meldung.zeigen(a, "Licht und Farben verbessert" + (if (gerade != 0f) ", um ${String.format(java.util.Locale.GERMAN, "%.1f", Math.abs(gerade))}° gerade gerückt" else "") + ". Der Pfeil oben nimmt es zurück.", ms = 5000)
+            }
+        }
+    }
     // ---------- Werkzeuge ----------
     private fun zeigeTeil(t: Int) {
         teil = t; val c = context
@@ -178,6 +193,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
             3 -> tafel.filter(s)
             4 -> malen(s)
         }
+        if (t in 1..3 && !Einst.an(c, "tipp_vergleich", false)) { Einst.setze(c, "tipp_vergleich", true); Meldung.zeigen(c.act, "Leg den Finger aufs Bild und wische: links davon siehst du das Original.", ms = 6000) }
         schau.teilNeu()
     }
     private var malArt = 0; private var schriftArt = 0
@@ -238,7 +254,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
     // ---------- Bildfläche ----------
     private inner class Schau(c: Context) : View(c) {
         private val sicht = RectF(0f, 0f, 1f, 1f); private var anim: ValueAnimator? = null   // sichtbarer Ausschnitt (0..1 im Rahmen)
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var vergleich = false
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var vergleich = false; private var teiler = 0f
         private var griff = 0; private var lx = 0f; private var ly = 0f; private var strich: Rezept.Strich? = null
         private val a = RectF(); private var sperre: List<android.graphics.Rect> = emptyList()
         private var bunt: Bitmap? = null; private val maler = Faerber.Vorschau { b -> bunt = b; invalidate() }
@@ -259,7 +275,13 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
             val b = bild ?: return; val z = platz() ?: return; val (w, _) = masse()!!; val s = z.width() / w
             val sl = z.left + r.schnitt.left * z.width(); val st = z.top + r.schnitt.top * z.height(); val sr = z.left + r.schnitt.right * z.width(); val su = z.top + r.schnitt.bottom * z.height()
             c.save(); if (teil == 0) c.clipRect(z) else c.clipRect(z.left + sicht.left * z.width(), z.top + sicht.top * z.height(), z.left + sicht.right * z.width(), z.top + sicht.bottom * z.height())
-            c.translate(z.left, z.top); c.scale(s, s); r.malen(c, if (vergleich) b else bunt ?: b, vergleich); c.restore()
+            c.translate(z.left, z.top); c.scale(s, s); r.malen(c, bunt ?: b)
+            // Vorher/Nachher: links vom Finger das Original im selben Ausschnitt
+            if (vergleich) { c.save(); c.clipRect(-1e6f, -1e6f, (teiler - z.left) / s, 1e6f); r.malen(c, b, true); c.restore() }
+            c.restore()
+            if (vergleich) { val o = maxOf(0f, z.top + sicht.top * z.height()); val u = minOf(height.toFloat(), z.top + sicht.bottom * z.height()); p.style = Paint.Style.FILL; p.color = Stil.GOLD; c.drawRect(teiler - dpf(1f), o, teiler + dpf(1f), u, p)
+                p.typeface = Stil.schrift(context, 600); p.textSize = dpf(13f); p.setShadowLayer(dpf(3f), 0f, 0f, 0xE6000000.toInt())
+                p.textAlign = Paint.Align.RIGHT; if (teiler > dpf(70f)) c.drawText("Vorher", teiler - dpf(10f), o + dpf(24f), p); p.textAlign = Paint.Align.LEFT; if (teiler < width - dpf(80f)) c.drawText("Nachher", teiler + dpf(10f), o + dpf(24f), p); p.clearShadowLayer() }
             val ecken = if (teil != 0) emptyList() else { val g = dp(30); listOf(sl to st, sl to su, sr to st, sr to su).map { (x, y) -> android.graphics.Rect(x.toInt() - g, y.toInt() - g, x.toInt() + g, y.toInt() + g) } }
             if (ecken != sperre) { sperre = ecken; systemGestureExclusionRects = ecken }
             if (teil == 4 && malArt == 1) wahl?.let { t -> if (t in r.schriften) { val (b2, h2) = halb(t, z); c.save(); c.translate(z.left + t.x * z.width(), z.top + t.y * z.height()); c.rotate(t.winkel); p.style = Paint.Style.STROKE; p.color = Stil.GOLD; p.strokeWidth = dpf(1f); c.drawRect(-b2, -h2, b2, h2, p); c.restore() } }
@@ -280,7 +302,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val z = platz() ?: return true
             when (teil) { 0 -> schneiden(e, z); 4 -> if (malArt == 1) schreiben(e, z) else zeichnen(e, z)
-                else -> when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { vergleich = true; invalidate() }; MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { vergleich = false; invalidate() } } }
+                else -> when (e.actionMasked) { MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> { vergleich = true; teiler = e.x; parent?.requestDisallowInterceptTouchEvent(true); invalidate() }; MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { vergleich = false; invalidate() } } }
             return true
         }
         var wahl: Rezept.Schrift? = null; private var schonGewaehlt = false; private var bewegt = false; private var d0 = 0f; private var w0 = 0f; private var g0 = 0f; private var a0 = 0f

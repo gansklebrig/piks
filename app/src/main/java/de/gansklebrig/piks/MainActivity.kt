@@ -38,14 +38,14 @@ class MainActivity : Activity() {
             val t = i.getInsets(WindowInsets.Type.ime()).bottom; (schichten.lastOrNull() as? Blatt)?.tastaturRand(t)
             WindowInsets.CONSUMED
         }
-        Lager.hoerer += hoerer
+        Lager.hoerer += hoerer; Arbeit.hoerer += arbeitHoerer
         if (b != null && intent?.action == Rueckblick.AKTION) intent.action = Intent.ACTION_MAIN
         if (b == null) Thread { runCatching { Updater.aufraeumen(this) } }.start()
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("seite", blaetter?.seite ?: 0) }
-    override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; if (isFinishing) Analyse.halt() }
-    override fun onResume() { super.onResume(); if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
-    override fun onPause() { super.onPause(); schichten.forEach { (it as? Betrachter)?.pausieren() } }
+    override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; Arbeit.hoerer -= arbeitHoerer; if (isFinishing) Analyse.halt() }
+    override fun onResume() { super.onResume(); vorn = true; wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
+    override fun onPause() { super.onPause(); vorn = false; schichten.forEach { (it as? Betrachter)?.pausieren() } }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) tresorZu(); if (rechtDa()) Analyse.nachtsWeiter(this) }
 
     // ---------- Aufbau ----------
@@ -96,8 +96,17 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(n: Int, p: Array<String>, r: IntArray) {
         if (n == 1) { if (rechtDa()) aufbauen() else { abgelehnt = p.isNotEmpty() && !shouldShowRequestPermissionRationale(p[0]); rechtSeite() }
             if (Build.VERSION.SDK_INT >= 34 && !hat(Manifest.permission.READ_MEDIA_IMAGES) && hat(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)) Meldung.zeigen(this, "Piks sieht nur ausgewählte Bilder.", "Alle erlauben", 9000) { rechtFragen() } }
+        if (n == 4) { val t = nachAudio; nachAudio = null; if (r.firstOrNull() == PackageManager.PERMISSION_GRANTED) Lager.laden { t?.invoke() } else Meldung.zeigen(this, "Ohne die Erlaubnis kann Piks keine Musik zeigen.") }
         if (n == 2 && r.firstOrNull() == PackageManager.PERMISSION_GRANTED) Lager.laden { schichtAuf(AudioSeite(this)) } else if (n == 2) Meldung.zeigen(this, "Ohne die Erlaubnis kann Piks keine Musik zeigen.")
     }
+    private var nachAudio: (() -> Unit)? = null
+    /** Musik vom Handy braucht eine eigene Erlaubnis */
+    fun mitAudio(tun: () -> Unit) { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) { nachAudio = tun; requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 4) } else tun() }
+    /** Für die Fortschrittsanzeige langer Arbeiten; ohne die Erlaubnis laufen sie genauso, nur ohne Benachrichtigung */
+    fun notizRecht() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.POST_NOTIFICATIONS) && !Einst.an(this, "notiz_gefragt", false)) { Einst.setze(this, "notiz_gefragt", true); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5) } }
+    private var vorn = false
+    private val arbeitHoerer: (Arbeit.Stand) -> Unit = { arbeitZeigen() }
+    private fun arbeitZeigen() { val s = Arbeit.stand ?: return; if (s.laeuft || !vorn || isDestroyed) return; Arbeit.quittieren(); getSystemService(android.app.NotificationManager::class.java).cancel(8); Meldung.zeigen(this, s.text, ms = 9000); Lager.laden() }
     fun audioOeffnen() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 2) else schichtAuf(AudioSeite(this)) }
 
     // ---------- Von anderen Apps gerufen ----------

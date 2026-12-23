@@ -35,10 +35,18 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
         val s = c.spalte(); addView(s, rahmen())
         s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), Rand.oben, dp(8), 0)
             addView(c.text("Abbrechen", 16f).apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { zurueck() } })
-            addView(View(c), lin(0, 1, 1f)); addView(sichern.apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { speichern() } }) })
+            addView(View(c), lin(0, 1, 1f)); addView(c.symbol(R.drawable.ic_auto, "Zauberstab: automatisch verbessern", Stil.GOLD) { zaubern() }); addView(View(c), lin(0, 1, 1f)); addView(sichern.apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { speichern() } }) })
         val k = FrameLayout(c); k.addView(flaeche, rahmen(VOLL, VOLL, Gravity.CENTER)); s.addView(k, lin(VOLL, 0, 1f))
         k.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> passen() }
-        k.setOnClickListener { wechseln() }; k.contentDescription = "Video, antippen spielt ab oder hält an"
+        k.setOnClickListener { wechseln() }
+        // Vorher/Nachher: über das Bild wischen zeigt links vom Finger das Original
+        var x0 = 0f; var vergleich = false
+        k.setOnTouchListener { _, e -> when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { x0 = e.x; vergleich = false }
+            MotionEvent.ACTION_MOVE -> if (teil in 1..3 && dreh == 0 && (vergleich || Math.abs(e.x - x0) > dp(12))) { vergleich = true; schau?.teilen(((e.x - flaeche.left) / maxOf(1, flaeche.width)).coerceIn(0f, 1f)) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (vergleich) { schau?.teilen(-1f); vergleich = false; return@setOnTouchListener true } }
+            vergleich }
+        k.contentDescription = "Video, antippen spielt ab oder hält an"
         s.addView(unten); s.addView(View(c).apply { setBackgroundColor(Stil.LINIE) }, lin(VOLL, 1)); s.addView(reiter.apply { setPadding(dp(4), dp(4), dp(4), dp(4) + Rand.unten) })
         zeigeTeil(0)
         Thread { runCatching { Vorschau.lesen(m, 400)?.let { tafel.vorbereiten(it); haupt.post { tafel.filterNeu() } } } }.start()
@@ -65,6 +73,9 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
                 unten.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(6)); addView(spiel, lin(dp(110), INHALT)) }) }
         }
     }
+    private fun zaubern() { val a = context.act
+        Lager.io.execute { val rat = runCatching { val b0 = Vorschau.lesen(m, 200) ?: return@execute; val b = if (b0.config != Bitmap.Config.ARGB_8888) b0.copy(Bitmap.Config.ARGB_8888, false) else b0; val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); Zauber.rat(px, b.width, b.height) }.getOrNull() ?: return@execute
+            haupt.post { if (!isAttachedToWindow) return@post; rat.auf(farbe); schau?.faerben(farbe); zeigeTeil(teil); Meldung.zeigen(a, "Licht und Farben verbessert. Unter „Licht“ und „Farbe“ kannst du nachstellen.", ms = 5000) } } }
     private fun kurz(ms: Long) = if (ms < 10_000) String.format(java.util.Locale.GERMAN, "%.1f Sekunden", ms / 1000f) else dauer(ms)
     private fun tempoSetzen() { val s = sp ?: return; runCatching { s.playbackParams = android.media.PlaybackParams().setSpeed(tempo).setAudioFallbackMode(android.media.PlaybackParams.AUDIO_FALLBACK_MODE_MUTE) }; val v = if (tempo == 1f) 1f else 0f; s.setVolume(v, v) }
     private fun lichtspur() {

@@ -15,14 +15,18 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Zeigt, was schon in OneDrive liegt – nur lesend. „Gesichert“ gilt NUR bei gleicher Größe UND gleicher Prüfsumme;
+ * Zeigt, was schon in OneDrive liegt. „Gesichert“ gilt NUR bei gleicher Größe UND gleicher Prüfsumme;
  * im Zweifel gilt ein Bild als nicht gesichert. Anmeldung mit Gerätecode, Schlüssel verschlüsselt im Android-Schlüsselspeicher.
+ * Ab Werk liest Piks nur. Erst wenn der Nutzer „Hochladen erlauben“ wählt, darf es zusätzlich in den eigenen App-Ordner schreiben
+ * (Files.ReadWrite.AppFolder) – nirgends sonst. Piks löscht und überschreibt in OneDrive nie etwas.
  */
 object Wolke {
     private const val ID = "fb02b18f-1ec3-45cd-8b11-67953a4e34d4"   // dieselbe Registrierung wie „Doppelt weg“
     private const val AUTH = "https://login.microsoftonline.com/consumers/oauth2/v2.0"; private const val GRAPH = "https://graph.microsoft.com/v1.0"
-    private const val RECHT = "Files.Read offline_access"
-    class Fehler(s: String) : Exception(s)
+    private const val RECHT = "Files.Read offline_access"; private const val RECHT_SCHREIB = "Files.Read Files.ReadWrite.AppFolder offline_access"
+    private fun recht(c: Context) = if (p(c).getBoolean("schreiben", false)) RECHT_SCHREIB else RECHT
+    fun darfHochladen(c: Context) = probe || (p(c).contains("refresh") && p(c).getBoolean("schreiben", false))
+    class Fehler(s: String, val schluss: Boolean = false) : Exception(s)
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("wolke", Context.MODE_PRIVATE)
     fun angemeldet(c: Context) = probe || p(c).contains("refresh")
     fun zuletzt(c: Context) = if (probe) System.currentTimeMillis() - 120_000 else p(c).getLong("stand", 0)
@@ -53,14 +57,14 @@ object Wolke {
     } catch (e: java.io.IOException) { throw Fehler("Keine Verbindung zu Microsoft.") }
 
     class Code(val geraet: String, val code: String, val url: String, val takt: Int, val ablauf: Long)
-    fun code(): Code { val a = frage("$AUTH/devicecode", mapOf("client_id" to ID, "scope" to RECHT)); if (a.code != 200) throw Fehler("Microsoft gibt gerade keinen Code aus.")
+    fun code(schreiben: Boolean = false): Code { val a = frage("$AUTH/devicecode", mapOf("client_id" to ID, "scope" to if (schreiben) RECHT_SCHREIB else RECHT)); if (a.code != 200) throw Fehler("Microsoft gibt gerade keinen Code aus.")
         return Code(a.j.getString("device_code"), a.j.getString("user_code"), a.j.optString("verification_uri", "https://www.microsoft.com/link"), a.j.optInt("interval", 5), System.currentTimeMillis() + a.j.optInt("expires_in", 900) * 1000L) }
-    fun warten(c: Context, g: Code, ab: () -> Boolean): Boolean {
+    fun warten(c: Context, g: Code, schreiben: Boolean = false, ab: () -> Boolean): Boolean {
         var t = g.takt
         while (!ab() && System.currentTimeMillis() < g.ablauf) {
             Thread.sleep(t * 1000L); if (ab()) return false
             val a = try { frage("$AUTH/token", mapOf("grant_type" to "urn:ietf:params:oauth:grant-type:device_code", "client_id" to ID, "device_code" to g.geraet)) } catch (_: Fehler) { continue }
-            if (a.code == 200) { merken(c, a.j); return true }
+            if (a.code == 200) { p(c).edit().remove("delta").putBoolean("schreiben", schreiben).remove("ordner").apply(); merken(c, a.j); return true }   // neues Konto möglich: OneDrive beim nächsten Abgleich ganz neu lesen
             when (a.j.optString("error")) { "authorization_pending" -> {}; "slow_down" -> t += 5; else -> throw Fehler("Die Anmeldung hat nicht geklappt. Bitte nochmal versuchen.") }
         }
         return false
@@ -69,7 +73,7 @@ object Wolke {
     private fun token(c: Context): String {
         auf(p(c).getString("access", null))?.let { if (System.currentTimeMillis() < p(c).getLong("ablauf", 0)) return it }
         val r = auf(p(c).getString("refresh", null)) ?: throw Fehler("Bitte neu bei OneDrive anmelden.")
-        val a = frage("$AUTH/token", mapOf("grant_type" to "refresh_token", "client_id" to ID, "refresh_token" to r, "scope" to RECHT))
+        val a = frage("$AUTH/token", mapOf("grant_type" to "refresh_token", "client_id" to ID, "refresh_token" to r, "scope" to recht(c)))
         if (a.code != 200) { if (a.j.optString("error") == "invalid_grant") abmelden(c); throw Fehler("Bitte neu bei OneDrive anmelden.") }
         merken(c, a.j); return a.j.getString("access_token")
     }
@@ -123,17 +127,118 @@ object Wolke {
     fun sichere(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) == true }
     fun offene(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) != true }
 
-    fun anmelden(a: MainActivity, fertig: () -> Unit) {
+    // ---------- Hochladen ----------
+    private fun wort(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+    private fun senden(u: String, art: String, token: String?, json: String?, daten: ByteArray? = null, n: Int = 0, bereich: String? = null): Antwort = try {
+        val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 20000; c.readTimeout = 120000; c.requestMethod = art; token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+        if (json != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(json.toByteArray()) } }
+        if (daten != null) { c.doOutput = true; c.setFixedLengthStreamingMode(n); c.setRequestProperty("Content-Range", bereich); c.outputStream.use { it.write(daten, 0, n) } }
+        val k = c.responseCode; val t = (if (k < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""; val w = c.getHeaderField("Retry-After")?.toIntOrNull() ?: 0; c.disconnect()
+        Antwort(k, runCatching { JSONObject(t) }.getOrDefault(JSONObject()), w)
+    } catch (e: java.io.IOException) { Antwort(-1, JSONObject(), 0) }
+    /** Wo Hochgeladenes landet, z. B. „Apps/Doppelt weg/Piks“ (der Ordner gehört der gemeinsamen Anmeldung beider Apps). Hintergrund-Thread. */
+    fun zielOrdner(c: Context): String {
+        p(c).getString("ordner", null)?.let { return it }
+        if (probe) return "Apps/Piks"
+        val a = runCatching { senden("$GRAPH/me/drive/special/approot?\$select=name,parentReference", "GET", token(c), null) }.getOrNull()
+        if (a == null || a.code != 200) return "Apps (eigener Ordner von Piks)"
+        val o = (a.j.optJSONObject("parentReference")?.optString("path", "") ?: "").substringAfter("root:", "").trim('/'); val s = listOf(o, a.j.optString("name"), "Piks").filter { it.isNotEmpty() }.joinToString("/")
+        p(c).edit().putString("ordner", s).apply(); return s
+    }
+    private fun gemessen(c: Context): Boolean { val m = c.getSystemService(android.net.ConnectivityManager::class.java); val n = m.activeNetwork ?: return true; return m.getNetworkCapabilities(n)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true }
+
+    /**
+     * Lädt in den App-Ordner hoch (Unterordner je Jahr) und prüft jede Datei danach: Größe UND Prüfsumme müssen stimmen, sonst gilt sie nicht als gesichert.
+     * Was mit gleichem Inhalt schon irgendwo in OneDrive liegt, wird übersprungen. Liefert den Schlusssatz. Eigener Thread.
+     */
+    fun hochladen(c0: Context, l: List<Medium>, nurWlan: Boolean, melde: (String, Float) -> Unit, abbruch: () -> Boolean): String {
+        val c = c0.applicationContext; val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var vorbei = 0L; var gut = 0; var schon = 0; var schlecht = 0; var grund: String? = null; val neu = HashSet<Long>()
+        if (probe) { for ((i, m) in l.withIndex()) { if (abbruch()) break; melde("${i + 1} von ${l.size}: ${m.name}", i.toFloat() / l.size); Thread.sleep(120); neu += m.id; gut++ } }
+        else {
+            val bekannt = HashSet<String>(); runCatching { liste(c).forEachLine { val i = it.indexOf('\t'); if (i > 0) bekannt += it.substring(i + 1) } }
+            for ((i, m) in l.withIndex()) {
+                if (abbruch()) break
+                var gewartet = 0; while (nurWlan && gemessen(c) && !abbruch()) { melde("Wartet auf WLAN", vorbei.toFloat() / gesamt); Thread.sleep(5000); if (++gewartet > 720) { grund = "Kein WLAN gefunden."; break } }
+                if (grund != null || abbruch()) break
+                val kopf = "${i + 1} von ${l.size}: ${m.name}"; melde(kopf, vorbei.toFloat() / gesamt)
+                val e = runCatching { eine(c, m, bekannt, abbruch) { b -> melde(kopf, (vorbei + b).toFloat() / gesamt) } }
+                val x = e.exceptionOrNull()
+                if (x is InterruptedException) break
+                if (x == null) { if (e.getOrThrow()) gut++ else schon++; neu += m.id } else { schlecht++; android.util.Log.w("piks", "Hochladen ${m.name}: ${x.message}"); grund = (x as? Fehler)?.message ?: "Eine Datei ließ sich nicht hochladen."; if ((x as? Fehler)?.schluss == true) break }
+                vorbei += m.groesse
+            }
+        }
+        if (neu.isNotEmpty()) { val g = HashSet(gesichert ?: emptySet()); g += neu; gesichert = g; geprueft = geprueft + neu; val alle = Lager.alle.size; status = "${zahl(g.count { Lager.nachId.containsKey(it) })} von ${zahl(alle)} in OneDrive gesichert"
+            if (!probe) p(c).edit().putStringSet("gut", g.mapTo(HashSet()) { it.toString() }).putString("status", status).apply(); Lager.neu() }
+        val s = StringBuilder(); if (gut > 0) s.append(if (gut == 1) "1 Datei hochgeladen und geprüft" else "${zahl(gut)} Dateien hochgeladen und geprüft"); if (schon > 0) s.append(if (s.isEmpty()) "" else ", ").append(if (schon == 1) "1 lag schon in OneDrive" else "${zahl(schon)} lagen schon in OneDrive")
+        if (schlecht > 0) s.append(if (s.isEmpty()) "" else ". ").append(if (schlecht == 1) "1 Datei ging nicht" else "${zahl(schlecht)} gingen nicht").append(grund?.let { ": $it" } ?: "") else if (grund != null) s.append(if (s.isEmpty()) "" else ". ").append(grund)
+        if (abbruch()) s.append(if (s.isEmpty()) "Abgebrochen" else ". Abgebrochen")
+        return s.toString().ifEmpty { "Nichts hochzuladen." }
+    }
+    /** true = hochgeladen, false = lag schon da. Wirft, wenn es nicht ging oder die Gegenprobe nicht stimmt. */
+    private fun eine(c: Context, m: Medium, bekannt: HashSet<String>, abbruch: () -> Boolean, fort: (Long) -> Unit): Boolean {
+        if (m.groesse <= 0 || m.datei != null) throw Fehler("Diese Datei lässt sich nicht hochladen.")
+        val h = summe(c, m) ?: throw Fehler("Eine Datei ließ sich nicht lesen.")
+        if ("$h|${m.groesse}" in bekannt) return false
+        val name = m.name.replace(Regex("[\"*:<>?/\\\\|]"), "_").trim().trimEnd('.').ifEmpty { "Datei" }
+        val u = "$GRAPH/me/drive/special/approot:/Piks/${Tag.jahr(m.datum)}/${wort(name)}:/createUploadSession"; var a: Antwort; var v = 0
+        while (true) {
+            a = senden(u, "POST", token(c), "{\"item\":{\"@microsoft.graph.conflictBehavior\":\"rename\"}}")
+            if (a.code == 200) break
+            if (abbruch()) throw InterruptedException("abgebrochen")
+            when { a.code == 401 && v++ < 2 -> p(c).edit().remove("access").apply()
+                a.code == 401 || a.code == 403 -> throw Fehler("OneDrive erlaubt Piks das Hochladen nicht. Bitte „Hochladen erlauben“ noch einmal wählen.", true)
+                a.code == 507 -> throw Fehler("Dein OneDrive ist voll.", true)
+                (a.code == 429 || a.code >= 500 || a.code == -1) && v++ < 6 -> Thread.sleep(maxOf(a.warten, 4) * 1000L)
+                a.code == -1 -> throw Fehler("Keine Verbindung zu OneDrive.", true)
+                else -> throw Fehler("OneDrive meldet Fehler ${a.code}.") }
+        }
+        val ziel = a.j.optString("uploadUrl"); if (ziel.isEmpty()) throw Fehler("OneDrive hat das Hochladen nicht angenommen.")
+        var fertig: JSONObject? = null
+        try {
+            val stueck = 320 * 1024 * 16; val b = ByteArray(stueck); var pos = 0L
+            c.contentResolver.openInputStream(Exif.original(c, m))!!.use { ein ->
+                while (pos < m.groesse) {
+                    var n = 0; while (n < stueck) { val k = ein.read(b, n, stueck - n); if (k < 0) break; n += k }
+                    if (n == 0 || pos + n > m.groesse) throw Fehler("Eine Datei hat sich beim Hochladen geändert.")
+                    var w = 0
+                    while (true) {
+                        if (abbruch()) throw InterruptedException("abgebrochen")
+                        val r = senden(ziel, "PUT", null, null, b, n, "bytes $pos-${pos + n - 1}/${m.groesse}")
+                        if (r.code == 202) break
+                        if (r.code == 200 || r.code == 201) { fertig = r.j; break }
+                        if ((r.code == -1 || r.code == 429 || r.code >= 500) && w++ < 6) { Thread.sleep(maxOf(r.warten, 3 * w) * 1000L); continue }
+                        throw Fehler(if (r.code == 507) "Dein OneDrive ist voll." else if (r.code == -1) "Die Verbindung ist abgebrochen." else "OneDrive meldet Fehler ${r.code}.", r.code == 507 || r.code == -1)
+                    }
+                    pos += n; fort(pos)
+                }
+            }
+            val j = fertig ?: throw Fehler("OneDrive hat die Datei nicht bestätigt.")
+            val hh = j.optJSONObject("file")?.optJSONObject("hashes")?.optString("quickXorHash", "") ?: ""
+            if (j.optLong("size", -1) != m.groesse || hh != h) throw Fehler("Bei einer Datei stimmt die Prüfsumme in OneDrive nicht. Sie gilt nicht als gesichert.")
+            bekannt += "$h|${m.groesse}"; val id = j.optString("id"); if (id.isNotEmpty()) runCatching { liste(c).appendText("$id\t$h|${m.groesse}\n") }
+            return true
+        } finally { if (fertig == null) runCatching { senden(ziel, "DELETE", null, null) } }   // angefangenes Hochladen bei OneDrive wieder freigeben
+    }
+    /** Startet das Hochladen als Arbeit im Hintergrund. */
+    fun hochladenStart(a: MainActivity, l: List<Medium>, nurWlan: Boolean) {
+        if (l.isEmpty()) { Meldung.zeigen(a, "Es fehlt nichts in OneDrive."); return }
+        a.notizRecht(); val app = a.applicationContext
+        if (!Arbeit.start(a, "Hochladen nach OneDrive", Arbeit.DATEN) { melde, ab -> hochladen(app, l, nurWlan, melde, ab) }) Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten.")
+        else Meldung.zeigen(a, "Das Hochladen läuft, auch wenn du Piks verlässt.", ms = 5000)
+    }
+
+    fun anmelden(a: MainActivity, schreiben: Boolean = false, fertig: () -> Unit) {
         Meldung.zeigen(a, "Einen Moment …", ms = 8000)
         Thread {
-            val r = runCatching { code() }
+            val r = runCatching { code(schreiben) }
             haupt.post {
                 val g = r.getOrNull() ?: run { Meldung.zeigen(a, r.exceptionOrNull()?.message ?: "Das ging nicht."); return@post }
                 var ab = false
-                val b = Blatt(a) { ab = true }.titel("Mit OneDrive verbinden", "Tippe auf „Anmeldeseite öffnen“ und gib dort diesen Code ein. Er ist schon kopiert. Piks darf danach nur lesen, nichts ändern oder löschen.")
+                val b = Blatt(a) { ab = true }.titel(if (schreiben) "Hochladen erlauben" else "Mit OneDrive verbinden", "Tippe auf „Anmeldeseite öffnen“ und gib dort diesen Code ein. Er ist schon kopiert. " + if (schreiben) "Piks darf danach in seinen eigenen Ordner hochladen. Alles andere in OneDrive kann es weiter nur lesen." else "Piks darf danach nur lesen, nichts ändern oder löschen.")
                 b.dazu(a.text(g.code, 32f, Stil.GOLD, 600).apply { gravity = android.view.Gravity.CENTER; letterSpacing = .12f; setPadding(0, a.dp(12), 0, a.dp(4)) })
                 b.dazu(a.knopf("Anmeldeseite öffnen", true) { a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Code", g.code)); runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(g.url))) } }, lin().apply { setMargins(a.dp(20), a.dp(12), a.dp(20), a.dp(8)) }).zeigen()
-                Thread { val e = runCatching { warten(a, g) { ab } }; haupt.post { if (e.getOrDefault(false)) { b.schliessen(); fertig(); Meldung.zeigen(a, "Mit OneDrive verbunden. Der Abgleich läuft.") } else e.exceptionOrNull()?.let { b.schliessen(); Meldung.zeigen(a, it.message ?: "Das ging nicht.") } } }.start()
+                Thread { val e = runCatching { warten(a, g, schreiben) { ab } }; haupt.post { if (e.getOrDefault(false)) { b.schliessen(); fertig(); Meldung.zeigen(a, if (schreiben) "Hochladen ist erlaubt. Der Abgleich läuft." else "Mit OneDrive verbunden. Der Abgleich läuft.") } else e.exceptionOrNull()?.let { b.schliessen(); Meldung.zeigen(a, it.message ?: "Das ging nicht.") } } }.start()
             }
         }.start()
     }
@@ -149,12 +254,12 @@ class WolkeSeite(c: Context) : android.widget.FrameLayout(c), Schicht {
         r.addView(android.widget.ScrollView(c).apply { addView(s) }, lin(VOLL, 0, 1f)); Wolke.bereit(c); bauen()
     }
     private fun bauen() {
-        val c = context; val a = c.act; s.removeAllViews(); s.setPadding(0, 0, 0, Rand.unten + dp(24)); standText = null
+        val c = context; val a = c.act; s.removeAllViews(); s.setPadding(0, 0, 0, Rand.unten + dp(24)); standText = null; lauf = null
         fun absatz(t: String) = s.addView(c.text(t, 15.5f, Stil.MATT).apply { setPadding(dp(20), dp(4), dp(20), dp(12)); setLineSpacing(0f, 1.2f) })
         if (!Wolke.angemeldet(c)) {
             absatz("Piks zeigt dir, welche Bilder und Videos schon in deinem OneDrive liegen und welche noch nicht.")
             absatz("Verglichen wird der Inhalt, nicht der Name: Als gesichert gilt nur, was dort in gleicher Größe und mit gleicher Prüfsumme liegt. Im Zweifel gilt ein Bild als nicht gesichert.")
-            absatz("Piks darf in OneDrive nur lesen. Es kann dort nichts ändern, löschen oder hochladen.")
+            absatz("Piks darf in OneDrive erst einmal nur lesen. Hochladen kannst du später eigens erlauben; geändert oder gelöscht wird dort nie etwas.")
             s.addView(c.knopf("Mit OneDrive verbinden", true) { Wolke.anmelden(a) { if (!weg) { bauen(); abgleich() } } }, lin(VOLL, dp(54)).apply { setMargins(dp(20), dp(8), dp(20), 0) }); return
         }
         val of = Wolke.offene(); val si = Wolke.sichere(); val nie = Wolke.zuletzt(c) == 0L
@@ -163,11 +268,30 @@ class WolkeSeite(c: Context) : android.widget.FrameLayout(c), Schicht {
         s.addView(c.zeile(R.drawable.ic_wolke, "Noch nicht gesichert", if (of.isEmpty()) "Alles ist in OneDrive" else bytes(of.sumOf { it.groesse }), zahl(of.size)) { if (of.isNotEmpty()) a.schichtAuf(RasterSeite(c, "Nicht in OneDrive", { Wolke.offene() })) })
         s.addView(c.zeile(R.drawable.ic_haken, "In OneDrive gesichert", if (si.isEmpty()) "" else bytes(si.sumOf { it.groesse }) + " belegen sie am Handy", zahl(si.size)) { if (si.isNotEmpty()) gesichertOeffnen() })
         s.addView(c.zeile(R.drawable.ic_drehen, "Neu abgleichen", "Piks gleicht auch von selbst einmal am Tag ab") { abgleich() })
+        s.addView(c.bereich("Hochladen"))
+        val ar = Arbeit.stand
+        if (ar != null && ar.laeuft && Arbeit.art == Arbeit.DATEN) { lauf = c.zeile(R.drawable.ic_hoch, "Hochladen läuft", ar.text, "Abbrechen", Stil.GOLD) { Arbeit.abbrechen() }; s.addView(lauf) }
+        else if (!Wolke.darfHochladen(c)) s.addView(c.zeile(R.drawable.ic_hoch, "Hochladen erlauben", "Dann kann Piks Fehlendes selbst sichern") {
+            Blatt(c).titel("Hochladen erlauben?", "Piks bekommt dann einen eigenen Ordner in deinem OneDrive und darf nur dorthin hochladen. Jede Datei wird danach mit Prüfsumme gegengeprüft. Piks ändert und löscht in OneDrive nichts. Du meldest dich dafür noch einmal an.").knoepfe("Erlauben") { Wolke.anmelden(a, true) { if (!weg) { bauen(); abgleich() } } }.zeigen() })
+        else s.addView(c.zeile(R.drawable.ic_hoch, "Fehlendes hochladen", if (of.isEmpty()) "Es fehlt nichts" else "${zahl(of.size)} Dateien, " + bytes(of.sumOf { it.groesse })) { if (of.isEmpty()) Meldung.zeigen(a, "Alles ist schon in OneDrive.") else hochFragen(of) })
         s.addView(c.bereich("Anzeige"))
         s.addView(c.schalter("Im Raster markieren, was noch fehlt", "Kleine durchgestrichene Wolke oben links am Bild", Wolke.marke) { Wolke.markeSetzen(c, it); Lager.neu() })
         s.addView(c.text("Im Vollbild steht der Stand unter „Details“.", 13.5f, Stil.MATT).apply { setPadding(dp(20), dp(2), dp(20), dp(8)) })
         s.addView(c.bereich("Konto"))
         s.addView(c.zeile(null, "Von OneDrive abmelden", "Deine Dateien dort bleiben unberührt") { Wolke.abmelden(c); bauen(); Lager.neu() })
+    }
+    private var lauf: android.widget.LinearLayout? = null
+    private val arbeit: (Arbeit.Stand) -> Unit = { st -> if (!weg) { if (!st.laeuft) bauen() else if (lauf?.parent != null) lauf?.findViewWithTag<android.widget.TextView>("z")?.text = st.text else if (Arbeit.art == Arbeit.DATEN) bauen() } }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Arbeit.hoerer += arbeit }
+    private fun hochFragen(of: List<Medium>) {
+        val c = context; val a = c.act; var wlan = Einst.an(c, "hoch_wlan", true); val fotos = of.filter { it.art == BILD }
+        val b = Blatt(c).titel("Nach OneDrive hochladen", "Piks prüft jede Datei danach mit Prüfsumme. In OneDrive wird nichts überschrieben oder gelöscht.")
+        val wo = c.text("Ziel: wird nachgesehen …", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(6)) }; b.dazu(wo)
+        Thread { val o = Wolke.zielOrdner(c); haupt.post { wo.text = "Ziel in OneDrive: $o, ein Ordner je Jahr" } }.start()
+        b.dazu(c.schalter("Nur im WLAN", "Unterwegs wartet Piks, statt mobile Daten zu verbrauchen", wlan) { wlan = it; Einst.setze(c, "hoch_wlan", it) })
+        b.zeile(R.drawable.ic_hoch, "Alles Fehlende", "${zahl(of.size)} Dateien, " + bytes(of.sumOf { it.groesse })) { Wolke.hochladenStart(a, of, wlan); haupt.post { bauen() } }
+        if (fotos.isNotEmpty() && fotos.size < of.size) b.zeile(R.drawable.ic_bild, "Nur Fotos", "${zahl(fotos.size)} Dateien, " + bytes(fotos.sumOf { it.groesse })) { Wolke.hochladenStart(a, fotos, wlan); haupt.post { bauen() } }
+        b.zeigen()
     }
     private fun abgleich() { val a = context.act; if (Wolke.laeuft) { Meldung.zeigen(a, "Der Abgleich läuft schon."); return }
         Wolke.abgleichen(a, { if (!weg) standText?.text = Wolke.status }) { f -> if (!weg) { bauen(); Meldung.zeigen(a, f ?: Wolke.status) } }; standText?.text = "Der Abgleich läuft …" }
@@ -179,6 +303,6 @@ class WolkeSeite(c: Context) : android.widget.FrameLayout(c), Schicht {
         Meldung.zeigen(a, "Piks prüft erst den aktuellen Stand in OneDrive …", ms = 20000); Wolke.abgleichen(a, {}) { f -> if (!weg) { bauen(); if (f == null) auf() else Meldung.zeigen(a, f) } }
     }
     override fun datenNeu() { if (!weg) bauen() }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; Arbeit.hoerer -= arbeit }
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
 }

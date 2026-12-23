@@ -43,12 +43,12 @@ class GlMaler(ziel: Surface) {
     }
     fun faerben(f: Farbe) { farbe = f; val n = Farbe.N; val b = Bitmap.createBitmap(f.tabelle(), n * n, n, Bitmap.Config.ARGB_8888); GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[1]); GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); b.recycle() }
     /** w×h = Ausgabe, bw×bh = Größe des Videobilds, wie man es sieht */
-    fun male(w: Int, h: Int, bw: Int, bh: Int, zeitNs: Long = -1, neuesBild: Boolean = true) {
+    fun male(w: Int, h: Int, bw: Int, bh: Int, zeitNs: Long = -1, neuesBild: Boolean = true, teiler: Float = -1f) {
         if (neuesBild) eingang.updateTexImage(); eingang.getTransformMatrix(st); GLES20.glViewport(0, 0, w, h); GLES20.glUseProgram(prog)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex[0]); GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[1])
         fun u(n: String) = GLES20.glGetUniformLocation(prog, n)
         GLES20.glUniform1i(u("bild"), 0); GLES20.glUniform1i(u("lut"), 1); GLES20.glUniformMatrix4fv(u("st"), 1, false, st, 0); val o = maxOf(1f, maxOf(bw, bh) / 1800f); GLES20.glUniform2f(u("schritt"), o / bw, o / bh); GLES20.glUniform2f(u("mass"), bw.toFloat(), bh.toFloat())
-        val s = farbe.licht[Farbe.SCHAERFE] / 50f; GLES20.glUniform1f(u("schaerfe"), if (s > 0) s * 1.3f / 4 else s * .8f / 4); GLES20.glUniform1f(u("rand"), farbe.licht[Farbe.RAND] / 50f)
+        val s = farbe.licht[Farbe.SCHAERFE] / 50f; GLES20.glUniform1f(u("schaerfe"), if (s > 0) s * 1.3f / 4 else s * .8f / 4); GLES20.glUniform1f(u("rand"), farbe.licht[Farbe.RAND] / 50f); GLES20.glUniform1f(u("teiler"), teiler)
         val a = GLES20.glGetAttribLocation(prog, "ecke"); GLES20.glEnableVertexAttribArray(a); GLES20.glVertexAttribPointer(a, 2, GLES20.GL_FLOAT, false, 0, ecken); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         if (zeitNs >= 0) EGLExt.eglPresentationTimeANDROID(dis, fl, zeitNs); EGL14.eglSwapBuffers(dis, fl)
     }
@@ -58,21 +58,24 @@ class GlMaler(ziel: Surface) {
         private const val ECK = "attribute vec2 ecke; uniform mat4 st; varying vec2 roh; void main(){ roh = ecke * .5 + .5; gl_Position = vec4(ecke, 0., 1.); }"
         // dieselbe Rechnung wie Tabelle.anwenden, Tabelle.schaerfen und der Rand in Rezept.malen
         private const val PUNKT = """#extension GL_OES_EGL_image_external : require
-precision highp float; uniform samplerExternalOES bild; uniform sampler2D lut; uniform highp mat4 st; uniform vec2 schritt; uniform vec2 mass; uniform float schaerfe; uniform float rand; varying vec2 roh;
+precision highp float; uniform samplerExternalOES bild; uniform sampler2D lut; uniform highp mat4 st; uniform vec2 schritt; uniform vec2 mass; uniform float schaerfe; uniform float rand; uniform float teiler; varying vec2 roh;
 vec3 tab(vec3 c){ c = clamp(c, 0., 1.); float b = c.b * 32.; float s = min(floor(b), 31.); float x = (c.r * 32. + .5) / 1089.; float y = (c.g * 32. + .5) / 33.; return mix(texture2D(lut, vec2(x + s / 33., y)).rgb, texture2D(lut, vec2(x + (s + 1.) / 33., y)).rgb, b - s); }
 vec3 hol(vec2 p){ return tab(texture2D(bild, (st * vec4(clamp(p, 0., 1.), 0., 1.)).xy).rgb); }
 void main(){ vec3 c = hol(roh); if (schaerfe != 0.) c += (c * 4. - hol(roh + vec2(schritt.x, 0.)) - hol(roh - vec2(schritt.x, 0.)) - hol(roh + vec2(0., schritt.y)) - hol(roh - vec2(0., schritt.y))) * schaerfe;
  if (rand != 0.) { float d = length((roh - .5) * mass) / (length(mass) * .525); c = mix(c, vec3(rand > 0. ? 0. : 1.), clamp((d - .45) / .55, 0., 1.) * abs(rand) * .843); }
+ if (roh.x < teiler) c = texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb; else if (roh.x < teiler + .004) c = vec3(.79, .64, .29);
  gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }"""
     }
 }
 
 /** Videovorschau mit Farben: nimmt die Bilder des Abspielers und zeigt sie gefärbt. */
 class VideoSchau(ziel: SurfaceTexture, private var w: Int, private var h: Int, private val bw: Int, private val bh: Int, farbe: Farbe, bereit: (Surface) -> Unit, fehler: () -> Unit) {
-    private val faden = HandlerThread("videoschau").apply { start() }; private val hd = Handler(faden.looper); private var m: GlMaler? = null; private var aus: Surface? = null; private var schon = false; @Volatile private var wunsch: Farbe? = null
-    init { val f = farbe.kopie(); hd.post { runCatching { aus = Surface(ziel); val g = GlMaler(aus!!); m = g; g.faerben(f); g.eingang.setOnFrameAvailableListener({ schon = true; runCatching { m?.male(w, h, bw, bh) } }, hd); val s = Surface(g.eingang); haupt.post { bereit(s) } }.onFailure { android.util.Log.w("piks", "Videovorschau", it); haupt.post(fehler) } } }
-    fun faerben(f: Farbe) { val war = wunsch; wunsch = f.kopie(); if (war == null) hd.post { val n = wunsch; wunsch = null; if (n != null) runCatching { m?.faerben(n); if (schon) m?.male(w, h, bw, bh, neuesBild = false) } } }
-    fun groesse(nw: Int, nh: Int) { hd.post { w = nw; h = nh; if (schon) runCatching { m?.male(w, h, bw, bh, neuesBild = false) } } }
+    private val faden = HandlerThread("videoschau").apply { start() }; private val hd = Handler(faden.looper); private var m: GlMaler? = null; private var aus: Surface? = null; private var schon = false; @Volatile private var wunsch: Farbe? = null; private var teiler = -1f
+    init { val f = farbe.kopie(); hd.post { runCatching { aus = Surface(ziel); val g = GlMaler(aus!!); m = g; g.faerben(f); g.eingang.setOnFrameAvailableListener({ schon = true; runCatching { m?.male(w, h, bw, bh, teiler = teiler) } }, hd); val s = Surface(g.eingang); haupt.post { bereit(s) } }.onFailure { android.util.Log.w("piks", "Videovorschau", it); haupt.post(fehler) } } }
+    fun faerben(f: Farbe) { val war = wunsch; wunsch = f.kopie(); if (war == null) hd.post { val n = wunsch; wunsch = null; if (n != null) runCatching { m?.faerben(n); if (schon) m?.male(w, h, bw, bh, neuesBild = false, teiler = teiler) } } }
+    /** Vorher/Nachher: links von [x] (0..1) das unveränderte Bild, unter 0 = aus */
+    fun teilen(x: Float) { hd.post { teiler = x; if (schon) runCatching { m?.male(w, h, bw, bh, neuesBild = false, teiler = teiler) } } }
+    fun groesse(nw: Int, nh: Int) { hd.post { w = nw; h = nh; if (schon) runCatching { m?.male(w, h, bw, bh, neuesBild = false, teiler = teiler) } } }
     fun ende() { hd.post { m?.ende(); m = null; aus?.release(); faden.quitSafely() } }
 }
 

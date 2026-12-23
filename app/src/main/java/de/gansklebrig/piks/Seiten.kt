@@ -113,6 +113,9 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         b.zeile(R.drawable.ic_haken, "Auswählen", "Oder ein Bild lange drücken und weiterziehen") { raster.auswahlStart() }
         b.zeile(R.drawable.ic_raster, "Größe der Bilder ändern", "Oder mit zwei Fingern im Raster ziehen") { raster.spaltenWechsel() }
         if (raster.liste.isNotEmpty() && art != TRESOR) b.zeile(R.drawable.ic_dia, "Diashow") { val s = Betrachter(c, { raster.liste }, raster.liste[0], null); a.schichtAuf(s); s.auf(null); s.diashow() }
+        if (art == LISTE && raster.liste.isNotEmpty()) {
+            b.zeile(R.drawable.ic_teilen, "Alle weitergeben", "Einzeln oder als ein Paket") { Aktionen.weitergeben(a, name, raster.liste) }
+        }
         if (album != null) {
             b.zeile(R.drawable.ic_stift, "Album umbenennen") { Blatt.eingabe(c, "Album umbenennen", name, "Name", "Umbenennen") { Lager.albumName(album.id, it); name = it; titel.text = it } }
             b.zeile(R.drawable.ic_muell, "Album auflösen", "Die Bilder bleiben erhalten", farbe = Stil.WARN) { Blatt.frage(c, "Album „$name“ auflösen?", "Nur das Album verschwindet, die Bilder bleiben.", "Auflösen") { Lager.albumWeg(album.id); a.schichtAb(this, true) } }
@@ -138,6 +141,8 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
                     b.zeile(if (alleFav) R.drawable.ic_herz else R.drawable.ic_herz_voll, if (alleFav) "Aus den Favoriten nehmen" else "Zu den Favoriten") { Lager.favorit(l.map { it.id }, !alleFav); ende() }
                     if (album != null && album.regel == null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(album.id, l.map { it.id }); ende() }
                     if (person != null) b.zeile(R.drawable.ic_zu, "Das ist nicht $name") { Analyse.nichtDiese(person.id, l.map { it.id }); ende() }
+                    if (l.size <= FilmSeite.MAX && (l.size >= 2 || l.any { it.art == VIDEO })) b.zeile(R.drawable.ic_film, "Film schneiden", "Kürzen, ordnen, Musik darunterlegen") { ende(); a.schichtAuf(FilmSeite(c, l)) }
+                    if (Wolke.darfHochladen(c) && l.any { Wolke.stand(it) != true }) b.zeile(R.drawable.ic_hoch, "Nach OneDrive hochladen") { Wolke.hochladenStart(a, l.filter { Wolke.stand(it) != true }, Einst.an(c, "hoch_wlan", true)); ende() }
                     if (l.size in 2..CollageSeite.MAX) b.zeile(R.drawable.ic_bild, "Collage im goldenen Rahmen") { a.schichtAuf(CollageSeite(c, l, ende)) }
                     if (l.any { it.art == BILD }) b.zeile(R.drawable.ic_filter, "Look anwenden", "Eigener Look oder Filter, Originale bleiben") { Looks.anwenden(a, l, ende) }
                     b.zeile(R.drawable.ic_stift, "Umbenennen", if (l.size > 1) "Gemeinsamer Name mit Nummer" else "") { Aktionen.umbenennen(a, l, ende) }

@@ -132,6 +132,13 @@ def waehle(n, ab=0):
     braucht(f"{n} ausgewählt")
 def video1():
     neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3)
+def bild():
+    """erstes Foto im Raster antippen (oben können Videos stehen)"""
+    k = next((x for x in knoten() if re.match(r"Bild \d+,", x[1])), None)
+    if not k: raise RuntimeError("kein Foto im Raster")
+    tippen(k[2]); time.sleep(1)
+def scan(): adb("content call --method scan_volume --uri content://media --arg external_primary", 120); time.sleep(3)
+def vor(minuten): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - minuten * 60))
 def hell(f): return float(run(f"convert '{f}' -resize 100x100! -colorspace Gray -format '%[fx:mean]' info:") or 0)
 
 def main():
@@ -304,17 +311,67 @@ def main():
         tippen(k[2]); time.sleep(3); adb("input keyevent HOME"); time.sleep(4); foto("widget"); t = finde("vor 2 Jahren", t=5); 
         if not t: return "angeheftet, aber nicht auf der sichtbaren Seite"
         tippen(t[2]); time.sleep(5); foto("widget_geoeffnet"); braucht("Heute vor 2 Jahren"); return "angezeigt und antippbar"
+    @schritt("Zauberstab mit schiefem Horizont, Vorher/Nachher")
+    def _():
+        run(f"convert {HIER}/testbilder/wald.jpg -rotate 4 -gravity center -crop 62%x62%+0+0 +repage /tmp/schief.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2012:05:05 12:00:00' /tmp/schief.jpg"); adb("mkdir -p /sdcard/Pictures/Schief"); run("adb push /tmp/schief.jpg /sdcard/Pictures/Schief/schief.jpg"); scan()
+        neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Schief"); tipp("Ordner Schief"); time.sleep(1.5); tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Bearbeiten", True); time.sleep(3); foto("zauber_vorher")
+        tipp("Zauberstab"); k = finde("verbessert", t=12); foto("zauber")
+        if not k: raise RuntimeError("keine Rückmeldung vom Zauberstab")
+        t = k[0] or k[1]
+        if "gerade gerückt" not in t: raise RuntimeError("Horizont nicht erkannt: " + t)
+        tipp("Licht", True); time.sleep(1); W, H = groesse(); p = subprocess.Popen(f"adb shell input swipe {int(W*.25)} {int(H*.4)} {int(W*.7)} {int(H*.4)} 3500", shell=True); time.sleep(2); foto("vergleich"); p.wait(); time.sleep(.5)
+        tipp("Speichern", True); braucht("Bearbeiten", 20); f = adb("ls /sdcard/Pictures/Schief").split()
+        n = [x for x in f if "bearbeitet" in x]
+        if not n: raise RuntimeError("nicht gespeichert: " + str(f))
+        run(f"adb pull /sdcard/Pictures/Schief/{n[0]} '{OUT}/zauber.jpg'"); run(f"convert /tmp/schief.jpg '{OUT}/zauber.jpg' -resize 600x +append '{OUT}/zauber.jpg'"); return t
+    @schritt("Lichtspur als Video mit Schweif")
+    def _():
+        run(f"ffmpeg -y -loglevel error -i {HIER}/testbilder/feuer.mp4 -c copy -metadata creation_time={vor(40)} /tmp/spur2.mp4; adb push /tmp/spur2.mp4 /sdcard/DCIM/Camera/spur2.mp4"); scan()
+        video1(); tipp("Lichtspur", True); time.sleep(2); ende = time.time() + 90
+        while time.time() < ende and da("entsteht", 1): time.sleep(2)
+        tipp("Als Video", True); foto("spur_video_wahl"); tipp("Langer Schweif"); braucht("Lichtspur als neues Video", 150); foto("spur_video"); f = adb("ls -t /sdcard/Movies/Piks/*Lichtspur*.mp4").split()
+        run(f"adb pull '{f[0]}' /tmp/sv.mp4"); p = run("ffprobe -v error -show_entries stream=codec_type,duration -of csv=p=0 /tmp/sv.mp4").split(); run(f"ffmpeg -y -loglevel error -ss 2.4 -i /tmp/sv.mp4 -frames:v 1 '{OUT}/spurvideo.jpg'; ffmpeg -y -loglevel error -ss 2.4 -i /tmp/spur2.mp4 -frames:v 1 /tmp/sq.jpg")
+        a, b = hell("/tmp/sq.jpg"), hell(f"{OUT}/spurvideo.jpg"); d = float(p[0].split(",")[1])
+        if not 2.3 < d < 3.6 or b < a * 1.1: raise RuntimeError(f"Länge {d}, Helligkeit {a:.3f} → {b:.3f}")
+        zurueck(); return f"{p}, Helligkeit bei 2,4 s: {a:.3f} → {b:.3f}"
+    @schritt("Film schneiden: zwei Videos, ein Foto, Musik")
+    def _():
+        run(f"ffmpeg -y -loglevel error -f lavfi -i color=red:size=320x360:rate=30:duration=4 -f lavfi -i color=green:size=320x360:rate=30:duration=4 -f lavfi -i sine=frequency=440:duration=4 -filter_complex hstack -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac /tmp/dreh0.mp4", 120)
+        run(f"ffmpeg -y -loglevel error -display_rotation 90 -i /tmp/dreh0.mp4 -c copy -metadata creation_time={vor(10)} /tmp/dreh.mp4; ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=3 -f lavfi -i sine=frequency=880:duration=3 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(20)} /tmp/quer.mp4; ffmpeg -y -loglevel error -f lavfi -i sine=frequency=220:duration=40 -c:a aac /tmp/Testlied.m4a", 120)
+        adb("mkdir -p /sdcard/Music"); run("adb push /tmp/dreh.mp4 /sdcard/DCIM/Camera/dreh.mp4; adb push /tmp/quer.mp4 /sdcard/DCIM/Camera/quer.mp4; adb push /tmp/Testlied.m4a /sdcard/Music/Testlied.m4a"); scan()
+        neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt"); tipp("Video 2,"); braucht("2 ausgewählt")
+        tipp("Mehr", True); foto("film_menue"); tipp("Film schneiden"); time.sleep(4); foto("film"); braucht("Stück 1 von 2")
+        k = finde("Anfang und Ende des Stücks")[2]; y = (k[1]+k[3])//2; adb(f"input swipe {k[2]-14} {y} {(k[0]+k[2])//2} {y} 800"); time.sleep(1.5); t = finde("Stück 1 von 2")[0]; foto("film_gekuerzt")
+        if "Länge 3,0" in t: raise RuntimeError("Kürzen wirkt nicht: " + t)
+        tipp("Hinzufügen", True); time.sleep(1.5); tipp("Bild 1,"); time.sleep(2); braucht("von 3"); foto("film_foto"); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2.5); foto("musikwahl"); tipp("Testlied"); time.sleep(2); braucht("Musik beginnt bei"); foto("film_musik")
+        tipp("Format", True); tipp("Hoch 9:16"); time.sleep(1); foto("film_hoch"); tipp("Quer 16:9"); time.sleep(1); tipp("Schnitt", True); tipp("Film-Vorschau"); time.sleep(3); foto("film_vorschau"); tipp("Film-Vorschau"); time.sleep(1)
+        tipp("Speichern", True); time.sleep(1.5); erlauben(); foto("film_rechnet"); braucht("Film gespeichert", 300); foto("film_fertig"); f = adb("ls -t /sdcard/Movies/Piks/Film_*.mp4").split(); run(f"adb pull '{f[0]}' /tmp/film.mp4", 120)
+        p = run("ffprobe -v error -show_entries stream=codec_type,duration,width,height -of csv=p=0 /tmp/film.mp4").split(); d = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/film.mp4") or 0)
+        for i, z in enumerate((.9, 3.2, d - 2)): run(f"ffmpeg -y -loglevel error -ss {z:.2f} -i /tmp/film.mp4 -frames:v 1 -vf scale=640:-1 '{OUT}/film{i+1}.jpg'")
+        run("ffmpeg -y -loglevel error -i /tmp/dreh.mp4 -frames:v 1 /tmp/drehq.png"); laut = re.search(r"mean_volume: (-?[\d.]+)", subprocess.run("ffmpeg -i /tmp/film.mp4 -af volumedetect -f null - 2>&1", shell=True, capture_output=True, text=True).stdout)
+        def rot(f): return float(run(f"convert '{f}' -gravity north -crop 20%x25%+0+0 +repage -resize 1x1! -format '%[fx:r-g]' info:") or 0) - float(run(f"convert '{f}' -gravity south -crop 20%x25%+0+0 +repage -resize 1x1! -format '%[fx:r-g]' info:") or 0)
+        a, b = rot("/tmp/drehq.png"), rot(f"{OUT}/film3.jpg"); h = f"{p}, {d:.1f} s, Ton {laut.group(1) if laut else '?'} dB, Drehung {a:.2f}/{b:.2f}, {t}"
+        if not any(x.startswith("video,1920,1080") for x in p) or not any(x.startswith("audio") for x in p): raise RuntimeError("Spuren falsch: " + h)
+        if not 6.5 < d < 11.5: raise RuntimeError("Länge falsch: " + h)
+        if not laut or float(laut.group(1)) < -45: raise RuntimeError("Film ist stumm: " + h)
+        if abs(a) < .3 or abs(b) < .3 or a * b < 0: raise RuntimeError("Hochkant-Video falsch gedreht: " + h)
+        return h
+    @schritt("Album als Paket weitergeben")
+    def _():
+        neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
+        if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
     @schritt("OneDrive: Anzeige mit erfundenem Stand (nur im Testbau)")
     def _():
         adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); tipp("Menü", True); foto("menue"); tipp("OneDrive", True); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
         tipp("Noch nicht gesichert", True); time.sleep(1.5); foto("wolke_offen"); braucht("Bild "); zurueck(); tipp("In OneDrive gesichert", True); time.sleep(1.5); foto("wolke_sicher"); braucht("Bild "); zurueck(); tipp("Im Raster markieren"); zurueck(); time.sleep(1); foto("wolke_ohne_marke")
         if da("nicht in OneDrive", 1): raise RuntimeError("Marke lässt sich nicht abschalten")
         tipp("Menü", True); tipp("OneDrive", True); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
-        tipp("Schon in OneDrive"); time.sleep(1); tipp("Von OneDrive abmelden"); time.sleep(1); foto("wolke_abgemeldet"); braucht("Mit OneDrive verbinden"); neu()
+        tipp("Schon in OneDrive"); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); time.sleep(1.5); braucht("Ziel in OneDrive"); foto("hochladen_frage"); tipp("Alles Fehlende"); braucht("Es fehlt nichts", 120); foto("hochgeladen"); braucht("Alles ist in OneDrive")
+        runter("Von OneDrive abmelden"); tipp("Von OneDrive abmelden"); time.sleep(1); foto("wolke_abgemeldet"); braucht("Mit OneDrive verbinden"); neu()
         if da("nicht in OneDrive", 1): raise RuntimeError("Probe-Stand überlebt den Neustart")
     @schritt("Design B")
     def _():
-        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); tipp("Bild 2,"); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge"); braucht("Barack")
+        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); bild(); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge"); braucht("Barack")
     @schritt("Menü: Größe, Diashow, Handgriffe")
     def _():
         neu(); tipp("Menü", True); tipp("Größe der Bilder"); foto("B_drei"); tipp("Menü", True); tipp("Diashow", True); time.sleep(6); foto("diashow"); mitte(); zurueck(); neu(); tipp("Menü", True); tipp("Einstellungen", True); wisch(.5, .8, .5, .3); tipp("Alle Handgriffe"); foto("handgriffe"); zurueck(2)
@@ -324,7 +381,7 @@ def main():
         adb(f"am force-stop {PKG}"); adb(f"am start -W -a android.intent.action.VIEW -d content://media/external/images/media/{i} -t image/jpeg -n {PKG}/.MainActivity"); time.sleep(3); foto("von_aussen"); braucht("im Vollbild"); adb(f"am force-stop {PKG}"); adb(f"am start -W -a android.intent.action.GET_CONTENT -t 'image/*' -n {PKG}/.MainActivity"); time.sleep(3); braucht("Bild wählen"); tipp("Bild 2,"); time.sleep(1)
     @schritt("Querformat")
     def _():
-        neu(); adb("settings put system accelerometer_rotation 0"); adb("settings put system user_rotation 1"); time.sleep(3); foto("quer"); tipp("Bild 1,"); time.sleep(1); mitte(); foto("quer_knoepfe"); adb("settings put system user_rotation 0"); time.sleep(2); foto("wieder_hoch")
+        neu(); adb("settings put system accelerometer_rotation 0"); adb("settings put system user_rotation 1"); time.sleep(3); foto("quer"); bild(); time.sleep(1); mitte(); foto("quer_knoepfe"); adb("settings put system user_rotation 0"); time.sleep(2); foto("wieder_hoch")
     @schritt("Affentest")
     def _():
         neu(); adb(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --throttle 40 -s 7 4000", 400); time.sleep(2)

@@ -44,6 +44,47 @@ object Aktionen {
     }
 
     // ---------- Papierkorb ----------
+    /** Alles aus einer Liste weitergeben: einzeln oder als ein Paket. Der Aufnahmeort wird wie beim Teilen entfernt – geht das nicht, bleibt die Datei draußen. */
+    fun weitergeben(a: MainActivity, name: String, l: List<Medium>) {
+        if (l.isEmpty()) return; val weg = Einst.an(a, "ort_weg", true)
+        Blatt(a).titel("„$name“ weitergeben", "${zahl(l.size)} Dateien, zusammen ${bytes(l.sumOf { it.groesse })}." + if (weg) " Der Aufnahmeort wird entfernt." else "")
+            .zeile(R.drawable.ic_teilen, "Als einzelne Bilder", "Für WhatsApp, Signal und Co.") { teilen(a, l) }
+            .zeile(R.drawable.ic_ordner, "Als ein Paket", "Eine ZIP-Datei in voller Qualität") { paket(a, name, l, 0) }
+            .zeile(R.drawable.ic_ordner, "Als kleines Paket", "Fotos verkleinert, lässt sich viel schneller verschicken") { paket(a, name, l, 2048) }.zeigen()
+    }
+    private fun paket(a: MainActivity, name: String, l: List<Medium>, kante: Int) {
+        var ab = false; val weg = Einst.an(a, "ort_weg", true); fun stand(i: Int) = haupt.post { if (!a.isDestroyed && !ab) Meldung.zeigen(a, "Paket wird gepackt: ${zahl(i)} von ${zahl(l.size)}", "Stopp", 600000) { ab = true } }
+        stand(0)
+        Thread {
+            val ordner = File(a.cacheDir, "teilen"); ordner.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 3600_000L) it.deleteRecursively() }
+            val z = File(ordner, System.currentTimeMillis().toString(36) + "p"); z.mkdirs(); val tmp = File(z, "tmp"); val zip = File(z, name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().ifEmpty { "Bilder" } + ".zip"); var fehler = 0; val namen = HashSet<String>()
+            fun frei(n0: String): String { var n = n0.replace('/', '_'); var k = 1; while (!namen.add(n.lowercase())) n = n0.substringBeforeLast('.') + "_" + (++k) + "." + n0.substringAfterLast('.', "jpg"); return n }
+            val e = runCatching { java.util.zip.ZipOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(zip), 1 shl 16)).use { o ->
+                o.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
+                for ((i, m) in l.withIndex()) {
+                    if (ab) break; if (i % 3 == 0) stand(i)
+                    try {
+                        if (kante > 0 && m.art == BILD && !m.gif) {
+                            val b = android.graphics.ImageDecoder.decodeBitmap(if (m.datei != null) android.graphics.ImageDecoder.createSource(m.datei) else android.graphics.ImageDecoder.createSource(a.contentResolver, m.uri)) { d, inf, _ -> d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE; val f = kante.toFloat() / maxOf(inf.size.width, inf.size.height); if (f < 1) d.setTargetSize(maxOf(1, (inf.size.width * f).toInt()), maxOf(1, (inf.size.height * f).toInt())) }
+                            val roh = java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, roh); b.recycle()
+                            o.putNextEntry(java.util.zip.ZipEntry(frei(m.name.substringBeforeLast('.') + ".jpg")).apply { time = m.datum }); roh.writeTo(o); o.closeEntry()
+                        } else {
+                            val f = if (weg) Exif.ohneOrt(a, m, tmp) else null   // wirft, wenn sich der Ort nicht entfernen lässt: dann bleibt die Datei draußen
+                            o.putNextEntry(java.util.zip.ZipEntry(frei(f?.name ?: m.name)).apply { time = m.datum })
+                            try { (f?.inputStream() ?: m.datei?.inputStream() ?: a.contentResolver.openInputStream(m.uri)!!).use { it.copyTo(o, 1 shl 16) } } finally { o.closeEntry(); f?.delete() }
+                        }
+                    } catch (x: Exception) { fehler++; android.util.Log.w("piks", "Paket: ${m.name}", x) }
+                } } }
+            tmp.deleteRecursively()
+            haupt.post {
+                if (a.isDestroyed) return@post
+                if (ab || e.isFailure || fehler >= l.size) { zip.delete(); Meldung.zeigen(a, if (ab) "Abgebrochen" else "Das Paket ließ sich nicht packen."); return@post }
+                Meldung.zeigen(a, "Paket fertig, ${bytes(zip.length())}" + if (fehler > 0) ". $fehler Dateien fehlen darin, bei ihnen ließ sich der Ort nicht entfernen." else "", ms = if (fehler > 0) 8000 else 3000)
+                val u = Teiler.uri(zip); val i = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.clipData = android.content.ClipData.newRawUri("", u)
+                runCatching { a.startActivity(Intent.createChooser(i, null)) }
+            }
+        }.start()
+    }
     private fun inTeilen(a: MainActivity, uris: List<Uri>, bitte: (List<Uri>) -> PendingIntent, fertig: (Boolean) -> Unit) {
         val t = uris.chunked(800)
         fun k(i: Int) { if (i >= t.size) fertig(true) else a.bestaetigen({ bitte(t[i]) }) { ok -> if (ok) k(i + 1) else fertig(false) } }

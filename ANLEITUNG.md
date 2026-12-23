@@ -12,6 +12,13 @@ Ein Bild lange drücken und weiterziehen. Unten: Teilen, Album, Verschieben, Lö
 - **Collage:** zwei bis neun Bilder auswählen, „Mehr“ → „Collage im goldenen Rahmen“. Zwei Bilder nacheinander antippen tauscht sie, ziehen verschiebt den Ausschnitt.
 - **Look anwenden:** gibt vielen Fotos auf einmal dieselben Farben. Eigene Looks merkst du dir beim Bearbeiten unter „Filter“; lange drücken benennt um oder löscht.
 
+## Film schneiden
+Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
+- Unten die Stücke: antippen wählt eines aus. Die goldenen Griffe kürzen ein Video, bei Fotos stellst du ein, wie lange sie stehen. „Früher“ und „Später“ ändern die Reihenfolge, das Plus fügt etwas hinzu.
+- **Musik:** ein Stück vom Handy wählen, festlegen, wo es beginnt, und Lautstärke von Musik und Originalton einstellen. „Fotos auf die Musik verteilen“ lässt den Film mit der Musik enden.
+- **Format:** quer, hoch oder Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
+- Tipp auf das Bild spielt die Vorschau. „Speichern“ rechnet den Film im Hintergrund; du kannst Piks solange verlassen. Er landet in „Movies/Piks“, die Originale bleiben unverändert.
+
 ## Rückblick
 Gibt es Bilder von heute aus früheren Jahren, steht über der Galerie eine Zeile, höchstens einmal am Tag. Alle Jahre stehen auf der dritten Seite. Unter Einstellungen lässt sich ein Rahmen auf den Startbildschirm legen, der jeden Tag ein altes Bild zeigt.
 
@@ -28,15 +35,20 @@ Ganz normal schreiben: „Hund Juli 2025“, „Videos letzte Woche“, „Rechn
 ## Bearbeiten
 Zuschneiden, Gerade rücken, Spiegeln, Drehen, Licht, Farbe, Filter, Zeichnen. Unter **Farbe** lassen sich alle Farben zusammen oder einzelne (etwa nur Grün) ändern.
 Videos: kürzen, drehen, Licht, Farbe und Filter, Einzelbild speichern. Farben werden neu berechnet, das dauert etwa so lange wie das Video; Piks solange offen lassen.
+**Zauberstab** (Stern oben): verbessert Licht und Farben mit einem Tipp und rückt ein schiefes Bild gerade. Der Pfeil daneben nimmt es zurück.
+**Vorher/Nachher:** bei Licht, Farbe und Filter mit dem Finger über das Bild wischen. Links vom Finger siehst du das Original.
 **Zeichnen** kann drei Dinge: Stift, Text und Verpixeln. „Alle Gesichter verpixeln“ findet meist alle; bitte kurz nachsehen und fehlende übermalen. Zum Weitergeben das bearbeitete Bild teilen, das Original bleibt unverpixelt auf dem Handy.
 **Tempo** (Video): Zeitlupe bis ¼, Zeitraffer bis 8-fach, ohne Ton.
-**Lichtspur** (Video, bei „Kürzen“): macht aus dem gewählten Stück ein Foto mit leuchtenden Bahnen, etwa vom Feuerspielen. Handy dabei abstellen, je dunkler der Hintergrund, desto schöner.
+**Lichtspur** (Video, bei „Kürzen“): macht aus dem gewählten Stück ein Foto mit leuchtenden Bahnen, etwa vom Feuerspielen. Handy dabei abstellen, je dunkler der Hintergrund, desto schöner. „Als Video“ speichert die Spur so, dass sie beim Abspielen entsteht, auf Wunsch mit Schweif.
 Drehregler: ziehen = drehen, antippen = Grundwert, halten und drehen = anderer Regler.
 Das Original bleibt immer erhalten: im Vollbild „Mehr“ → „Zurück zum Original“.
 
 ## OneDrive
-Menü (drei Punkte) in der Galerie → **OneDrive**. Einmal verbinden, dann zeigt Piks, was schon gesichert ist und was noch fehlt. Bilder, die noch nicht in OneDrive liegen, tragen im Raster eine kleine durchgestrichene Wolke (abschaltbar). Verglichen wird der Inhalt der Dateien, nicht der Name. Piks liest in OneDrive nur und lädt nichts hoch; das Hochladen macht weiter die OneDrive-App.
+Menü (drei Punkte) in der Galerie → **OneDrive**. Einmal verbinden, dann zeigt Piks, was schon gesichert ist und was noch fehlt. Bilder, die noch nicht in OneDrive liegen, tragen im Raster eine kleine durchgestrichene Wolke (abschaltbar). Verglichen wird der Inhalt der Dateien, nicht der Name. Ab Werk liest Piks in OneDrive nur. Unter **Hochladen erlauben** kannst du Piks einen eigenen Ordner in OneDrive geben; dann lädt „Fehlendes hochladen“ alles hoch, was noch nicht dort liegt, und prüft jede Datei mit Prüfsumme. Piks ändert und löscht in OneDrive nie etwas.
 Unter „In OneDrive gesichert“ steht, was am Handy Platz belegt, obwohl es schon gesichert ist. Vor dem Öffnen gleicht Piks frisch ab.
+
+## Weitergeben
+Im Menü eines Albums oder Ordners: **Alle weitergeben**. Entweder als einzelne Bilder oder als ein Paket (ZIP-Datei), auf Wunsch verkleinert. Der Aufnahmeort wird wie beim Teilen entfernt.
 
 ## Tresor
 Öffnet mit Fingerabdruck oder PIN. Die Bilder liegen dann **nur noch in Piks**. Vor dem Deinstallieren herausholen!

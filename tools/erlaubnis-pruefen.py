@@ -30,6 +30,14 @@ ERLAUBT = {
     "android.permission.MANAGE_MEDIA",
     "android.permission.USE_BIOMETRIC",
     "android.permission.INTERNET",
+    # Seit 1.0.14: Film rechnen und Hochladen nach OneDrive laufen als sichtbare Hintergrundarbeit weiter (Arbeit.kt).
+    # Dafür: Vordergrunddienst mit Benachrichtigung, wach bleiben, und erkennen, ob WLAN da ist. Alles gewöhnliche Rechte ohne Warnung.
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.WAKE_LOCK",
+    "android.permission.ACCESS_NETWORK_STATE",
 }
 # Diese machen aus einer seitlich installierten App einen Verdachtsfall – nie wieder eintragen:
 VERBOTEN = (
