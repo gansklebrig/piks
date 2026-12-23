@@ -43,7 +43,7 @@ class Einstellungen(c: Context) : FrameLayout(c), Schicht {
 
 object Handgriffe { fun zeigen(a: MainActivity) { val b = Blatt(a).titel("Alle Handgriffe")
     fun t(w: String, x: String) = b.dazu(a.zeile(null, w, x))
-    t("Links und rechts wischen", "Zwischen Galerie, Alben sowie Personen & Dingen wechseln, im Vollbild blättern"); t("Bild antippen", "Vollbild. Noch ein Tipp zeigt die Knöpfe"); t("Doppelt tippen oder zwei Finger", "Bild vergrößern"); t("Nach unten wischen", "Vollbild schließen"); t("Nach oben wischen", "Einzelheiten zum Bild")
+    t("Links und rechts wischen", "Zwischen Galerie, Alben sowie Personen & Dingen wechseln, im Vollbild blättern"); t("Bild antippen", "Vollbild. Noch ein Tipp zeigt die Knöpfe"); t("Video antippen", "Öffnet es. Der zweite Tipp startet, der nächste zeigt die Knöpfe"); t("Doppelt tippen oder zwei Finger", "Bild vergrößern"); t("Nach unten wischen", "Vollbild schließen"); t("Nach oben wischen", "Einzelheiten zum Bild")
     t("Lange drücken und weiterziehen", "Mehrere Bilder auswählen"); t("Zwei Finger im Raster", "Bilder größer oder kleiner zeigen"); if (!Stil.b) t("Am Goldfaden rechts ziehen", "Schnell durch die Jahre springen"); t("Unten nochmal auf „Galerie“ tippen", "Ganz nach oben springen")
     t("Drehregler ziehen", "Wert ändern"); t("Drehregler antippen", "Zurück auf den Grundwert"); t("Drehregler halten und drehen", "Anderen Regler wählen"); t("Beim Bearbeiten Finger auf das Bild", "Zeigt das Original zum Vergleich"); b.zeigen() } }
 

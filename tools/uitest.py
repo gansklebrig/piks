@@ -148,7 +148,9 @@ def main():
         tipp("Bearbeiten", True); time.sleep(2.5); foto("A_weiterbearbeiten"); tipp("Abbrechen", True); time.sleep(1); tipp("Mehr", True); tipp("Zurück zum Original"); tipp("Zurücksetzen", True); time.sleep(1); erlauben(); time.sleep(2); tipp("So lassen", True, 3, muss=False); foto("A_original"); neu()
     @schritt("Video: abspielen, kürzen")
     def _():
-        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); foto("A_video"); tipp("Abspielen", True); time.sleep(2); foto("A_video_laeuft"); mitte(); tipp("Pause", True, muss=False); tipp("Bearbeiten", True); time.sleep(3); foto("A_schnitt")
+        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); foto("A_video"); W, H = groesse(); adb(f"input tap {W//2} {int(H*.75)}"); time.sleep(1.5); foto("A_video_laeuft")
+        if da("Teilen", 1): raise RuntimeError("zweiter Tipp zeigt Knöpfe, statt das Video zu starten")
+        mitte(); braucht("Pause", 4); foto("A_video_knoepfe"); tipp("Pause", True); braucht("Weiter abspielen", 4); tipp("Bearbeiten", True); time.sleep(3); foto("A_schnitt")
         b = finde("Video-Ausschnitt")[2]; y = (b[1]+b[3])//2; adb(f"input swipe {b[0]+20} {y} {b[0]+(b[2]-b[0])//3} {y} 500"); time.sleep(.7); foto("A_schnitt2"); tipp("Einzelbild", True); braucht("Einzelbild gespeichert", 12); tipp("Speichern", True); braucht("neues Video", 25)
         f = adb("ls /sdcard/DCIM/Camera"); neu()
         if "gek" not in f: raise RuntimeError("gekürztes Video fehlt: " + f)

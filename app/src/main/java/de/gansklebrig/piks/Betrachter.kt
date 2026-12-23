@@ -200,6 +200,8 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             runCatching { if (m.datei != null) setDataSource(m.datei.path) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
     }
+    /** spielt gerade oder lädt noch */
+    private fun videoLaeuft() = spieler != null && fuer == jetzt?.id && (!bereit || spieler!!.isPlaying)
     private fun anhalten() {
         runCatching { if (bereit) spieler?.pause() }; pause.setImageResource(R.drawable.ic_play); pause.contentDescription = "Weiter abspielen"
         if (!dia) spielKnopf.visibility = VISIBLE
@@ -418,7 +420,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         }
 
         private val gesten = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { zeigeKnoepfe(!knoepfe); return true }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (!knoepfe && !dia && jetzt?.art == VIDEO && !videoLaeuft()) abspielen() else zeigeKnoepfe(!knoepfe); return true }
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (dia) return true
                 if (rahmenT > 0) { zeigeKnoepfe(false); return true }
