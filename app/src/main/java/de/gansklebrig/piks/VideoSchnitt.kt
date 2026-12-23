@@ -102,6 +102,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
         init { contentDescription = "Video-Ausschnitt"
             Lager.io.execute { val r = MediaMetadataRetriever(); try { r.setDataSource(c, m.uri); for (i in bilder.indices) { bilder[i] = r.getScaledFrameAtTime(m.dauer * 1000 * i / bilder.size, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 160, 160); postInvalidate() } } catch (_: Exception) {} finally { r.release() } } }
         private val g get() = dpf(16f)
+        override fun onLayout(a: Boolean, l: Int, t: Int, r: Int, b: Int) { systemGestureExclusionRects = listOf(Rect(0, 0, r - l, b - t)) }
         private fun x(t: Float) = g + t * (width - 2 * g)
         override fun onDraw(cv: Canvas) {
             val o = dpf(6f); val u = height - dpf(6f); val b = (width - 2 * g) / bilder.size

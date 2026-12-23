@@ -259,7 +259,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         private val sicht = RectF(0f, 0f, 1f, 1f); private var anim: ValueAnimator? = null   // sichtbarer Ausschnitt (0..1 im Rahmen)
         private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var vergleich = false
         private var griff = 0; private var lx = 0f; private var ly = 0f; private var strich: Rezept.Strich? = null
-        private val a = RectF()
+        private val a = RectF(); private var sperre: List<android.graphics.Rect> = emptyList()
         private fun masse() = bild?.let { r.rahmen(it.width, it.height) }
         private fun zielSicht() = if (teil == 0) RectF(0f, 0f, 1f, 1f) else RectF(r.schnitt)
         fun teilNeu() { gleite(zielSicht()) }
@@ -277,6 +277,8 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
             val sl = z.left + r.schnitt.left * z.width(); val st = z.top + r.schnitt.top * z.height(); val sr = z.left + r.schnitt.right * z.width(); val su = z.top + r.schnitt.bottom * z.height()
             c.save(); if (teil == 0) c.clipRect(z) else c.clipRect(z.left + sicht.left * z.width(), z.top + sicht.top * z.height(), z.left + sicht.right * z.width(), z.top + sicht.bottom * z.height())
             c.translate(z.left, z.top); c.scale(s, s); r.malen(c, b, vergleich); c.restore()
+            val ecken = if (teil != 0) emptyList() else { val g = dp(30); listOf(sl to st, sl to su, sr to st, sr to su).map { (x, y) -> android.graphics.Rect(x.toInt() - g, y.toInt() - g, x.toInt() + g, y.toInt() + g) } }
+            if (ecken != sperre) { sperre = ecken; systemGestureExclusionRects = ecken }
             if (teil == 0) {
                 p.style = Paint.Style.FILL; p.color = 0xA6000000.toInt(); c.drawRect(z.left, z.top, z.right, st, p); c.drawRect(z.left, su, z.right, z.bottom, p); c.drawRect(z.left, st, sl, su, p); c.drawRect(sr, st, z.right, su, p)
                 p.color = 0x59C9A24A; for (k in 1..2) { val x = sl + (sr - sl) * k / 3; val y = st + (su - st) * k / 3; c.drawRect(x, st, x + 1, su, p); c.drawRect(sl, y, sr, y + 1, p) }

@@ -450,7 +450,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
                     if (e.pointerCount > 1 || dia) return true
                     val dx = e.x - x0; val dy = e.y - y0
                     if (art == 0 && !(mehrere && zoom <= 1.05f) && (Math.abs(dx) > slop || Math.abs(dy) > slop)) {
-                        lx = e.x; ly = e.y
+                        lx = x0 + dx.coerceIn(-slop.toFloat(), slop.toFloat()); ly = y0 + dy.coerceIn(-slop.toFloat(), slop.toFloat())
                         art = if (zoom > 1.05f) 4 else if (Math.abs(dx) > Math.abs(dy)) 1 else if (dy > 0) 2 else 3
                         if (art == 2) { zugAn = true; if (knoepfe) zeigeKnoepfe(false) }
                     }

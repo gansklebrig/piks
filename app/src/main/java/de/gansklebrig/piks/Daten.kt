@@ -270,6 +270,15 @@ object Tag {
             jahr(ms) == jahr(jetzt) -> lang.format(ms); else -> langJ.format(ms) }
     }
     @Synchronized fun monatsname(ms: Long): String = if (jahr(ms) == jahr(System.currentTimeMillis())) nurM.format(ms) else monat.format(ms)
+    private val nurTag = SimpleDateFormat("d.", Locale.GERMAN); private val tagMonat = SimpleDateFormat("d. MMMM", Locale.GERMAN)
+    /** „13. bis 19. Dezember“, „Mai bis September 2023“, „2020 bis 2023“ */
+    @Synchronized fun spanne(a: Long, b: Long): String {
+        val dies = jahr(b) == jahr(System.currentTimeMillis())
+        return when { jahr(a) != jahr(b) -> "${jahr(a)} bis ${jahr(b)}"
+            schluessel(a, true) != schluessel(b, true) -> nurM.format(a) + " bis " + (if (dies) nurM else monat).format(b)
+            schluessel(a, false) == schluessel(b, false) -> titel(b, false)
+            else -> nurTag.format(a) + " bis " + (if (dies) tagMonat else langJ).format(b) }
+    }
     @Synchronized fun kurzMonat(ms: Long): String = nurM.format(ms).let { if (it.length > 4) it.take(3) else it }
     @Synchronized fun uhrzeit(ms: Long): String = uhr.format(ms)
     @Synchronized fun voll(ms: Long): String = voll.format(ms)
@@ -279,12 +288,14 @@ object Tag {
 /** Aufeinanderfolgende Bilder eines Tages (oder Monats) */
 class Abschnitt(val titel: String, val ab: Int, val bis: Int)
 
-fun abschnitte(l: List<Medium>, jeMonat: Boolean): List<Abschnitt> {
-    val out = ArrayList<Abschnitt>(); var i = 0
+/** Tage; benachbarte Tage mit wenigen Bildern teilen sich eine Überschrift, bis eine Reihe voll ist. */
+fun abschnitte(l: List<Medium>, jeMonat: Boolean, reihe: Int = 1): List<Abschnitt> {
+    val out = ArrayList<Abschnitt>(); var i = 0; val heute = Tag.schluessel(System.currentTimeMillis(), false)
+    fun ende(ab: Int): Int { val k = Tag.schluessel(l[ab].datum, jeMonat); var j = ab + 1; while (j < l.size && Tag.schluessel(l[j].datum, jeMonat) == k) j++; return j }
     while (i < l.size) {
-        val k = Tag.schluessel(l[i].datum, jeMonat); var j = i + 1
-        while (j < l.size && Tag.schluessel(l[j].datum, jeMonat) == k) j++
-        out += Abschnitt(Tag.titel(l[i].datum, jeMonat), i, j); i = j
+        val erste = ende(i); var j = erste
+        if (jeMonat || Tag.schluessel(l[i].datum, false) != heute) while (j < l.size && j - i < reihe) { val n = ende(j); if (n - j >= reihe) break; j = n }
+        out += Abschnitt(if (j == erste) Tag.titel(l[i].datum, jeMonat) else Tag.spanne(l[j - 1].datum, l[i].datum), i, j); i = j
     }
     return out
 }

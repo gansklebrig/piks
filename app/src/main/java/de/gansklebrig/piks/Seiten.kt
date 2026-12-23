@@ -42,7 +42,7 @@ class Blaetterer(c: Context) : ViewGroup(c) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; zieht = !roller.isFinished && Math.abs(lage - seite) > .02f; nie = false; roller.forceFinished(true); l0 = lage; vt?.recycle(); vt = VelocityTracker.obtain(); vt!!.addMovement(e); return zieht }
             MotionEvent.ACTION_POINTER_DOWN -> nie = true
-            MotionEvent.ACTION_MOVE -> { vt?.addMovement(e); val dx = e.x - x0; val dy = e.y - y0; if (!zieht && !nie) { if (Math.abs(dy) > slop) nie = true else if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) { zieht = true; x0 = e.x; l0 = lage; return true } } }
+            MotionEvent.ACTION_MOVE -> { vt?.addMovement(e); val dx = e.x - x0; val dy = e.y - y0; if (!zieht && !nie) { if (Math.abs(dy) > slop) nie = true else if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) { zieht = true; x0 += if (dx > 0) slop else -slop; l0 = lage; setze(l0 - (e.x - x0) / width); return true } } }
         }
         return zieht
     }

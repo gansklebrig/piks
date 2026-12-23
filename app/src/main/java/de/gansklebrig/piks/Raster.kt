@@ -80,7 +80,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
     private fun rechnen() {
         val n = liste.size
         if (xs.size != n) { xs = FloatArray(n); ys = FloatArray(n); bs = FloatArray(n); hs = FloatArray(n) }
-        teile = if (n == 0) emptyList() else if (tage) abschnitte(liste, spalten >= 5) else listOf(Abschnitt("", 0, n))
+        teile = if (n == 0) emptyList() else if (tage) abschnitte(liste, spalten >= 5, spalten) else listOf(Abschnitt("", 0, n))
         kopfY = FloatArray(teile.size)
         if (width == 0) return
         hoechste = 1f
@@ -102,12 +102,12 @@ class Raster(c: Context, private val merke: String) : View(c) {
                 y += ((a.bis - a.ab + spalten - 1) / spalten) * (zelle + luecke)
                 hoechste = zelle
             } else {
-                java.util.Arrays.fill(sp, y)
+                java.util.Arrays.fill(sp, y); val wenige = a.bis - a.ab; val mitte = if (wenige < spalten) (spalten - wenige) * (zelle + luecke) / 2 else 0f
                 for (i in a.ab until a.bis) {
                     var s = 0; for (q in 1 until spalten) if (sp[q] < sp[s] - 1f) s = q
                     val m = liste[i]; val v = if (m.breite > 0 && m.hoehe > 0) (m.breite.toFloat() / m.hoehe).coerceIn(0.72f, 1.4f) else 1f
                     val h = zelle / v
-                    xs[i] = links + s * (zelle + luecke); ys[i] = sp[s]; bs[i] = zelle; hs[i] = h; sp[s] += h + luecke
+                    xs[i] = links + mitte + s * (zelle + luecke); ys[i] = sp[s]; bs[i] = zelle; hs[i] = h; sp[s] += h + luecke
                     if (h > hoechste) hoechste = h
                 }
                 y = sp.max()
@@ -225,7 +225,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
     // ---------- Goldfaden (Zeitleiste) ----------
     private class Marke(val y: Float, val t: String)
     private var marken: List<Marke> = emptyList()
-    private var fasst = false; private var fadenAlpha = 1f
+    private var sperre: Rect? = null; private var fasst = false; private var fadenAlpha = 1f
     private fun fadenOben() = dpf(14f)
     private fun fadenUnten() = height - unten - dpf(22f)
     private fun jahreRechnen() {
@@ -252,6 +252,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
         klein.textAlign = Paint.Align.CENTER; klein.textSize = dpf(11f); klein.color = Stil.GOLD
         for (m in marken) { p.color = Stil.grund; c.drawRect(x - dpf(13f), m.y - dpf(9f), x + dpf(13f), m.y + dpf(7f), p); c.drawText(m.t, x, m.y + dpf(3f), klein) }
         val gy = o + dpf(17f) + (pos / max()) * (u - o - dpf(34f)); val w = dpf(if (fasst) 6f else 4.5f)
+        val gr = Rect((width - dpf(34f)).toInt(), (gy - dpf(30f)).toInt(), width, (gy + dpf(30f)).toInt()); if (gr != sperre) { sperre = gr; systemGestureExclusionRects = listOf(gr) }
         p.color = if (fasst) Stil.GOLD_HELL else Stil.GOLD; c.drawRoundRect(x - w, gy - dpf(17f), x + w, gy + dpf(17f), w, w, p)
         if (fasst) {
             val d = liste[erstes().coerceIn(liste.indices)].datum; val t = Tag.monatsname(d); klein.textSize = dpf(17f)

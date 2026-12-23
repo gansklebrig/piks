@@ -36,7 +36,7 @@ def finde(s, genau=False, t=8, nr=0):
     ende = time.time() + t; s = s.casefold()
     while True:
         h = [k for k in knoten() if any((x.casefold() == s) if genau else (s in x.casefold()) for x in k[:2])]
-        if len(h) > nr: return h[nr]
+        if len(h) > nr: return h[-1 - nr]   # zuletzt gezeichnet = oben
         if time.time() > ende: return None
         time.sleep(.6)
 def tipp(s, genau=False, t=8, nr=0, muss=True):
@@ -55,7 +55,7 @@ def runter(s, n=6):
     W, H = groesse()
     for _ in range(n):
         k = finde(s, t=1)
-        if k and k[2][3] < H * .86: return
+        if k and k[2][3] < H * .9: return
         wisch(.5, .7, .5, .35, 400)
     raise RuntimeError(f"beim Rollen nicht gefunden: „{s}“")
 def lebt(): return adb(f"pidof {PKG}").strip() != ""
@@ -111,7 +111,7 @@ def main():
         start(); braucht("Willkommen", 20); foto("willkommen"); tipp("Weiter", True); time.sleep(1.5)
         k = finde("Allow all", t=6) or finde("Allow", t=3); foto("android_frage")
         if not k: raise RuntimeError("Android fragt nicht nach Zugriff")
-        tippen(k[2]); time.sleep(8); braucht("Bild 1,", 15); foto("A_galerie"); braucht("Gestern"); braucht("19. Dezember")
+        tippen(k[2]); time.sleep(8); braucht("Bild 1,", 15); foto("A_galerie"); braucht("19. Dezember")
     @schritt("Tipp = nur Bild, zweiter Tipp = Knöpfe")
     def _():
         tipp("Bild 4,"); time.sleep(1.5); foto("A_vollbild")
@@ -123,6 +123,7 @@ def main():
         a = finde("im Vollbild"); wisch(.85, .5, .15, .5); b = finde("im Vollbild"); wisch(.85, .5, .15, .5); c = finde("im Vollbild"); wisch(.15, .5, .85, .5); d = finde("im Vollbild")
         if not (a and b and c and d): raise RuntimeError("Vollbild verschwunden")
         if a[1] == b[1] or b[1] == c[1] or d[1] != b[1]: raise RuntimeError(f"Blättern falsch: {a[1]} / {b[1]} / {c[1]} / {d[1]}")
+        wisch(.15, .5, .85, .5)
     @schritt("Favorit, Einzelheiten")
     def _():
         mitte(); tipp("Favorit", True); braucht("Favorit entfernen"); tipp("Details", True); time.sleep(1.5); foto("A_details"); braucht("Megapixel"); zurueck()
@@ -148,7 +149,7 @@ def main():
     @schritt("Video: abspielen, kürzen")
     def _():
         tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); foto("A_video"); tipp("Abspielen", True); time.sleep(2); foto("A_video_laeuft"); mitte(); tipp("Pause", True, muss=False); tipp("Bearbeiten", True); time.sleep(3); foto("A_schnitt")
-        b = finde("Video-Ausschnitt")[2]; y = (b[1]+b[3])//2; adb(f"input swipe {b[0]+15} {y} {b[0]+(b[2]-b[0])//3} {y} 500"); time.sleep(.7); foto("A_schnitt2"); tipp("Einzelbild", True); braucht("Einzelbild gespeichert", 12); tipp("Speichern", True); braucht("neues Video", 25)
+        b = finde("Video-Ausschnitt")[2]; y = (b[1]+b[3])//2; adb(f"input swipe {b[0]+20} {y} {b[0]+(b[2]-b[0])//3} {y} 500"); time.sleep(.7); foto("A_schnitt2"); tipp("Einzelbild", True); braucht("Einzelbild gespeichert", 12); tipp("Speichern", True); braucht("neues Video", 25)
         f = adb("ls /sdcard/DCIM/Camera"); neu()
         if "gek" not in f: raise RuntimeError("gekürztes Video fehlt: " + f)
     @schritt("Mehrere auswählen, neues Album")
@@ -191,7 +192,7 @@ def main():
         tipp("Fingerabdruck"); time.sleep(2.5); foto("tresor_pin"); adb("input text 1234"); adb("input keyevent ENTER"); time.sleep(3); braucht("Bild 1,"); n = finde("Bild 1,")[1]; tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Herausholen", True); time.sleep(3); zurueck(); adb("locksettings clear --old 1234"); return n
     @schritt("Design B")
     def _():
-        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); tipp("Bild 4,"); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge")
+        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); tipp("Bild 2,"); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge")
     @schritt("Menü: Größe, Diashow, Handgriffe")
     def _():
         neu(); tipp("Menü", True); tipp("Größe der Bilder"); foto("B_drei"); tipp("Menü", True); tipp("Diashow", True); time.sleep(6); foto("diashow"); mitte(); zurueck(); neu(); tipp("Menü", True); tipp("Einstellungen", True); wisch(.5, .8, .5, .3); tipp("Alle Handgriffe"); foto("handgriffe"); zurueck(2)
