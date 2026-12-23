@@ -1,0 +1,146 @@
+name: APK bauen
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['*.md', 'lizenzen/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      echt: ${{ steps.key.outputs.echt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Berechtigungen und Schlüssel prüfen
+        run: python3 tools/erlaubnis-pruefen.py
+
+      # Secret-Inhalt: <Passwort>:<Schlüsseldatei als Base64>. Landet nur im Zwischenspeicher dieses Laufs.
+      - name: Schlüssel bereitlegen
+        id: key
+        env:
+          S: ${{ secrets.PIKS_SCHLUESSEL }}
+        run: |
+          S=$(printf '%s' "$S" | tr -d '[:space:]')
+          if [ -z "$S" ]; then echo "echt=nein" >> "$GITHUB_OUTPUT"; echo "::warning::Secret PIKS_SCHLUESSEL fehlt – nur Probebau"; exit 0; fi
+          echo "::add-mask::${S%%:*}"
+          printf '%s' "${S#*:}" | base64 -d > "$RUNNER_TEMP/piks.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/piks.keystore" -storepass "${S%%:*}" >/dev/null || { echo "::error::Das Secret PIKS_SCHLUESSEL ist unvollständig kopiert"; exit 1; }
+          echo "echt=ja" >> "$GITHUB_OUTPUT"
+
+      - name: Bauen
+        env:
+          S: ${{ secrets.PIKS_SCHLUESSEL }}
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          S=$(printf '%s' "$S" | tr -d '[:space:]')
+          PIKS_KEYSTORE="$RUNNER_TEMP/piks.keystore" PIKS_PASS="${S%%:*}" ./gradlew --no-daemon assembleRelease 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk Piks.apk
+          PIKS_TEST=1 ./gradlew assembleRelease 2>&1 | tee -a build.log
+          cp app/build/outputs/apk/release/app-release.apk Piks-test.apk
+          ls -la *.apk
+
+      - name: Fehler melden
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong|Could not" -A3 build.log | head -60 | while IFS= read -r l; do
+            [ -n "$l" ] && echo "::error::${l//file:\/\/\/home\/runner\/work\/piks\/piks\//}"
+          done
+
+      - name: Version
+        id: ver
+        run: |
+          BASIS=$(grep -oP 'basisVersion = "\K[^"]+' app/build.gradle.kts)
+          echo "version=$BASIS.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          rm -f "$RUNNER_TEMP/piks.keystore"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: "*.apk"
+          retention-days: 3
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: KVM freischalten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Werkzeuge
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libimage-exiftool-perl imagemagick >/dev/null
+      - name: Emulator-Test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tools/uitest.py testbericht Piks-test.apk
+      - name: Bericht in Zweig „testbericht“ ablegen
+        if: always()
+        run: |
+          [ -d testbericht ] || exit 0
+          cd testbericht
+          git init -q -b testbericht
+          git config user.name "piks-ci"; git config user.email "ci@users.noreply.github.com"
+          echo "Build ${{ github.run_number }} · ${{ github.sha }}" > LAUF.txt
+          git add -A && git commit -qm "Testbericht ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" testbericht
+
+  # Nur mit echter Signatur und bestandenem Test gibt es ein Release
+  release:
+    needs: [build, test]
+    if: needs.build.outputs.echt == 'ja'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      # Daran erkennt die App ein Update; die Datei hängt am Release und braucht keine weitere Ablage
+      - name: version.json
+        env:
+          V: ${{ needs.build.outputs.version }}
+          TEXT: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'P'
+          import hashlib, json, os, re
+          v = os.environ["V"]; d = open("Piks.apk", "rb").read()
+          neu = "\n".join(z for z in os.environ["TEXT"].splitlines() if z.strip() and not re.match(r"^(Co-Authored-By|Claude-Session)", z))[:900]
+          json.dump({"versionCode": 100 + int(v.split(".")[-1]), "versionName": v, "notes": neu, "size": len(d), "sha256": hashlib.sha256(d).hexdigest(),
+                     "apk": f"https://github.com/gansklebrig/piks/releases/download/v{v}/Piks.apk"}, open("version.json", "w"), ensure_ascii=False, indent=1)
+          P
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.build.outputs.version }}
+          name: Piks ${{ needs.build.outputs.version }}
+          body: |
+            ${{ github.event.head_commit.message }}
+          files: |
+            Piks.apk
+            version.json
+          make_latest: true

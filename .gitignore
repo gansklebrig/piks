@@ -1,0 +1,14 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+
+# Signaturschlüssel niemals ins Repo
+*.keystore
+*.jks
+*.p12
+*chluessel*.txt
+signing/
+__pycache__/

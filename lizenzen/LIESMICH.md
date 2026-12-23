@@ -1,0 +1,4 @@
+- Schriften Instrument Sans, Mulish, Marcellus: SIL Open Font License 1.1 (github.com/google/fonts)
+- `gesicht.tflite`: MobileFaceNet, MIT-Lizenz, © 2019 syaringan357 (github.com/syaringan357/Android-MobileFaceNet-MTCNN-FaceAntiSpoofing)
+- Landkarten: © OpenStreetMap-Mitwirkende, ODbL
+- Google ML Kit (Texterkennung, Bildinhalte, Gesichter finden): ML Kit Terms of Service

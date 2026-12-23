@@ -1,0 +1,4 @@
+<data-extraction-rules>
+    <cloud-backup><include domain="database" path="." /><include domain="sharedpref" path="einstellungen.xml" /></cloud-backup>
+    <device-transfer><include domain="database" path="." /><include domain="sharedpref" path="einstellungen.xml" /><include domain="file" path="tresor/" /></device-transfer>
+</data-extraction-rules>

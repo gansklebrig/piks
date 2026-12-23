@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Piks</string>
+    <color name="schwarz">#0B0B0B</color>
+    <color name="gold">#C9A24A</color>
+    <style name="Piks" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorAccent">@color/gold</item>
+        <item name="android:colorPrimary">@color/schwarz</item>
+        <item name="android:windowSplashScreenBackground" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="31">@android:color/black</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>
