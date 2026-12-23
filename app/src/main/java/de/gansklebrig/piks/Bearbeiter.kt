@@ -151,7 +151,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
                 val reihe = chips(Rezept.SEITEN.map { it.first }, r.verhaeltnis) { r.verhaeltnis = it; schau.verhaeltnisSetzen(); merken() }
                 s.addView(reihe)
                 s.addView(reglerZeile(listOf(Wert("Gerade rücken", -30f, 30f, .5f, "°")), floatArrayOf(r.winkel), 0, { r.winkel = it[0] },
-                    c.symbolText(R.drawable.ic_spiegeln, "Spiegeln") { r.fh = !r.fh; r.winkel = -r.winkel; val a = r.schnitt; a.set(1 - a.right, a.top, 1 - a.left, a.bottom); r.striche.forEach { q -> for (i in q.p.indices step 2) q.p[i] = 1 - q.p[i] }; schau.invalidate(); merken(); zeigeTeil(0) },
+                    c.symbolText(R.drawable.ic_spiegeln, "Spiegeln") { r.fh = !r.fh; r.winkel = 0f - r.winkel; val a = r.schnitt; a.set(1 - a.right, a.top, 1 - a.left, a.bottom); r.striche.forEach { q -> for (i in q.p.indices step 2) q.p[i] = 1 - q.p[i] }; schau.invalidate(); merken(); zeigeTeil(0) },
                     c.symbolText(R.drawable.ic_drehen, "Drehen") { drehen(); merken() }))
             }
             1 -> {
@@ -245,7 +245,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
             put(MediaStore.MediaColumns.DISPLAY_NAME, quelle.name.substringBeforeLast('.') + "_bearbeitet" + if (png) ".png" else ".jpg"); put(MediaStore.MediaColumns.MIME_TYPE, if (png) "image/png" else "image/jpeg")
             put(MediaStore.MediaColumns.RELATIVE_PATH, ordner); put(MediaStore.MediaColumns.DATE_TAKEN, quelle.datum); put(MediaStore.MediaColumns.IS_PENDING, 1) }) ?: throw IllegalStateException("kein Speicherplatz")
         try { cr.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } catch (e: Exception) { cr.delete(u, null, null); throw e } finally { f.delete() }
-        val id = ContentUris.parseId(u); Lager.bearbeitet(id, quelle.id, r.json())
+        val id = ContentUris.parseId(u); Lager.datumMerken(id, quelle.datum); Lager.bearbeitet(id, quelle.id, r.json())
         if (m.id != quelle.id) {   // vorherige Bearbeitung ablösen; sie gehört dieser App und darf ohne Rückfrage weg
             Lager.tat { Lager.db.execSQL("INSERT OR IGNORE INTO albumbild SELECT album, ? FROM albumbild WHERE medium=?", arrayOf<Any>(id, m.id)); Lager.db.execSQL("DELETE FROM bearb WHERE kopie=?", arrayOf<Any>(m.id)) }
             if (m.id in Lager.fav) Lager.favorit(listOf(id), true)

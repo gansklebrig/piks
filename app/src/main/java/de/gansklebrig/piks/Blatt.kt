@@ -150,7 +150,7 @@ object Meldung {
                 setOnClickListener { verschwinden(a); tun?.invoke() }
             }, lin(INHALT))
         }
-        jetzt = v
+        jetzt = v; v.tag = "meldung"
         a.wurzel.addView(v, rahmen(VOLL, INHALT, Gravity.BOTTOM).apply { setMargins(a.dp(16), 0, a.dp(16), Rand.unten + a.dp(84)) })
         v.alpha = 0f; v.translationY = a.dp(16).toFloat(); v.animate().alpha(1f).translationY(0f).setDuration(200).start()
         weg = Runnable { verschwinden(a) }.also { haupt.postDelayed(it, ms) }

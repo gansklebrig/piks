@@ -171,9 +171,12 @@ object Analyse {
     /** Dinge mit Anzahl und Titelbild */
     class Ding(val name: String, val anzahl: Int, val bild: Medium)
     fun dinge(): List<Ding> {
-        val n = HashMap<String, Int>(); val b = HashMap<String, Medium>(); val da = Lager.alle.associateBy { it.id }
-        Lager.db.rawQuery("SELECT id, worte FROM analyse WHERE worte<>'' ORDER BY id DESC", null).use { while (it.moveToNext()) { val m = da[it.getLong(0)] ?: continue; it.getString(1).split(';').forEachIndexed { i, w -> n[w] = (n[w] ?: 0) + 1; if (w !in b || (i == 0 && b[w]!!.art == VIDEO)) b[w] = m } } }
-        return n.entries.sortedByDescending { it.value }.map { Ding(it.key, it.value, b[it.key]!!) }
+        val n = HashMap<String, Int>(); val b = HashMap<String, ArrayList<Pair<Int, Medium>>>(); val da = Lager.alle.associateBy { it.id }
+        Lager.db.rawQuery("SELECT id, worte FROM analyse WHERE worte<>'' ORDER BY id DESC", null).use { while (it.moveToNext()) { val m = da[it.getLong(0)] ?: continue
+            it.getString(1).split(';').forEachIndexed { i, w -> n[w] = (n[w] ?: 0) + 1; val l = b.getOrPut(w) { ArrayList() }; val rang = i + if (m.art == VIDEO) 5 else 0; if (l.size < 40 || rang == 0) l += rang to m } } }
+        // jedes Ding bekommt möglichst ein eigenes, typisches Titelbild
+        val schon = HashSet<Long>()
+        return n.entries.sortedByDescending { it.value }.map { e -> val l = b[e.key]!!.sortedBy { it.first }; val m = (l.firstOrNull { it.second.id !in schon } ?: l[0]).second; schon += m.id; Ding(e.key, e.value, m) }
     }
     fun mitDing(w: String): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT id FROM analyse WHERE ';'||worte||';' LIKE ?", arrayOf("%;$w;%")).use { while (it.moveToNext()) s += it.getLong(0) }; return Lager.alle.filter { it.id in s } }
     fun orte(): List<Ding> {

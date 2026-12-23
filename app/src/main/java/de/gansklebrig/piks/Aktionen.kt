@@ -111,7 +111,7 @@ object Aktionen {
             if (n != m.groesse) throw IllegalStateException("Kopie unvollständig")
             cr.update(neu, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) { cr.delete(neu, null, null); throw e }
-        val id = ContentUris.parseId(neu)
+        val id = ContentUris.parseId(neu); Lager.datumMerken(id, m.datum)
         Lager.tat { Lager.db.execSQL("INSERT OR IGNORE INTO albumbild SELECT album, ? FROM albumbild WHERE medium=?", arrayOf<Any>(id, m.id)) }
         if (m.id in Lager.fav) Lager.favorit(listOf(id), true)
         if (cr.delete(m.uri, null, null) != 1) throw IllegalStateException("Original blieb stehen")
@@ -198,7 +198,7 @@ object Tresor {
                 val k = m.datei!!.inputStream().use { i -> cr.openOutputStream(u)!!.use { i.copyTo(it) } }; if (k != m.datei.length()) throw IllegalStateException()
                 cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             } catch (e: Exception) { cr.delete(u, null, null); throw e }
-            Lager.db.execSQL("DELETE FROM tresor WHERE id=?", arrayOf<Any>(-m.id)); m.datei!!.delete(); n++
+            Lager.datumMerken(ContentUris.parseId(u), m.datum); Lager.db.execSQL("DELETE FROM tresor WHERE id=?", arrayOf<Any>(-m.id)); m.datei!!.delete(); n++
         }
         Lager.laden { danach() }; haupt.post { Meldung.zeigen(a, if (n == l.size) "Zurück in der Galerie" else "$n von ${l.size} zurückgeholt, der Rest bleibt im Tresor") }
     }

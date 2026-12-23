@@ -125,7 +125,9 @@ class MainActivity : Activity() {
         if (bewegt) v.animate().alpha(0f).translationX(dp(36).toFloat()).setDuration(170).setInterpolator(sanft).withEndAction { entfernen(v) }.start()
     }
     fun entfernen(v: View) { wurzel.removeView(v); if (schichten.isEmpty() && (fremd || auswaehlen)) finish() }
-    fun leistenNeu() { leisten(schichten.asReversed().firstNotNullOfOrNull { (it as Schicht).leisten } ?: true) }
+    /** Nur die oberste Schicht wird vorgelesen und ist mit Tasten erreichbar. */
+    private fun ordneVorlesen() { val o = schichten.lastOrNull(); for (i in 0 until wurzel.childCount) { val k = wurzel.getChildAt(i); k.importantForAccessibility = if (o == null || k === o || k.tag == "meldung") View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS } }
+    fun leistenNeu() { ordneVorlesen();  leisten(schichten.asReversed().firstNotNullOfOrNull { (it as Schicht).leisten } ?: true) }
     fun zurueckKnopf() { @Suppress("DEPRECATION") onBackPressed() }
     @Deprecated("") override fun onBackPressed() {
         val o = schichten.lastOrNull()

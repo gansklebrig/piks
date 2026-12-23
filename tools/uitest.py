@@ -50,6 +50,14 @@ def braucht(s, t=8):
     if not da(s, t): raise RuntimeError(f"fehlt: „{s}“ – sichtbar: " + ", ".join((a or d)[:24] for a, d, _, _ in knoten() if a or d)[:500])
 def zurueck(n=1):
     for _ in range(n): adb("input keyevent BACK"); time.sleep(.9)
+def runter(s, n=6):
+    """rollt, bis der Text klar über der unteren Leiste steht"""
+    W, H = groesse()
+    for _ in range(n):
+        k = finde(s, t=1)
+        if k and k[2][3] < H * .86: return
+        wisch(.5, .7, .5, .35, 400)
+    raise RuntimeError(f"beim Rollen nicht gefunden: „{s}“")
 def lebt(): return adb(f"pidof {PKG}").strip() != ""
 def start(): adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
 def neu(): adb(f"am force-stop {PKG}"); start()
@@ -96,14 +104,14 @@ def bestand():
 def main():
     run("adb wait-for-device", 300); print(run(f"adb install -r '{APK}' 2>&1", 300)); bestand()
     for a in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): adb(f"settings put global {a} 0")
-    adb("input keyevent WAKEUP"); adb("wm dismiss-keyguard"); run("adb logcat -c")
+    adb("settings put secure immersive_mode_confirmations confirmed"); adb("input keyevent WAKEUP"); adb("wm dismiss-keyguard"); run("adb logcat -c")
 
     @schritt("Erster Start: Design wählen, Zugriff erlauben")
     def _():
         start(); braucht("Willkommen", 20); foto("willkommen"); tipp("Weiter", True); time.sleep(1.5)
         k = finde("Allow all", t=6) or finde("Allow", t=3); foto("android_frage")
         if not k: raise RuntimeError("Android fragt nicht nach Zugriff")
-        tippen(k[2]); time.sleep(5); braucht("Bild 1,", 15); foto("A_galerie")
+        tippen(k[2]); time.sleep(8); braucht("Bild 1,", 15); foto("A_galerie"); braucht("Gestern"); braucht("19. Dezember")
     @schritt("Tipp = nur Bild, zweiter Tipp = Knöpfe")
     def _():
         tipp("Bild 4,"); time.sleep(1.5); foto("A_vollbild")
@@ -130,7 +138,8 @@ def main():
         adb(f"input tap {x} {y}"); time.sleep(.6); v2 = finde("Drehregler")[1]
         if not v2.endswith(" 0"): raise RuntimeError("Antippen setzt nicht zurück: " + v2)
         adb(f"input swipe {x} {y} {x+180} {y} 400"); tipp("Filter", True); time.sleep(.5); tipp("Filter Gold"); foto("A_filter"); tipp("Zeichnen", True); wisch(.3, .3, .7, .45, 500); foto("A_zeichnen"); tipp("Rückgängig", True); wisch(.3, .4, .7, .4, 400)
-        tipp("Speichern", True); time.sleep(5); foto("A_gespeichert"); braucht("Original bleibt", 6)
+        tipp("Speichern", True); braucht("Bearbeiten", 15); foto("A_gespeichert"); f = adb("ls /sdcard/DCIM/Camera /sdcard/Pictures/Urlaub")
+        if "_bearbeitet" not in f: raise RuntimeError("keine bearbeitete Kopie: " + f[-200:])
         return v + " → " + v2
     @schritt("Bearbeitung weiterführen und zurück zum Original")
     def _():
@@ -138,10 +147,7 @@ def main():
         tipp("Bearbeiten", True); time.sleep(2.5); foto("A_weiterbearbeiten"); tipp("Abbrechen", True); time.sleep(1); tipp("Mehr", True); tipp("Zurück zum Original"); tipp("Zurücksetzen", True); time.sleep(1); erlauben(); time.sleep(2); tipp("So lassen", True, 3, muss=False); foto("A_original"); neu()
     @schritt("Video: abspielen, kürzen")
     def _():
-        tipp("Videos", muss=False, t=1)
-        k = finde("Video ", t=6)
-        if not k: raise RuntimeError("kein Video im Raster")
-        tippen(k[2]); time.sleep(1.5); foto("A_video"); tipp("Abspielen", True); time.sleep(2); foto("A_video_laeuft"); mitte(); tipp("Pause", True, muss=False); tipp("Bearbeiten", True); time.sleep(3); foto("A_schnitt")
+        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); foto("A_video"); tipp("Abspielen", True); time.sleep(2); foto("A_video_laeuft"); mitte(); tipp("Pause", True, muss=False); tipp("Bearbeiten", True); time.sleep(3); foto("A_schnitt")
         b = finde("Video-Ausschnitt")[2]; y = (b[1]+b[3])//2; adb(f"input swipe {b[0]+15} {y} {b[0]+(b[2]-b[0])//3} {y} 500"); time.sleep(.7); foto("A_schnitt2"); tipp("Einzelbild", True); braucht("Einzelbild gespeichert", 12); tipp("Speichern", True); braucht("neues Video", 25)
         f = adb("ls /sdcard/DCIM/Camera"); neu()
         if "gek" not in f: raise RuntimeError("gekürztes Video fehlt: " + f)
@@ -171,24 +177,18 @@ def main():
     @schritt("Karte")
     def _():
         neu(); tipp("Personen & Dinge", True); time.sleep(2)
-        for _ in range(4):
-            if da("Alle Bilder auf der", 1): break
-            wisch(.5, .75, .5, .35)
+        runter("Alle Bilder auf der")
         tipp("Alle Bilder auf der"); time.sleep(8); foto("karte"); zurueck()
     @schritt("Löschen, Rückgängig, Papierkorb")
     def _():
         neu(); tipp("Bild 2,"); time.sleep(1); mitte(); tipp("Löschen", True); erlauben(); time.sleep(1); foto("geloescht"); tipp("So lassen", True, 3, muss=False); neu(); tipp("Alben", True); time.sleep(2)
-        for _ in range(4):
-            if da("Papierkorb", 1): break
-            wisch(.5, .75, .5, .3)
-        tipp("Papierkorb", True); time.sleep(2); foto("papierkorb"); braucht("Bild 1,"); tipp("Bild 1,"); tipp("Wiederherstellen"); erlauben(); time.sleep(2); foto("papierkorb_leer"); zurueck()
+        runter("Gelöschtes bleibt")
+        tipp("Gelöschtes bleibt"); time.sleep(2); foto("papierkorb"); braucht("Bild 1,"); tipp("Bild 1,"); tipp("Wiederherstellen"); erlauben(); time.sleep(2); foto("papierkorb_leer"); zurueck()
     @schritt("Tresor: hinein, öffnen, heraus")
     def _():
         adb("locksettings set-pin 1234"); neu(); tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Mehr", True); tipp("In den Tresor"); tipp("Verstanden", True); time.sleep(3); erlauben(); time.sleep(3); neu(); tipp("Alben", True); time.sleep(2)
-        for _ in range(4):
-            if da("Fingerabdruck", 1): break
-            wisch(.5, .75, .5, .3)
-        tipp("Tresor", True); time.sleep(2.5); adb("input text 1234"); adb("input keyevent ENTER"); time.sleep(3); braucht("Bild 1,"); n = finde("Bild 1,")[1]; tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Herausholen", True); time.sleep(3); zurueck(); adb("locksettings clear --old 1234"); return n
+        runter("Gelöschtes bleibt")
+        tipp("Fingerabdruck"); time.sleep(2.5); foto("tresor_pin"); adb("input text 1234"); adb("input keyevent ENTER"); time.sleep(3); braucht("Bild 1,"); n = finde("Bild 1,")[1]; tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Herausholen", True); time.sleep(3); zurueck(); adb("locksettings clear --old 1234"); return n
     @schritt("Design B")
     def _():
         neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); tipp("Bild 4,"); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge")

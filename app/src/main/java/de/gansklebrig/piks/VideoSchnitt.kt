@@ -82,7 +82,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private fun ablegen(a: Context, f: File, name: String, mime: String, video: Boolean) {
         val cr = a.contentResolver; val top = m.pfad.substringBefore('/'); val pf = if (top == "DCIM" || (video && top == "Movies")) m.pfad else if (video) "Movies/Piks" else "Pictures/Piks"
         val u = cr.insert(if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime); put(MediaStore.MediaColumns.RELATIVE_PATH, pf); put(MediaStore.MediaColumns.DATE_TAKEN, m.datum); put(MediaStore.MediaColumns.IS_PENDING, 1) })!!
-        try { cr.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } catch (e: Exception) { cr.delete(u, null, null); throw e } finally { f.delete() }
+        try { cr.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null); Lager.datumMerken(android.content.ContentUris.parseId(u), m.datum) } catch (e: Exception) { cr.delete(u, null, null); throw e } finally { f.delete() }
     }
     private var schreibt = false
     private fun speichern() {

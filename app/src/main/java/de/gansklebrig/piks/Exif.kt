@@ -33,6 +33,15 @@ object Exif {
         return Daten(if (modell.startsWith(marke, true)) modell else "$marke $modell".trim(), w.joinToString(", "))
     }
 
+    /** Aufnahmezeit aus dem Bild selbst; ohne Zeitzone gilt die des Handys */
+    fun datum(c: Context, m: Medium): Long? {
+        val e = c.contentResolver.openInputStream(m.uri)?.use { ExifInterface(it) } ?: return null
+        val t = e.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) ?: e.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED) ?: return null
+        val z = e.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL)
+        val f = java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US); if (z != null && Regex("[+-]\\d\\d:\\d\\d").matches(z)) f.timeZone = java.util.TimeZone.getTimeZone("GMT$z")
+        return runCatching { f.parse(t.trim())!!.time }.getOrNull()?.takeIf { it in 631152000000L..System.currentTimeMillis() + 86400000L }
+    }
+
     /** Breite, Länge – oder null */
     fun ort(c: Context, m: Medium): Pair<Double, Double>? {
         if (m.art == VIDEO) {

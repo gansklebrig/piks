@@ -21,7 +21,7 @@ const val BILD = 0; const val VIDEO = 1; const val AUDIO = 2
 /** Ein Bild, Video oder eine Tondatei. [datei] ist nur im Tresor gesetzt. */
 class Medium(val id: Long, val art: Int, val uri: Uri, val name: String, val pfad: String, val datum: Long,
              val breite: Int, val hoehe: Int, val groesse: Long, val dauer: Long, val mime: String, val geaendert: Long,
-             val datei: File? = null, val ablauf: Long = 0) {
+             val datei: File? = null, val ablauf: Long = 0, val datumUnsicher: Boolean = false) {
     val gif get() = mime == "image/gif"
     override fun equals(other: Any?) = other is Medium && other.id == id && other.geaendert == geaendert && other.datei == datei
     override fun hashCode() = id.hashCode()
@@ -44,6 +44,7 @@ class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 1) {
         d.execSQL("CREATE INDEX g1 ON gesicht(medium)"); d.execSQL("CREATE INDEX g2 ON gesicht(person)")
         d.execSQL("CREATE TABLE tresor(id INTEGER PRIMARY KEY AUTOINCREMENT, datei TEXT, name TEXT, pfad TEXT, datum INTEGER, mime TEXT, art INTEGER, b INTEGER, h INTEGER, groesse INTEGER, dauer INTEGER)")
         d.execSQL("CREATE TABLE wolke(id INTEGER PRIMARY KEY, groesse INTEGER, geaendert INTEGER, hash TEXT)")
+        d.execSQL("CREATE TABLE datum(id INTEGER PRIMARY KEY, ms INTEGER)")
         d.execSQL("CREATE TABLE suche(wort TEXT PRIMARY KEY, zeit INTEGER)")
     }
     override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) {}
@@ -73,7 +74,7 @@ object Lager {
             override fun onChange(self: Boolean) { haupt.removeCallbacks(nachladen); haupt.postDelayed(nachladen, 600) }
         }
         ctx.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, b)
-        io.execute { favLesen(); albenLesen() }
+        io.execute { favLesen(); albenLesen(); db.rawQuery("SELECT id, ms FROM datum", null).use { while (it.moveToNext()) eigeneDaten[it.getLong(0)] = it.getLong(1) } }
     }
     private val nachladen = Runnable { laden() }
 
@@ -92,6 +93,23 @@ object Lager {
         geladen = true
         neu()
         danach?.let { haupt.post(it) }
+        datenNachlesen(m)
+    }
+
+    // ---------- Aufnahmedatum ----------
+    // Android kennt das Datum oft nicht (Bilder ohne Zeitzone, nach einem Handy-Umzug kopierte Dateien) und nähme sonst den Tag des
+    // Kopierens. Darum liest Piks es dann selbst aus dem Bild und merkt es sich.
+    private val eigeneDaten = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    @Volatile private var liestDaten = false
+    fun datumMerken(id: Long, ms: Long) { eigeneDaten[id] = ms; db.execSQL("INSERT OR REPLACE INTO datum VALUES(?,?)", arrayOf<Any>(id, ms)) }
+    private fun datenNachlesen(l: List<Medium>) {
+        val offen = l.filter { it.datumUnsicher }; if (offen.isEmpty() || liestDaten) return
+        liestDaten = true
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            try { offen.chunked(300).forEach { t -> val e = t.map { it.id to (runCatching { Exif.datum(ctx, it) }.getOrNull() ?: 0L) }; e.forEach { eigeneDaten[it.first] = it.second }; tat { e.forEach { db.execSQL("INSERT OR REPLACE INTO datum VALUES(?,?)", arrayOf<Any>(it.first, it.second)) } } } } catch (e: Exception) { android.util.Log.w("piks", "Datum", e) }
+            liestDaten = false; laden()
+        }, "datum").start()
     }
 
     fun abfragen(papierkorb: Boolean): List<Medium> {
@@ -111,11 +129,12 @@ object Lager {
                 val basis = when (art) { BILD -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI; VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                     else -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI }
                 val g = c.getLong(5) * 1000
-                val d = c.getLong(4).takeIf { it > 0 } ?: g.takeIf { it > 0 } ?: (c.getLong(13) * 1000)
+                val nm = c.getString(2) ?: "?"; val sicher = c.getLong(4) > 0; val gelesen = eigeneDaten[id]
+                val d = c.getLong(4).takeIf { it > 0 } ?: gelesen?.takeIf { it > 0 } ?: Tag.ausName(nm) ?: g.takeIf { it > 0 } ?: (c.getLong(13) * 1000)
                 val quer = c.getInt(8) % 180 != 0
                 val b = c.getInt(6); val h = c.getInt(7)
                 out += Medium(id, art, ContentUris.withAppendedId(basis, id), c.getString(2) ?: "?", (c.getString(3) ?: "").trim('/'), d,
-                    if (quer) h else b, if (quer) b else h, c.getLong(9), c.getLong(10), c.getString(11) ?: "", g, null, c.getLong(12) * 1000)
+                    if (quer) h else b, if (quer) b else h, c.getLong(9), c.getLong(10), c.getString(11) ?: "", g, null, c.getLong(12) * 1000, !sicher && gelesen == null && art == BILD)
             }
         }
         out.sortWith(compareByDescending<Medium> { it.datum }.thenByDescending { it.id })
@@ -233,6 +252,14 @@ object Tag {
     private val monat = SimpleDateFormat("MMMM yyyy", Locale.GERMAN); private val nurM = SimpleDateFormat("MMMM", Locale.GERMAN)
     private val uhr = SimpleDateFormat("HH:mm", Locale.GERMAN); private val voll = SimpleDateFormat("d. MMMM yyyy, HH:mm 'Uhr'", Locale.GERMAN)
     private val cal = Calendar.getInstance()
+    private val IM_NAMEN = Regex("""(?<!\d)((?:19|20)\d{2})[-_.]?([01]\d)[-_.]?([0-3]\d)(?:[-_. T]{0,3}([0-2]\d)[-_.:]?([0-5]\d)[-_.:]?([0-5]\d))?(?:-WA(\d{4}))?""")
+    /** IMG_20231004_142233, IMG-20231004-WA0007, Screenshot_2023-10-04-14-22-33 … */
+    fun ausName(n: String): Long? {
+        val g = IM_NAMEN.find(n)?.groupValues ?: return null; val j = g[1].toInt(); val m = g[2].toInt(); val t = g[3].toInt()
+        if (j < 1990 || m !in 1..12 || t !in 1..31) return null
+        val c = Calendar.getInstance().apply { clear(); set(j, m - 1, t, g[4].toIntOrNull()?.takeIf { it < 24 } ?: 12, g[5].toIntOrNull() ?: 0, g[6].toIntOrNull() ?: 0) }
+        return (c.timeInMillis + (g[7].toIntOrNull() ?: 0) * 1000L).takeIf { it < System.currentTimeMillis() + 86400000L }
+    }
     @Synchronized fun schluessel(ms: Long, jeMonat: Boolean): Int { cal.timeInMillis = ms; return cal.get(Calendar.YEAR) * 1000 + if (jeMonat) cal.get(Calendar.MONTH) else cal.get(Calendar.DAY_OF_YEAR) }
     @Synchronized fun jahr(ms: Long): Int { cal.timeInMillis = ms; return cal.get(Calendar.YEAR) }
     @Synchronized fun titel(ms: Long, jeMonat: Boolean): String {

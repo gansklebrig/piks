@@ -61,8 +61,10 @@ class Fussleiste(c: Context, private val worte: List<String>, private val tun: (
     var lage = 0f; set(v) { field = v; for (i in 0 until childCount) (getChildAt(i) as TextView).setTextColor(misch(Stil.GOLD, Stil.MATT, Math.abs(i - v).coerceIn(0f, 1f))); invalidate() }
     private val p = Paint()
     init { setBackgroundColor(Stil.grund); isClickable = true; setWillNotDraw(false); setPadding(0, 0, 0, Rand.unten)
-        worte.forEachIndexed { i, w -> addView(c.text(w, 15.5f, Stil.MATT, 500).apply { gravity = Gravity.CENTER; background = welle(); setOnClickListener { tun(i) } }, lin(0, c.dp(60), 1f)) }; lage = 0f }
-    override fun onDraw(cv: Canvas) { p.color = Stil.LINIE; cv.drawRect(0f, 0f, width.toFloat(), 1f, p); val b = width / worte.size.toFloat(); val r = b * .28f; p.color = Stil.GOLD; cv.drawRect(b * lage + r, 0f, b * (lage + 1) - r, dpf(2f), p) }
+        worte.forEachIndexed { i, w -> addView(c.text(w, 15.5f, Stil.MATT, 500).apply { gravity = Gravity.CENTER; background = welle(); setOnClickListener { tun(i) } }, lin(0, c.dp(60), ANTEIL[i])) }; lage = 0f }
+    override fun onDraw(cv: Canvas) { p.color = Stil.LINIE; cv.drawRect(0f, 0f, width.toFloat(), 1f, p); if (childCount < 2 || width == 0) return
+        val i = lage.toInt().coerceIn(0, childCount - 2); val t = lage - i; val a = getChildAt(i); val b = getChildAt(i + 1); val m = (a.left + a.right) / 2f * (1 - t) + (b.left + b.right) / 2f * t; val h = dpf(22f); p.color = Stil.GOLD; cv.drawRect(m - h, 0f, m + h, dpf(2f), p) }
+    private companion object { val ANTEIL = floatArrayOf(1f, 1f, 1.35f) }
 }
 
 /** Bilderliste mit Kopfzeile, Raster und Auswahl – für Galerie, Alben, Ordner, Personen, Suche, Papierkorb und Tresor. */
@@ -254,6 +256,7 @@ class BreitesBild(c: Context, private val m: Medium?, private val t: String, pri
         z.set(0f, 0f, width.toFloat(), height.toFloat()); val e = m?.let { Vorschau.hole(it, width) ?: run { Vorschau.bitte(it, width, ::invalidate); Vorschau.irgendeine(it) } }
         if (e == null) { p.color = Stil.GOLD_TON; c.drawRect(z, p) } else { val b = e.bild; val v = z.width() / z.height(); val w = minOf(b.width.toFloat(), b.height * v); val h = w / v; val o = (b.height - h) * .45f; q.set(((b.width - w) / 2).toInt(), o.toInt(), ((b.width + w) / 2).toInt(), (o + h).toInt()); c.drawBitmap(b, q, z, p)
             p.shader = android.graphics.LinearGradient(0f, height * .35f, 0f, height.toFloat(), 0, 0xCC000000.toInt(), android.graphics.Shader.TileMode.CLAMP); c.drawRect(z, p); p.shader = null }
+        if (m == null) { p.color = Stil.MATT; p.typeface = Stil.schrift(context); p.textSize = dpf(15f); p.textAlign = Paint.Align.LEFT; c.drawText("Tippe im Vollbild auf das Herz.", dpf(16f), dpf(32f), p) }
         p.color = Stil.GOLD; c.drawRect(0f, height - dpf(2f), width.toFloat(), height.toFloat(), p); p.color = Stil.TEXT; p.typeface = Stil.titelSchrift(context); p.textSize = dpf(21f); p.textAlign = Paint.Align.LEFT; c.drawText(t, dpf(16f), height - dpf(18f), p); p.typeface = Stil.schrift(context); p.textSize = dpf(15f); p.textAlign = Paint.Align.RIGHT; c.drawText(n, width - dpf(16f), height - dpf(18f), p)
     }
 }
