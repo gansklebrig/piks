@@ -1,5 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M31,31h46v46h-46z" android:strokeColor="#C9A24A" android:strokeWidth="2.2" />
-    <path android:pathData="M36,36h36v36h-36z" android:strokeColor="#6E5A2C" android:strokeWidth="1" />
-    <path android:pathData="M54,40c5,6.500 12,9.500 12,15.500c0,4.500 -3.500,6.700 -6.700,6.700c-2,0 -3.500,-0.900 -4.300,-2.200c0.300,3 1.500,5.300 3.500,7h-9c2,-1.700 3.200,-4 3.500,-7c-0.800,1.300 -2.300,2.200 -4.300,2.200c-3.200,0 -6.700,-2.200 -6.700,-6.700c0,-6 7,-9 12,-15.500z" android:fillColor="#C9A24A" />
+    <!-- Bilderrahmen am goldenen Draht -->
+    <path android:pathData="M39,42L54,28L69,42" android:strokeColor="#C9A24A" android:strokeWidth="1.8" android:strokeLineJoin="round" />
+    <path android:pathData="M51.800,27.500a2.200,2.200 0 1,0 4.400,0a2.200,2.200 0 1,0 -4.400,0" android:fillColor="#E4C77A" />
+    <path android:pathData="M30,41h48v37h-48z" android:fillColor="#C9A24A" />
+    <path android:pathData="M33.500,44.500h41v30h-41z" android:fillColor="#0B0B0B" />
+    <path android:pathData="M36,47h36v25h-36z" android:fillColor="#1C170B" android:strokeColor="#6E5A2C" android:strokeWidth="0.8" />
+    <path android:pathData="M59.500,54.500a3.700,3.700 0 1,0 7.400,0a3.700,3.700 0 1,0 -7.400,0" android:fillColor="#E4C77A" />
+    <path android:pathData="M36.400,71.600L47,56.500L54,65.500L58.500,60.500L71.600,71.600z" android:fillColor="#C9A24A" />
 </vector>

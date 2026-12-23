@@ -95,11 +95,28 @@ def bestand():
     # Personen: amtliche Porträts (gemeinfrei) aus den Beispielen von face_recognition, nur für diesen Testlauf geladen
     for i, n in enumerate(("obama.jpg", "obama2.jpg", "two_people.jpg", "biden.jpg")): run(f"curl -sSL -o {d}/kam/p{i}.jpg https://raw.githubusercontent.com/ageitgey/face_recognition/master/examples/{n}"); run(f"exiftool -q -overwrite_original '-DateTimeOriginal=2023:05:0{i+1} 12:00:00' {d}/kam/p{i}.jpg")
     run(f"convert {d}/kam/feuer1.jpg -rotate 90 {d}/sc/Screenshot_1.png"); run(f"convert -size 300x300 plasma:orange-black plasma:gold-black plasma:red-black -delay 30 -loop 0 {d}/wa/party.gif")
-    run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30:duration=8 -f lavfi -i sine=frequency=330:duration=8 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time=2026-12-20T15:00:00Z {d}/kam/video.mp4", 120)
+    run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30:duration=20 -f lavfi -i sine=frequency=330:duration=20 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time=2026-12-20T15:00:00Z {d}/kam/video.mp4", 120)
     run(f"for i in $(seq 1 90); do convert {d}/kam/$(ls {d}/kam | grep jpg | sed -n \"$((i % 14 + 1))p\") -resize 500x -modulate $((70 + i % 50)) {d}/eig/e$i.jpg; exiftool -q -overwrite_original \"-DateTimeOriginal=202$((i % 6)):0$((i % 9 + 1)):1$((i % 9)) 10:00:00\" {d}/eig/e$i.jpg; done", 300)
     for a, b in (("kam", "DCIM/Camera"), ("wa", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"), ("sc", "Pictures/Screenshots"), ("eig", "Pictures/Urlaub")):
         adb(f"mkdir -p '\"/sdcard/{b}\"'"); run(f"adb push {d}/{a}/. '/sdcard/{b}/'", 240)
     adb("content call --method scan_volume --uri content://media --arg external_primary", 120); time.sleep(4)
+
+def saettigung(muster, video=False):
+    """Farbigkeit der neuesten passenden Datei auf dem Handy, 0 = grau"""
+    f = adb(f"ls -t {muster}").splitlines()
+    if not f or "No such" in f[0]: raise RuntimeError("Datei fehlt: " + muster)
+    run("rm -f /tmp/x.*"); e = "mp4" if video else "jpg"; run(f"adb pull '{f[0].strip()}' /tmp/x.{e}", 60)
+    if video: run("ffmpeg -y -loglevel error -ss 1 -i /tmp/x.mp4 -frames:v 1 /tmp/x.jpg")
+    w = run("convert /tmp/x.jpg -resize 100x100 -colorspace HSL -channel G -separate -format '%[fx:mean]' info:").strip()
+    if not w: raise RuntimeError("Datei nicht lesbar: " + f[0])
+    return float(w), (run("ffprobe -v error -show_entries stream=codec_type,duration -of csv=p=0 /tmp/x.mp4").split() if video else f[0])
+def filterwahl(n):
+    tipp("Filter", True); time.sleep(1.5); b = finde("Filter Ohne")[2]; y = (b[1]+b[3])//2
+    for _ in range(4):
+        k = finde("Filter " + n, True, 1)
+        if k and k[2][2] < 1040: tippen(k[2]); time.sleep(1.2); return
+        adb(f"input swipe 900 {y} 350 {y} 400"); time.sleep(.8)
+    raise RuntimeError("Filter nicht gefunden: " + n)
 
 def main():
     run("adb wait-for-device", 300); print(run(f"adb install -r '{APK}' 2>&1", 300)); bestand()
@@ -146,6 +163,22 @@ def main():
     def _():
         if not da("Teilen", 2): mitte()
         tipp("Bearbeiten", True); time.sleep(2.5); foto("A_weiterbearbeiten"); tipp("Abbrechen", True); time.sleep(1); tipp("Mehr", True); tipp("Zurück zum Original"); tipp("Zurücksetzen", True); time.sleep(1); erlauben(); time.sleep(2); tipp("So lassen", True, 3, muss=False); foto("A_original"); neu()
+    @schritt("Foto: Einzelfarben, Schwarzweiß wird wirklich gespeichert")
+    def _():
+        neu(); tipp("Bild 4,"); time.sleep(1); mitte(); tipp("Bearbeiten", True); time.sleep(2.5); tipp("Farbe", True); foto("A_farbe"); tipp("Orange", True); b = finde("Drehregler")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
+        adb(f"input swipe {x} {y} {x-300} {y} 500"); time.sleep(1.5); foto("A_farbe_orange"); v = finde("Drehregler")[1]
+        if "Sättigung: -" not in v: raise RuntimeError("Einzelfarbe ändert sich nicht: " + v)
+        filterwahl("Schwarzweiß"); foto("A_schwarzweiss"); tipp("Speichern", True); braucht("Teilen", 15); time.sleep(2); s, f = saettigung("/sdcard/DCIM/Camera/*_bearbeitet*.jpg")
+        if s > .02: raise RuntimeError(f"gespeichertes Bild ist nicht schwarzweiß ({s:.3f}) {f}")
+        tipp("Mehr", True); tipp("Zurück zum Original"); tipp("Zurücksetzen", True); time.sleep(1); erlauben(); time.sleep(1); neu(); return f"Farbigkeit {s:.3f}"
+    @schritt("Video: Farben ändern und neu berechnen")
+    def _():
+        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); mitte(); tipp("Pause", True, 5, muss=False); tipp("Bearbeiten", True); time.sleep(3); foto("A_video_kuerzen")
+        tipp("Farbe", True); foto("A_video_farbe"); filterwahl("Schwarzweiß"); foto("A_video_sw"); tipp("Speichern", True); time.sleep(3); foto("A_video_rechnet"); braucht("neues Video", 240); time.sleep(2)
+        s, sp = saettigung("/sdcard/DCIM/Camera/*_bearbeitet*.mp4", True)
+        if s > .03: raise RuntimeError(f"Video ist nicht schwarzweiß ({s:.3f})")
+        if not any("audio" in x for x in sp) or not any("video" in x for x in sp): raise RuntimeError("Spur fehlt: " + str(sp))
+        neu(); return f"Farbigkeit {s:.3f}, {sp}"
     @schritt("Video: abspielen, kürzen")
     def _():
         tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); foto("A_video"); W, H = groesse(); adb(f"input tap {W//2} {int(H*.75)}"); time.sleep(1.5); foto("A_video_laeuft")

@@ -4,7 +4,7 @@
 
 - Kotlin ohne AndroidX, Oberfläche komplett im Code, minSdk 30. Quellen: `app/src/main/java/de/gansklebrig/piks/`
   - `MainActivity` Fenster, Schichten (`Schicht`), Rechte · `Seiten` drei Seiten, Raster-Seite, Alben, Suche, Ton · `Raster` Bilderraster (eigene Zeichnung, virtuelle Knoten für TalkBack/Test)
-  - `Betrachter` Vollbild (1. Tipp nur Bild, 2. Tipp Knöpfe; Video: 2. Tipp startet, 3. Tipp Knöpfe) · `Bearbeiter` (`Rezept` = umkehrbare Bearbeitung) · `VideoSchnitt` · `Drehregler` (tippen = 0, halten+drehen = Regler wechseln)
+  - `Betrachter` Vollbild (1. Tipp nur Bild, 2. Tipp Knöpfe; Video: 2. Tipp startet, 3. Tipp Knöpfe) · `Bearbeiter` (`Rezept` = umkehrbare Bearbeitung) · `VideoSchnitt` · `Farbe` (reine Rechnung → Farbtabelle 33³, ohne Android) · `FarbTafel` (Regler, `Faerber` = CPU für Fotos) · `VideoFarbe` (OpenGL-Vorschau und Neuberechnung; Shader muss zu `Tabelle`/`Rezept.malen` passen) · `Drehregler` (tippen = 0, halten+drehen = Regler wechseln)
   - `Daten` Bestand + SQLite (`Lager`) · `Aktionen` Teilen, Löschen, Verschieben, `Tresor`, `Teiler` · `Exif` · `Analyse` ML Kit + MobileFaceNet, nur auf dem Gerät · `Suche` · `Karte` OSM · `Wolke` OneDrive nur lesend · `Updater`
 - Zwei Designs über `Stil.b`: A „Goldfaden“, B „Passepartout“. Immer beide prüfen. Kein Blau.
 - Regeln: Original nie überschreiben · Löschen über den System-Papierkorb · Tresor: erst geprüfte Kopie + Eintrag, dann Original löschen · „gesichert“ nur bei gleicher Größe UND quickXorHash · Ort beim Teilen entfernen, sonst nicht teilen.

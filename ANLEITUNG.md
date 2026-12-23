@@ -18,7 +18,8 @@ Ein Bild lange drücken und weiterziehen. Unten: Teilen, Album, Verschieben, Lö
 Ganz normal schreiben: „Hund Juli 2025“, „Videos letzte Woche“, „Rechnung“ (findet auch Text im Bild), Namen von Personen, Orte.
 
 ## Bearbeiten
-Zuschneiden, Gerade rücken, Spiegeln, Drehen, Licht, Filter, Zeichnen. Videos kürzen, drehen, Einzelbild speichern.
+Zuschneiden, Gerade rücken, Spiegeln, Drehen, Licht, Farbe, Filter, Zeichnen. Unter **Farbe** lassen sich alle Farben zusammen oder einzelne (etwa nur Grün) ändern.
+Videos: kürzen, drehen, Licht, Farbe und Filter, Einzelbild speichern. Farben werden neu berechnet, das dauert etwa so lange wie das Video; Piks solange offen lassen.
 Drehregler: ziehen = drehen, antippen = Grundwert, halten und drehen = anderer Regler.
 Das Original bleibt immer erhalten: im Vollbild „Mehr“ → „Zurück zum Original“.
 

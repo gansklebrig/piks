@@ -20,11 +20,12 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import java.io.File
 
-/** Video kürzen, drehen, Einzelbild speichern. Das Original bleibt immer erhalten. */
+/** Video kürzen, drehen, Licht und Farbe ändern, Einzelbild speichern. Das Original bleibt immer erhalten. */
 class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
     override val leisten get() = true
     private val flaeche = TextureView(c); private val band = Band(c)
-    private var sp: MediaPlayer? = null; private var bereit = false; private var schirm: Surface? = null
+    private var sp: MediaPlayer? = null; private var bereit = false; private var schirm: Surface? = null; private var schau: VideoSchau? = null
+    private val farbe = Farbe(); private val tafel = FarbTafel(c, farbe) { schau?.faerben(farbe) }; private val unten = c.spalte(); private val reiter = LinearLayout(c); private var teil = 0
     private var dreh = 0; private var von = 0f; private var bis = 1f; private var laeuft = false
     private val info = c.text("", 15f, Stil.MATT); private val sichern = c.text("Speichern", 16f, Stil.GOLD, 600)
     private val spiel = c.symbolText(R.drawable.ic_play, "Abspielen") { wechseln() }
@@ -37,21 +38,33 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
             addView(View(c), lin(0, 1, 1f)); addView(sichern.apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { speichern() } }) })
         val k = FrameLayout(c); k.addView(flaeche, rahmen(VOLL, VOLL, Gravity.CENTER)); s.addView(k, lin(VOLL, 0, 1f))
         k.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> passen() }
-        s.addView(info.apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(6)) })
-        s.addView(band, lin(VOLL, dp(76)).apply { setMargins(dp(18), 0, dp(18), 0) })
-        s.addView(LinearLayout(c).apply { setPadding(dp(8), dp(12), dp(8), dp(10) + Rand.unten)
-            addView(spiel, lin(0, INHALT, 1f)); addView(c.symbolText(R.drawable.ic_drehen, "Drehen") { dreh = (dreh + 90) % 360; passen() }, lin(0, INHALT, 1f)); addView(c.symbolText(R.drawable.ic_bild, "Einzelbild") { einzelbild() }, lin(0, INHALT, 1f)) })
+        k.setOnClickListener { wechseln() }; k.contentDescription = "Video, antippen spielt ab oder hält an"
+        s.addView(unten); s.addView(View(c).apply { setBackgroundColor(Stil.LINIE) }, lin(VOLL, 1)); s.addView(reiter.apply { setPadding(dp(4), dp(4), dp(4), dp(4) + Rand.unten) })
+        zeigeTeil(0)
+        Thread { runCatching { Vorschau.lesen(m, 400)?.let { tafel.vorbereiten(it); haupt.post { tafel.filterNeu() } } } }.start()
         flaeche.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { schirm = Surface(t); start() }
-            override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {}
-            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { sp?.release(); sp = null; bereit = false; schirm?.release(); schirm = null; return true }
+            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) {
+                schau = VideoSchau(t, w, h, m.breite.coerceAtLeast(2), m.hoehe.coerceAtLeast(2), farbe, { f -> if (isAttachedToWindow) { schirm = f; start() } else f.release() }) { Meldung.zeigen(context.act, "Die Videovorschau ließ sich nicht starten.") } }
+            override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) { schau?.groesse(w, h) }
+            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { sp?.release(); sp = null; bereit = false; schau?.ende(); schau = null; schirm?.release(); schirm = null; return true }
             override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
         }
         zeiten()
     }
+    private fun zeigeTeil(t: Int) {
+        teil = t; val c = context; reiter.removeAllViews(); unten.removeAllViews()
+        fun k(n: Int, res: Int, w: String) = reiter.addView(c.symbolText(res, w, if (teil == n) Stil.GOLD else Stil.TEXT) { zeigeTeil(n) }, lin(0, INHALT, 1f))
+        k(0, R.drawable.ic_schere, "Kürzen"); k(1, R.drawable.ic_licht, "Licht"); k(2, R.drawable.ic_farbe, "Farbe"); k(3, R.drawable.ic_filter, "Filter")
+        when (t) {
+            0 -> { for (v in listOf(info, band, spiel)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+                unten.addView(info.apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(6)) }); unten.addView(band, lin(VOLL, dp(76)).apply { setMargins(dp(18), 0, dp(18), 0) })
+                unten.addView(LinearLayout(c).apply { setPadding(dp(8), dp(10), dp(8), dp(8)); addView(spiel, lin(0, INHALT, 1f)); addView(c.symbolText(R.drawable.ic_drehen, "Drehen") { dreh = (dreh + 90) % 360; passen() }, lin(0, INHALT, 1f)); addView(c.symbolText(R.drawable.ic_bild, "Einzelbild") { einzelbild() }, lin(0, INHALT, 1f)) }) }
+            1 -> tafel.licht(unten); 2 -> tafel.farbe(unten); 3 -> tafel.filter(unten)
+        }
+    }
     private fun start() {
         sp = MediaPlayer().apply { setSurface(schirm); setOnPreparedListener { bereit = true; it.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST) }
-            setOnErrorListener { _, _, _ -> Meldung.zeigen(context.act, "Dieses Video lässt sich nicht öffnen."); true }; runCatching { setDataSource(context, m.uri); prepareAsync() } }
+            setVolume(1f, 1f); setOnErrorListener { _, _, _ -> Meldung.zeigen(context.act, "Dieses Video lässt sich nicht öffnen."); true }; runCatching { setDataSource(context, m.uri); prepareAsync() } }
     }
     private fun passen() {
         val k = flaeche.parent as? View ?: return; if (k.width == 0 || m.breite == 0 || m.hoehe == 0) return
@@ -63,14 +76,20 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private val takt = object : Runnable { override fun run() { val s = sp ?: return; if (!laeuft || !bereit) return; val p = s.currentPosition.toFloat() / maxOf(1, m.dauer); band.stelle = p; band.invalidate(); if (p >= bis - .001f || !s.isPlaying) { s.pause(); s.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST); band.stelle = von; band.invalidate(); laufen(false) } else haupt.postDelayed(this, 40) } }
     private fun laufen(an: Boolean) { laeuft = an; (spiel.getChildAt(0) as android.widget.ImageView).setImageResource(if (an) R.drawable.ic_pause else R.drawable.ic_play); (spiel.getChildAt(1) as android.widget.TextView).text = if (an) "Pause" else "Abspielen" }
     private fun wechseln() { val s = sp ?: return; if (!bereit) return; if (laeuft) { s.pause(); laufen(false) } else { if (band.stelle < von || band.stelle >= bis - .01f) s.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST); s.start(); laufen(true); haupt.postDelayed(takt, 80) } }
-    override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null; bereit = false }
+    private var ab = false
+    override fun zurueck(): Boolean {
+        if (schreibt) { Blatt(context).titel("Speichern abbrechen?", "Das Original ist unverändert.").knoepfe("Abbrechen", "Weiter speichern") { ab = true }.zeigen(); return true }
+        if (!farbe.leer) Blatt(context).titel("Änderungen verwerfen?").knoepfe("Verwerfen", "Weiter bearbeiten") { zu() }.zeigen() else zu(); return true
+    }
+    private fun zu() = context.act.schichtAb(this, true)
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null; bereit = false; schau?.ende(); schau = null }
 
     private fun einzelbild() {
-        val us = (band.stelle * m.dauer * 1000).toLong(); val a = context.act
+        val us = (band.stelle * m.dauer * 1000).toLong(); val a = context.act; val f0 = farbe.kopie()
         Lager.io.execute {
             val e = runCatching {
-                val r = MediaMetadataRetriever(); val b = try { r.setDataSource(a, m.uri); r.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST) } finally { r.release() } ?: throw IllegalStateException()
+                val r = MediaMetadataRetriever(); val b0 = try { r.setDataSource(a, m.uri); r.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST) } finally { r.release() } ?: throw IllegalStateException()
+                val soft = if (b0.config == Bitmap.Config.HARDWARE) b0.copy(Bitmap.Config.ARGB_8888, false) else b0; val b = if (f0.leer) soft else { val rz = Rezept(); rz.farbe.nimm(f0); val q = Faerber.anwenden(soft, f0, false); Bitmap.createBitmap(q.width, q.height, Bitmap.Config.ARGB_8888).also { rz.malen(Canvas(it), q) } }
                 val f = File(a.cacheDir, "einzelbild.tmp"); val g = if (dreh == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(dreh.toFloat()) }, true)
                 f.outputStream().use { g.compress(Bitmap.CompressFormat.JPEG, 95, it) }
                 val x = android.media.ExifInterface(f.path); x.setAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL, java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US).format(m.datum)); x.saveAttributes()
@@ -87,14 +106,16 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private var schreibt = false
     private fun speichern() {
         if (schreibt) return
-        if (von <= 0f && bis >= 1f && dreh == 0) { Meldung.zeigen(context.act, "Schieb die goldenen Griffe, um das Video zu kürzen."); return }
-        schreibt = true; if (laeuft) wechseln(); val a = context.act; sichern.text = "Speichert …"
-        Lager.io.execute {
-            val f = File(a.cacheDir, "schnitt.mp4")
-            val e = runCatching { Exif.umpacken(a, m, f, (von * m.dauer * 1000).toLong(), if (bis >= 1f) Long.MAX_VALUE else (bis * m.dauer * 1000).toLong(), dreh) { p -> haupt.post { sichern.text = "${(p * 100).toInt()} %" } }; ablegen(a, f, m.name.substringBeforeLast('.') + "_gekürzt.mp4", "video/mp4", true) }
-            f.delete()
-            haupt.post { schreibt = false; sichern.text = "Speichern"; if (e.isSuccess) { zurueck(); Lager.laden(); Meldung.zeigen(a, "Als neues Video gespeichert") } else Meldung.zeigen(a, "Dieses Video lässt sich hier nicht schneiden.") }
-        }
+        if (von <= 0f && bis >= 1f && dreh == 0 && farbe.leer) { Meldung.zeigen(context.act, "Noch nichts geändert. Schieb die goldenen Griffe oder ändere die Farben."); return }
+        schreibt = true; ab = false; if (laeuft) wechseln(); val a = context.act; sichern.text = "0 %"; val f0 = farbe.kopie(); val v = (von * m.dauer * 1000).toLong(); val b = if (bis >= 1f) Long.MAX_VALUE else (bis * m.dauer * 1000).toLong(); val d = dreh; val kurz = von > 0f || bis < 1f
+        a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (!f0.leer) Meldung.zeigen(a, "Das Video wird mit den neuen Farben berechnet. Lass Piks solange offen.", ms = 6000)
+        Thread {
+            val f = File(a.cacheDir, "schnitt.mp4"); val melde = { p: Float -> haupt.post { if (schreibt) sichern.text = "${(p * 100).toInt()} %" }; Unit }
+            val e = runCatching { if (f0.leer) Exif.umpacken(a, m, f, v, b, d, melde) else VideoFarbe.schreiben(a, m, f, v, b, d, f0, { ab }, melde); ablegen(a, f, m.name.substringBeforeLast('.') + (if (f0.leer && kurz) "_gekürzt" else "_bearbeitet") + ".mp4", "video/mp4", true) }
+            f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Video speichern", it) }
+            haupt.post { schreibt = false; sichern.text = "Speichern"; a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (e.isSuccess) { zu(); Lager.laden(); Meldung.zeigen(a, "Als neues Video gespeichert") } else Meldung.zeigen(a, if (ab) "Abgebrochen, das Original ist unverändert" else "Dieses Video lässt sich hier nicht bearbeiten.") }
+        }.start()
     }
 
     private inner class Band(c: Context) : View(c) {

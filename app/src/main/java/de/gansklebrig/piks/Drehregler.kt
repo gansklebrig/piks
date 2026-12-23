@@ -13,19 +13,20 @@ class Wert(val name: String, val min: Float, val max: Float, val schritt: Float 
 
 /** Drehregler wie an einem Synth: ziehen dreht, antippen = Grundwert, gedrückt halten und drehen = anderer Regler. */
 class Drehregler(c: Context) : View(c) {
-    var werte: List<Wert> = emptyList(); var stand = FloatArray(0)
+    var werte: List<Wert> = emptyList(); var stand = FloatArray(0); var versatz = 0
+    private var wert: Float get() = stand[versatz + i]; set(v) { stand[versatz + i] = v }
     var i = 0; set(v) { field = v; invalidate(); vorlesen() }
     var geaendert: ((Boolean) -> Unit)? = null      // true = Finger losgelassen
     var gewechselt: (() -> Unit)? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var x0 = 0f; private var y0 = 0f; private var v0 = 0f; private var i0 = 0; private var bewegt = false; private var wahl = false; private var rest = 0
     init { isFocusable = true; vorlesen() }
     private fun vorlesen() { val w = werte.getOrNull(i) ?: return; contentDescription = "Drehregler ${w.name}: ${text(w)}" }
-    private fun text(w: Wert): String { val v = stand[i]; val t = if (w.schritt < 1f) String.format(java.util.Locale.GERMAN, "%.1f", v) else v.toInt().toString(); return (if (v > 0) "+" else "") + t + w.einheit }
+    private fun text(w: Wert): String { val v = wert; val t = if (w.schritt < 1f) String.format(java.util.Locale.GERMAN, "%.1f", v) else v.toInt().toString(); return (if (v > 0) "+" else "") + t + w.einheit }
     private val halten = Runnable { if (!bewegt && werte.size > 1) { wahl = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); invalidate() } }
 
     override fun onDraw(c: Canvas) {
         val w = werte.getOrNull(i) ?: return
-        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) / 2f - dpf(2f); val v = stand[i]
+        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) / 2f - dpf(2f); val v = wert
         p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; val anteil = if (v >= 0) v / w.max else -v / w.min
         for (k in -15..15) {
             val a = Math.toRadians(k * 9.0); val an = if (v >= 0) k in 0..Math.round(anteil * 15) else k in Math.round(anteil * 15)..0
@@ -42,15 +43,15 @@ class Drehregler(c: Context) : View(c) {
     }
     private fun setze(n: Float) {
         val w = werte[i]; var v = (Math.round(n / w.schritt) * w.schritt).coerceIn(w.min, w.max); if (Math.abs(v) < w.schritt * .9f) v = 0f
-        val alt = stand[i]; if (v == alt) return
+        val alt = wert; if (v == alt) return
         if (v == 0f || (alt < 0) != (v < 0)) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        stand[i] = v; vorlesen(); invalidate(); geaendert?.invoke(false)
+        wert = v; vorlesen(); invalidate(); geaendert?.invoke(false)
     }
     private fun waehle(n: Int) { val k = Math.floorMod(n, werte.size); if (k == i) return; i = k; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); gewechselt?.invoke() }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (werte.isEmpty()) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); x0 = e.x; y0 = e.y; v0 = stand[i]; i0 = i; bewegt = false; wahl = false; isPressed = true; postDelayed(halten, 350); invalidate() }
+            MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); x0 = e.x; y0 = e.y; v0 = wert; i0 = i; bewegt = false; wahl = false; isPressed = true; postDelayed(halten, 350); invalidate() }
             MotionEvent.ACTION_MOVE -> {
                 val d = (e.x - x0) - (e.y - y0)
                 if (!bewegt && Math.abs(d) > dpf(7f)) { bewegt = true; removeCallbacks(halten); if (!wahl) { x0 = e.x; y0 = e.y; return true } }
@@ -58,7 +59,7 @@ class Drehregler(c: Context) : View(c) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(halten); isPressed = false
-                if (!bewegt && !wahl && e.actionMasked == MotionEvent.ACTION_UP) { if (stand[i] != 0f) performHapticFeedback(HapticFeedbackConstants.CONFIRM); stand[i] = 0f; vorlesen() }
+                if (!bewegt && !wahl && e.actionMasked == MotionEvent.ACTION_UP) { if (wert != 0f) performHapticFeedback(HapticFeedbackConstants.CONFIRM); wert = 0f; vorlesen() }
                 wahl = false; invalidate(); geaendert?.invoke(true)
             }
         }
@@ -66,18 +67,18 @@ class Drehregler(c: Context) : View(c) {
     }
     override fun onKeyDown(k: Int, e: KeyEvent): Boolean {
         val w = werte.getOrNull(i) ?: return false
-        when (k) { KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP -> setze(stand[i] + w.schritt); KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_DOWN -> setze(stand[i] - w.schritt)
+        when (k) { KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP -> setze(wert + w.schritt); KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_DOWN -> setze(wert - w.schritt)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DEL -> setze(0f); else -> return super.onKeyDown(k, e) }
         geaendert?.invoke(true); return true
     }
     override fun onInitializeAccessibilityNodeInfo(n: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(n); val w = werte.getOrNull(i) ?: return
-        n.className = "android.widget.SeekBar"; n.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT, w.min, w.max, stand[i])
+        n.className = "android.widget.SeekBar"; n.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT, w.min, w.max, wert)
         n.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD); n.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
     }
     override fun performAccessibilityAction(a: Int, b: android.os.Bundle?): Boolean {
         val w = werte.getOrNull(i) ?: return false
-        if (a == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || a == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) { setze(stand[i] + (if (a == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) 1 else -1) * (w.max - w.min) / 20); geaendert?.invoke(true); return true }
+        if (a == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || a == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) { setze(wert + (if (a == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) 1 else -1) * (w.max - w.min) / 20); geaendert?.invoke(true); return true }
         return super.performAccessibilityAction(a, b)
     }
 }
