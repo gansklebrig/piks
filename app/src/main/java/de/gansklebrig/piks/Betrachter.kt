@@ -179,7 +179,9 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private val takt = object : Runnable {
         override fun run() {
             val s = spieler ?: return
-            if (bereit && s.isPlaying) { val p = s.currentPosition; if (!regler.isPressed) { regler.progress = (p * 1000L / maxOf(1, s.duration)).toInt(); zeitL.text = dauer(p.toLong()) } }
+            // Mit Vorlesehilfe nur einmal je Sekunde melden, sonst kommt sie nicht zur Ruhe
+            val ruhig = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isEnabled
+            if (bereit && s.isPlaying) { val p = s.currentPosition; if (!regler.isPressed && !(ruhig && zeitL.text == dauer(p.toLong()))) { regler.progress = (p * 1000L / maxOf(1, s.duration)).toInt(); zeitL.text = dauer(p.toLong()) } }
             haupt.postDelayed(this, 200)
         }
     }
