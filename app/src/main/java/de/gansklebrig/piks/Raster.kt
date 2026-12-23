@@ -360,7 +360,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
                 if (fasst) { fasst = false; invalidate() }
                 else if (e.actionMasked == MotionEvent.ACTION_UP && !zieht && !skaliert) {
                     if (rollt) { vt!!.computeCurrentVelocity(1000, 24000f); val v = vt!!.yVelocity; if (Math.abs(v) > dp(60)) { roller.fling(0, pos.toInt(), 0, -v.toInt(), 0, 0, 0, max().toInt()); postInvalidateOnAnimation() } }
-                    else if (gedrueckt in liste.indices) tippen(gedrueckt)
+                    else if (gedrueckt in liste.indices && Math.abs(e.x - x0) <= slop && Math.abs(e.y - y0) <= slop) tippen(gedrueckt)
                 }
                 zieht = false; fingerX = 0f; fingerY = 0f; gedrueckt = -1; vt?.recycle(); vt = null
             }

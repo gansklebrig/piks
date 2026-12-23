@@ -185,7 +185,8 @@ def main():
         tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); k = finde("Video ")   # das letzte = das lange von 2018
         tippen(k[2]); time.sleep(1.5); foto("A_video"); W, H = groesse(); adb(f"input tap {W//2} {int(H*.75)}"); time.sleep(1.5); foto("A_video_laeuft")
         if da("Teilen", 1): raise RuntimeError("zweiter Tipp zeigt Knöpfe, statt das Video zu starten")
-        mitte(); foto("A_video_knoepfe"); tipp("Pause", True, 20); braucht("Weiter abspielen", 10); zurueck(); time.sleep(1); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3); foto("A_schnitt")
+        mitte(); foto("A_video_knoepfe"); adb(f"input tap {int(W*.075)} {int(H*.872)}"); time.sleep(1.5);   # Pause; solange etwas läuft, lässt sich der Bildschirm nicht auslesen
+        braucht("Weiter abspielen", 10); zurueck(); time.sleep(1); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3); foto("A_schnitt")
         b = finde("Video-Ausschnitt")[2]; y = (b[1]+b[3])//2; adb(f"input swipe {b[0]+20} {y} {b[0]+(b[2]-b[0])//3} {y} 500"); time.sleep(.7); foto("A_schnitt2"); tipp("Einzelbild", True); braucht("Einzelbild gespeichert", 12); tipp("Speichern", True); braucht("neues Video", 25)
         f = adb("ls /sdcard/DCIM/Camera"); neu()
         if "gek" not in f: raise RuntimeError("gekürztes Video fehlt: " + f)
@@ -194,7 +195,7 @@ def main():
         b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt"); tipp("Bild 2,"); tipp("Bild 3,"); braucht("3 ausgewählt"); foto("A_auswahl"); tipp("Album", True); tipp("Neues Album"); time.sleep(1); adb("input text Feuerinsel"); foto("album_name"); tipp("Anlegen", True); time.sleep(1.5)
     @schritt("Seiten wischen: Alben und Ordner")
     def _():
-        wisch(.8, .5, .1, .5, 150); time.sleep(2); braucht("Feuerinsel"); braucht("Ordner WhatsApp"); braucht("Ordner Kamera"); foto("A_alben"); tipp("Feuerinsel"); time.sleep(1.5); braucht("Bild 3,"); foto("A_album"); zurueck()
+        wisch(.8, .5, .1, .5, 350); time.sleep(2); braucht("Feuerinsel"); braucht("Ordner WhatsApp"); braucht("Ordner Kamera"); foto("A_alben"); tipp("Feuerinsel"); time.sleep(1.5); braucht("Bild 3,"); foto("A_album"); zurueck()
     @schritt("Ordner öffnen, verschieben")
     def _():
         tipp("Ordner WhatsApp"); time.sleep(1.5); foto("A_ordner"); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Verschieben", True); foto("verschieben"); tipp("Urlaub", True); time.sleep(1.5); erlauben(); time.sleep(3); tipp("So lassen", True, 2, muss=False)
