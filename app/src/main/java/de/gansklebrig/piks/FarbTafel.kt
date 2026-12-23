@@ -87,17 +87,31 @@ class FarbTafel(private val c: Context, private val f: Farbe, private val neu: (
             c.symbolText(R.drawable.ic_zu, "Alles auf 0") { f.ton.fill(0f); f.einzel.fill(0f); dr.invalidate(); neu(true) }))
     }
     fun filter(s: LinearLayout) {
-        val z = LinearLayout(c).apply { setPadding(dp(16), dp(14), dp(16), dp(14)); Farbe.FILTER.forEachIndexed { i, x -> addView(Probe(i, x.first), LinearLayout.LayoutParams(dp(84), dp(128)).apply { marginEnd = dp(8) }) } }
-        filterReihe = z; s.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(z) })
+        val z = LinearLayout(c).apply { setPadding(dp(16), dp(12), dp(16), dp(8)) }; filterReihe = z
+        s.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(z) }); fuellen(z)
+        s.addView(c.knopf("Diesen Look merken") {
+            if (f.leer) Meldung.zeigen(c.act, "Ändere erst Licht, Farbe oder Filter, dann lässt sich der Look merken.")
+            else { val k = f.kopie(); Blatt.eingabe(c, "Look merken", "", "Name, z. B. Feuerabend", "Merken") { n -> Lager.io.execute { Looks.merken(n, k); haupt.post { filterReihe?.let { fuellen(it, true) }; Meldung.zeigen(c.act, "Look „$n“ gemerkt. Für viele Fotos: auswählen, dann Mehr und Look anwenden.", ms = 6000) } } } }
+        }, lin(INHALT).apply { gravity = Gravity.CENTER; bottomMargin = c.dp(10) })
     }
-    private inner class Probe(val nr: Int, val name: String) : View(c) {
+    private fun fuellen(z: LinearLayout, nachVorn: Boolean = false) {
+        z.removeAllViews(); fun dazu(v: View) = z.addView(v, LinearLayout.LayoutParams(c.dp(84), c.dp(128)).apply { marginEnd = c.dp(8) })
+        Farbe.FILTER.forEachIndexed { i, x -> dazu(Probe(i, x.first, null)) }
+        Lager.io.execute { val l = Looks.alle(); haupt.post { l.reversed().forEach { z.addView(Probe(-1, it.name, it), 1, LinearLayout.LayoutParams(c.dp(84), c.dp(128)).apply { marginEnd = c.dp(8) }) }; if (nachVorn) (z.parent as? HorizontalScrollView)?.scrollTo(0, 0) } }
+    }
+    private inner class Probe(val nr: Int, val name: String, val look: Look?) : View(c) {
+        private var eigen: Bitmap? = null
         private val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG); private val z = RectF()
-        init { contentDescription = "Filter $name"; setOnClickListener { f.filter = nr; neu(true); filterNeu() } }
+        init {
+            contentDescription = (if (look == null) "Filter " else "Look ") + name; setOnClickListener { if (look == null) f.filter = nr else f.nimm(look.farbe); neu(true); filterNeu() }
+            if (look != null) { val lf = look.farbe; klein?.let { k -> Lager.io.execute { eigen = runCatching { Faerber.anwenden(k, lf, false) }.getOrNull(); postInvalidate() } }
+                setOnLongClickListener { Blatt(c).titel("Look „$name“").zeile(R.drawable.ic_stift, "Umbenennen") { Blatt.eingabe(c, "Look umbenennen", name, "Name", "Umbenennen") { n -> Lager.io.execute { Looks.umbenennen(look.id, n); haupt.post { filterReihe?.let { fuellen(it) } } } } }.zeile(R.drawable.ic_muell, "Löschen", farbe = Stil.WARN) { Lager.io.execute { Looks.weg(look.id); haupt.post { filterReihe?.let { fuellen(it) } } } }.zeigen(); true } }
+        }
         override fun onDraw(cv: Canvas) {
-            val an = f.filter == nr; val e = proben[nr] ?: klein; z.set(0f, 0f, width.toFloat(), dpf(98f)); p.style = Paint.Style.FILL
+            val an = if (look != null) f.schluessel() == look.farbe.schluessel() else f.filter == nr; val e = (if (look != null) eigen else proben[nr]) ?: klein; z.set(0f, 0f, width.toFloat(), dpf(98f)); p.style = Paint.Style.FILL
             if (e != null) { val q = z.width() / z.height(); val w = minOf(e.width.toFloat(), e.height * q); val h = w / q; cv.drawBitmap(e, Rect(((e.width - w) / 2).toInt(), ((e.height - h) / 2).toInt(), ((e.width + w) / 2).toInt(), ((e.height + h) / 2).toInt()), z, p) } else { p.color = Stil.RAHMEN; cv.drawRect(z, p) }
             if (an) { p.color = Stil.GOLD; cv.drawRect(0f, dpf(96f), width.toFloat(), dpf(98f), p) }
-            p.typeface = Stil.schrift(context); p.textSize = dpf(12.5f); p.textAlign = Paint.Align.CENTER; p.color = if (an) Stil.GOLD else Stil.MATT; cv.drawText(name, width / 2f, dpf(117f), p)
+            p.typeface = Stil.schrift(context); p.textSize = dpf(12.5f); p.textAlign = Paint.Align.CENTER; p.color = if (an) Stil.GOLD else Stil.MATT; cv.drawText(android.text.TextUtils.ellipsize(name, android.text.TextPaint(p), width.toFloat(), android.text.TextUtils.TruncateAt.END).toString(), width / 2f, dpf(117f), p)
         }
     }
 }

@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Piks</string>
+    <string name="rueckblick">Rückblick</string>
+    <string name="rueckblick_text">Jeden Tag ein Bild aus früheren Jahren</string>
     <color name="schwarz">#0B0B0B</color>
     <color name="gold">#C9A24A</color>
     <style name="Piks" parent="android:Theme.Material.NoActionBar">

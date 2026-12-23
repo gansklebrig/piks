@@ -49,6 +49,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
     private val einst = Einst.p(c)
 
     private val bild = Paint(Paint.FILTER_BITMAP_FLAG); private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private var wolke: android.graphics.drawable.Drawable? = null
     private val kopf = Paint(Paint.ANTI_ALIAS_FLAG); private val klein = Paint(Paint.ANTI_ALIAS_FLAG)
     private val von = Rect(); private val nach = RectF()
     private val herz = Path()
@@ -211,6 +212,11 @@ class Raster(c: Context, private val merke: String) : View(c) {
                 p.style = Paint.Style.FILL; p.color = 0xA6000000.toInt(); c.drawRect(nach.right - w - dpf(14f), nach.bottom - h - dpf(3f), nach.right - dpf(4f), nach.bottom - dpf(3f), p)
                 c.drawText(marke, nach.right - w - dpf(9f), nach.bottom - dpf(8f), klein)
             }
+        }
+        if (Wolke.marke && spalten <= 5 && Wolke.stand(m) == false) {   // noch nicht in OneDrive: durchgestrichene Wolke
+            val g = dpf(22f); val x = nach.left + dpf(4f); val y = nach.top + dpf(4f); p.style = Paint.Style.FILL; p.color = 0xA6000000.toInt(); c.drawCircle(x + g / 2, y + g / 2, g / 2, p)
+            val d = wolke ?: context.getDrawable(R.drawable.ic_wolke)!!.mutate().also { it.setTint(Stil.GOLD); wolke = it }; val i = dpf(4f).toInt(); d.setBounds((x + i).toInt(), (y + i).toInt(), (x + g - i).toInt(), (y + g - i).toInt()); d.draw(c)
+            rand.strokeWidth = dpf(1.4f); rand.color = Stil.GOLD; c.drawLine(x + dpf(5f), y + g - dpf(5f), x + g - dpf(5f), y + dpf(5f), rand)
         }
         if (!Stil.b && m.id in Lager.fav) { p.style = Paint.Style.FILL; p.color = Stil.GOLD; c.drawRect(nach.left, nach.bottom - dpf(2f), nach.right, nach.bottom, p) }
         if (auswahlAn) {
@@ -389,7 +395,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
             if (id !in liste.indices || ys.size != liste.size) return null
             val m = liste[id]; val n = AccessibilityNodeInfo.obtain(this@Raster, id)
             n.packageName = context.packageName; n.className = "android.widget.ImageView"; n.setParent(this@Raster)
-            n.contentDescription = (if (m.art == VIDEO) "Video " else "Bild ") + (id + 1) + ", " + Tag.voll(m.datum) + if (m.id in Lager.fav) ", Favorit" else ""
+            n.contentDescription = (if (m.art == VIDEO) "Video " else "Bild ") + (id + 1) + ", " + Tag.voll(m.datum) + (if (m.id in Lager.fav) ", Favorit" else "") + if (Wolke.marke && Wolke.stand(m) == false) ", nicht in OneDrive" else ""
             val r = Rect(xs[id].toInt(), (ys[id] - pos).toInt(), (xs[id] + bs[id]).toInt(), (ys[id] - pos + hs[id]).toInt())
             @Suppress("DEPRECATION") n.setBoundsInParent(r)
             val o = IntArray(2); getLocationOnScreen(o); r.offset(o[0], o[1]); r.intersect(o[0], o[1], o[0] + width, o[1] + height); n.setBoundsInScreen(r)

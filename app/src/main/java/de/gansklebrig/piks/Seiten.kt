@@ -122,6 +122,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
             b.zeile(R.drawable.ic_person, "Ist dieselbe Person wie …") { Lager.io.execute { val l = Analyse.personen().filter { it.id != person.id }; haupt.post { PersonenWahl.zeigen(a, l) { x -> Analyse.personZusammen(person.id, x.id); if (person.name.isEmpty() && x.name.isNotEmpty()) { Analyse.personName(person.id, x.name); name = x.name; titel.text = x.name } } } } }
             b.zeile(R.drawable.ic_zu, "Diese Person nicht anzeigen") { Analyse.personWeg(person.id); a.schichtAb(this, true) }
         }
+        if (art == GALERIE) b.zeile(R.drawable.ic_wolke, "OneDrive", if (Wolke.angemeldet(c)) Wolke.status else "Zeigen, was schon gesichert ist") { a.schichtAuf(WolkeSeite(c)) }
         if (art == GALERIE) b.zeile(R.drawable.ic_einst, "Einstellungen") { a.schichtAuf(Einstellungen(c)) }
         b.zeigen()
     }
@@ -137,6 +138,8 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
                     b.zeile(if (alleFav) R.drawable.ic_herz else R.drawable.ic_herz_voll, if (alleFav) "Aus den Favoriten nehmen" else "Zu den Favoriten") { Lager.favorit(l.map { it.id }, !alleFav); ende() }
                     if (album != null && album.regel == null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(album.id, l.map { it.id }); ende() }
                     if (person != null) b.zeile(R.drawable.ic_zu, "Das ist nicht $name") { Analyse.nichtDiese(person.id, l.map { it.id }); ende() }
+                    if (l.size in 2..CollageSeite.MAX) b.zeile(R.drawable.ic_bild, "Collage im goldenen Rahmen") { a.schichtAuf(CollageSeite(c, l, ende)) }
+                    if (l.any { it.art == BILD }) b.zeile(R.drawable.ic_filter, "Look anwenden", "Eigener Look oder Filter, Originale bleiben") { Looks.anwenden(a, l, ende) }
                     b.zeile(R.drawable.ic_stift, "Umbenennen", if (l.size > 1) "Gemeinsamer Name mit Nummer" else "") { Aktionen.umbenennen(a, l, ende) }
                     b.zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, l, ende) }; b.dazu(c.zeile(R.drawable.ic_info, "Zusammen " + bytes(l.sumOf { it.groesse }))); b.zeigen() }
             }
@@ -150,7 +153,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
     }
     private var laeuft = false; private var nochmal = false
     fun neuLesen() {
-        if (art == GALERIE) { raster.setze(quelle()); return }
+        if (art == GALERIE) { raster.setze(quelle()); Rueckblick.leiste(context, zusatz); return }
         if (laeuft) { nochmal = true; return }; laeuft = true
         Lager.io.execute { val l = runCatching(quelle).getOrDefault(emptyList()); haupt.post { laeuft = false; raster.setze(l, art != PAPIERKORB); if (nochmal) { nochmal = false; neuLesen() } } }
     }
@@ -240,6 +243,8 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
         if (al.isEmpty()) inhalt.addView(c.zeile(R.drawable.ic_plus, "Erstes Album anlegen", "Bilder bleiben, wo sie sind; ein Album sammelt sie nur") { neuesAlbum(a) })
         inhalt.addView(c.bereich("Ordner"))
         or.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { a.schichtAuf(OrdnerSeite(c, o)) }) }
+        inhalt.addView(c.bereich("Platz schaffen"))
+        inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
         inhalt.addView(c.bereich("Privat und Papierkorb"))
         inhalt.addView(c.zeile(R.drawable.ic_schloss, "Tresor", "Öffnet mit Fingerabdruck oder PIN") { a.tresorOeffnen() })
         inhalt.addView(c.zeile(R.drawable.ic_muell, "Papierkorb", "Gelöschtes bleibt hier 30 Tage") { a.schichtAuf(RasterSeite(c, "Papierkorb", { Lager.abfragen(true).filter { it.art != AUDIO }.sortedBy { it.ablauf }.reversed() }, RasterSeite.PAPIERKORB)) })
@@ -285,24 +290,26 @@ class DingeSeite(c: Context) : Sammelseite(c, "Personen & Dinge") {
     override fun sammeln(): Pair<String, () -> Unit> {
         val pe = Analyse.personen(); val di = Analyse.dinge(); val or = Analyse.orte(); val g = pe.take(24).map { it to Gesichter.bild(it) }; val vi = Lager.alle.count { it.art == VIDEO }; val gi = Lager.alle.count { it.gif }; val sc = Lager.alle.count { it.pfad.contains("screenshot", true) }; Wolke.bereit(context)
         val wo = Wolke.status; val of = Wolke.offene().size; val an = Analyse.an(context); val hatOrt = or.isNotEmpty() || Lager.db.rawQuery("SELECT 1 FROM analyse WHERE lat IS NOT NULL LIMIT 1", null).use { it.moveToFirst() }
-        val k = pe.joinToString { "${it.id}${it.name}${it.gesicht?.id}" + it.anzahl.toString() } + "|" + di.take(12).joinToString { it.name + it.anzahl + "/" + it.bild.id } + "|" + or.take(6).joinToString { it.name + it.anzahl } + "|$vi/$gi/$sc/$wo/$of/$an/$hatOrt/${di.size}"
-        return k to { bauen(pe, g, di, or, vi, gi, sc, of, an, hatOrt) }
+        val rb = Rueckblick.jahre()
+        val k = rb.joinToString { it.titel + it.bilder.size + "/" + Rueckblick.bestes(it).id } + "|" + pe.joinToString { "${it.id}${it.name}${it.gesicht?.id}" + it.anzahl.toString() } + "|" + di.take(12).joinToString { it.name + it.anzahl + "/" + it.bild.id } + "|" + or.take(6).joinToString { it.name + it.anzahl } + "|$vi/$gi/$sc/$wo/$of/$an/$hatOrt/${di.size}"
+        return k to { bauen(rb, pe, g, di, or, vi, gi, sc, of, an, hatOrt) }
     }
-    private fun bauen(pe: List<Person>, g: List<Pair<Person, Bitmap?>>, di: List<Analyse.Ding>, or: List<Analyse.Ding>, vi: Int, gi: Int, sc: Int, of: Int, an: Boolean, hatOrt: Boolean) {
+    private fun bauen(rb: List<Rueckblick.Jahr>, pe: List<Person>, g: List<Pair<Person, Bitmap?>>, di: List<Analyse.Ding>, or: List<Analyse.Ding>, vi: Int, gi: Int, sc: Int, of: Int, an: Boolean, hatOrt: Boolean) {
         val c = context; val a = c.act; stand()
         if (!an) inhalt.addView(c.zeile(R.drawable.ic_auto, "Bilder-Erkennung ist aus", "Antippen schaltet sie ein. Alles bleibt auf dem Handy.") { Einst.setze(c, "analyse", true); Analyse.start(c); neu() })
         else if (pe.isEmpty() && di.isEmpty()) inhalt.addView(c.text("Sobald Piks deine Bilder angesehen hat, findest du hier Personen, Tiere, Orte und Dinge.", 15.5f, Stil.MATT).apply { setPadding(dp(20), dp(8), dp(20), dp(8)); setLineSpacing(0f, 1.2f) })
         if (g.isNotEmpty()) { inhalt.addView(c.bereich("Personen", if (pe.size > 4) "Alle" else "") { PersonenWahl.zeigen(a, pe) { a.personOeffnen(it) } }); inhalt.addView(quer(g.map { (p, b) -> Kachel(c, null, p.name.ifEmpty { "Name?" }, zahl(p.anzahl), false, b ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) { a.personOeffnen(p) } }, 88)) }
         if (di.isNotEmpty()) { inhalt.addView(c.bereich("Dinge", if (di.size > 9) "Alle" else "") { a.schichtAuf(AlleDinge(c, di)) }); inhalt.addView(gitter(3, di.take(9).map { d -> Kachel(c, d.bild, d.name, zahl(d.anzahl)) { a.dingOeffnen(d.name) } })) }
         if (hatOrt) { inhalt.addView(c.bereich("Orte")); inhalt.addView(c.zeile(R.drawable.ic_ort, "Karte", "Alle Bilder auf der Landkarte") { a.schichtAuf(Karte(c)) }); if (or.isNotEmpty()) inhalt.addView(quer(or.take(20).map { o -> Kachel(c, o.bild, o.name, zahl(o.anzahl)) { a.schichtAuf(RasterSeite(c, o.name, { Analyse.mitOrt(o.name) })) } }, 132)) }
+        if (rb.isNotEmpty()) { inhalt.addView(c.bereich("Rückblick")); inhalt.addView(quer(rb.map { j -> Kachel(c, Rueckblick.bestes(j), j.kurz, zahl(j.bilder.size)) { Rueckblick.oeffnen(a, j) } }, 132)) }
         inhalt.addView(c.bereich("Arten"))
         if (vi > 0) inhalt.addView(c.zeile(R.drawable.ic_play, "Videos", rechts = zahl(vi)) { a.schichtAuf(RasterSeite(c, "Videos", { Lager.alle.filter { it.art == VIDEO } })) })
         if (sc > 0) inhalt.addView(c.zeile(R.drawable.ic_handy, "Bildschirmfotos", rechts = zahl(sc)) { a.schichtAuf(RasterSeite(c, "Bildschirmfotos", { Lager.alle.filter { it.pfad.contains("screenshot", true) } })) })
         if (gi > 0) inhalt.addView(c.zeile(R.drawable.ic_gif, "Bewegte Bilder", rechts = zahl(gi)) { a.schichtAuf(RasterSeite(c, "Bewegte Bilder", { Lager.alle.filter { it.gif } })) })
         inhalt.addView(c.zeile(R.drawable.ic_ton, "Musik und Ton") { a.audioOeffnen() })
         inhalt.addView(c.bereich("OneDrive"))
-        if (!Wolke.angemeldet(c)) inhalt.addView(c.zeile(R.drawable.ic_wolke, "Zeigen, was gesichert ist", "Einmal verbinden; Piks liest nur") { Wolke.anmelden(a) { a.wolkeAbgleichen() } })
-        else { inhalt.addView(c.zeile(R.drawable.ic_wolke, "Noch nicht gesichert", Wolke.status, zahl(of)) { a.schichtAuf(RasterSeite(c, "Nicht in OneDrive", { Wolke.offene() })) }); inhalt.addView(c.zeile(R.drawable.ic_drehen, "Neu abgleichen", if (Wolke.zuletzt(c) > 0) "Zuletzt ${Tag.voll(Wolke.zuletzt(c))}" else "") { a.wolkeAbgleichen() }) }
+        if (!Wolke.angemeldet(c)) inhalt.addView(c.zeile(R.drawable.ic_wolke, "Zeigen, was gesichert ist", "Einmal verbinden; Piks liest nur") { a.schichtAuf(WolkeSeite(c)) })
+        else inhalt.addView(c.zeile(R.drawable.ic_wolke, if (of == 0) "Alles gesichert" else "Noch nicht gesichert", Wolke.status, if (of == 0) "" else zahl(of)) { a.schichtAuf(WolkeSeite(c)) })
     }
 }
 class AlleDinge(c: Context, l: List<Analyse.Ding>) : FrameLayout(c), Schicht {

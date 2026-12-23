@@ -98,6 +98,10 @@ def bestand():
     run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30:duration=20 -f lavfi -i sine=frequency=330:duration=20 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time=2026-12-20T15:00:00Z {d}/kam/video.mp4", 120)
     run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=320x180:rate=15:duration=240 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=2018-03-01T15:00:00Z {d}/kam/lang.mp4", 120)
     run(f"for i in $(seq 1 90); do convert {d}/kam/$(ls {d}/kam | grep jpg | sed -n \"$((i % 14 + 1))p\") -resize 500x -modulate $((70 + i % 50)) {d}/eig/e$i.jpg; exiftool -q -overwrite_original \"-DateTimeOriginal=202$((i % 6)):0$((i % 9 + 1)):1$((i % 9)) 10:00:00\" {d}/eig/e$i.jpg; done", 300)
+    # Rückblick: genau heute vor zwei Jahren · Aufräumen: dreimal dasselbe (scharf, unscharf, leicht verschoben)
+    h = time.localtime(); w = 28 if (h.tm_mon, h.tm_mday) == (2, 29) else h.tm_mday
+    run(f"convert {T}/wald.jpg -flop {d}/kam/rueck.jpg; convert {T}/see.jpg -flop {d}/kam/serie1.jpg; convert {d}/kam/serie1.jpg -blur 0x8 {d}/kam/serie2.jpg; convert {d}/kam/serie1.jpg -crop 888x1184+6+8 +repage -blur 0x2 {d}/kam/serie3.jpg")
+    for n, t in [("rueck", f"{h.tm_year-2}:{h.tm_mon:02d}:{w:02d} 13:00:00")] + [(f"serie{i}", f"2022:03:03 12:00:0{i}") for i in (1, 2, 3)]: run(f"exiftool -q -overwrite_original '-DateTimeOriginal={t}' {d}/kam/{n}.jpg")
     for a, b in (("kam", "DCIM/Camera"), ("wa", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"), ("sc", "Pictures/Screenshots"), ("eig", "Pictures/Urlaub")):
         adb(f"mkdir -p '\"/sdcard/{b}\"'"); run(f"adb push {d}/{a}/. '/sdcard/{b}/'", 240)
     adb("content call --method scan_volume --uri content://media --arg external_primary", 120); time.sleep(4)
@@ -119,6 +123,17 @@ def filterwahl(n):
         adb(f"input swipe 900 {y} 350 {y} 400"); time.sleep(.8)
     raise RuntimeError("Filter nicht gefunden: " + n)
 
+def waehle(n, ab=0):
+    """n Fotos im Raster auswählen (Videos und GIFs auslassen)"""
+    W, H = groesse(); l = sorted({k[1]: k for k in knoten() if re.match(r"Bild \d+,", k[1]) and k[2][3] < H * .88 and k[2][1] > H * .12}.values(), key=lambda k: int(re.search(r"\d+", k[1]).group()))[ab:ab + n]
+    if len(l) < n: raise RuntimeError(f"nur {len(l)} Fotos sichtbar")
+    b = l[0][2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt")
+    for k in l[1:]: tippen(k[2]); time.sleep(.5)
+    braucht(f"{n} ausgewählt")
+def video1():
+    neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3)
+def hell(f): return float(run(f"convert '{f}' -resize 100x100! -colorspace Gray -format '%[fx:mean]' info:") or 0)
+
 def main():
     run("adb wait-for-device", 300); print(run(f"adb install -r '{APK}' 2>&1", 300)); bestand()
     for a in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): adb(f"settings put global {a} 0")
@@ -130,6 +145,11 @@ def main():
         k = finde("Allow all", t=6) or finde("Allow", t=3); foto("android_frage")
         if not k: raise RuntimeError("Android fragt nicht nach Zugriff")
         tippen(k[2]); time.sleep(8); braucht("Bild 1,", 15); foto("A_galerie"); braucht("19. Dezember")
+    @schritt("Rückblick: Leiste über der Galerie")
+    def _():
+        braucht("Heute vor 2 Jahren"); tipp("Rückblick: Heute"); time.sleep(1.5); foto("rueckblick"); braucht("Bild 1,"); zurueck(); time.sleep(1)
+        if da("Heute vor 2 Jahren", 1): raise RuntimeError("Leiste bleibt nach dem Öffnen stehen")
+        braucht("Bild 1,")
     @schritt("Tipp = nur Bild, zweiter Tipp = Knöpfe")
     def _():
         tipp("Bild 4,"); time.sleep(1.5); foto("A_vollbild")
@@ -228,6 +248,70 @@ def main():
         adb("locksettings set-pin 1234"); neu(); tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Mehr", True); tipp("In den Tresor"); tipp("Verstanden", True); time.sleep(3); erlauben(); time.sleep(3); neu(); tipp("Alben", True); time.sleep(2)
         runter("Gelöschtes bleibt")
         tipp("Fingerabdruck"); time.sleep(2.5); foto("tresor_pin"); adb("input text 1234"); adb("input keyevent ENTER"); time.sleep(3); braucht("Bild 1,"); n = finde("Bild 1,")[1]; tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Herausholen", True); time.sleep(3); zurueck(); adb("locksettings clear --old 1234"); return n
+    @schritt("Look merken und auf mehrere Fotos anwenden")
+    def _():
+        neu(); tipp("Bild 4,"); time.sleep(1); mitte(); tipp("Bearbeiten", True); time.sleep(2.5); filterwahl("Schwarzweiß"); tipp("Diesen Look merken"); time.sleep(1); adb("input text Kohle"); tipp("Merken", True); time.sleep(2); braucht("Look Kohle"); foto("look_gemerkt")
+        tipp("Abbrechen", True); tipp("Verwerfen", True); time.sleep(1); neu(); wisch(.5, .7, .5, .45, 500); waehle(3); tipp("Mehr", True); foto("auswahl_mehr"); tipp("Look anwenden"); time.sleep(1); foto("look_wahl"); tipp("Kohle", True); braucht("3 Fotos fertig", 90); time.sleep(2); foto("look_fertig")
+        s, f = saettigung("/sdcard/DCIM/Camera/*_bearbeitet*.jpg /sdcard/Pictures/Urlaub/*_bearbeitet*.jpg"); n = adb("ls /sdcard/DCIM/Camera /sdcard/Pictures/Urlaub").count("_bearbeitet")
+        if s > .02 or n < 3: raise RuntimeError(f"Look nicht angewendet: Farbigkeit {s:.3f}, {n} Kopien")
+        return f"{n} Kopien, Farbigkeit {s:.3f}"
+    @schritt("Gesichter verpixeln, Text ins Bild")
+    def _():
+        neu(); tipp("Personen & Dinge", True); time.sleep(2); tipp("Barack"); time.sleep(1.5); tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Bearbeiten", True); time.sleep(2.5); tipp("Zeichnen", True); tipp("Verpixeln", True); foto("verpixeln_leer"); tipp("Alle Gesichter"); braucht("verpixelt.", 30); foto("verpixelt")
+        tipp("Text", True); tipp("Neuer Text", True); time.sleep(1); adb("input text Feuerinsel"); tipp("Fertig", True); time.sleep(1); foto("text"); wisch(.5, .38, .5, .55, 500); foto("text_verschoben"); tipp("Zuschneiden", True); tipp("Drehen", True); time.sleep(1); foto("text_gedreht"); tipp("Speichern", True); braucht("Teilen", 20); time.sleep(4); foto("text_gespeichert"); f = adb("ls -t /sdcard/Pictures/Urlaub/*_bearbeitet* /sdcard/DCIM/Camera/*_bearbeitet*").split(); run(f"adb pull '{f[0]}' '{OUT}/verpixelt.jpg'")
+        g = run(f"identify -format '%w %h' '{OUT}/verpixelt.jpg'").split()
+        if len(g) != 2 or int(g[0]) >= int(g[1]): raise RuntimeError(f"gespeichertes Bild ist nicht gedreht: {g}")
+    @schritt("Lichtspur aus einem Video")
+    def _():
+        run(f"cp {HIER}/testbilder/feuer.mp4 /tmp/spur0.mp4; ffmpeg -y -loglevel error -i /tmp/spur0.mp4 -c copy -metadata creation_time=2026-12-22T20:00:00Z /tmp/spurfilm.mp4; ffmpeg -y -loglevel error -i /tmp/spurfilm.mp4 -frames:v 1 /tmp/spur0.png; adb push /tmp/spurfilm.mp4 /sdcard/DCIM/Camera/spurfilm.mp4"); adb("content call --method scan_volume --uri content://media --arg external_primary", 120); time.sleep(3)
+        video1(); foto("video_werkzeuge"); tipp("Lichtspur", True); time.sleep(2); ende = time.time() + 90
+        while time.time() < ende and da("entsteht", 1): time.sleep(2)
+        foto("lichtspur"); tipp("Auch Schwächeres"); time.sleep(2)
+        while time.time() < ende and da("entsteht", 1): time.sleep(2)
+        foto("lichtspur2"); tipp("Nur Feuer"); time.sleep(3)
+        while time.time() < ende and da("entsteht", 1): time.sleep(2)
+        tipp("Speichern", True); braucht("Lichtspur als neues", 20); f = adb("ls /sdcard/Pictures/Piks/*Lichtspur*").split()
+        run(f"adb pull '{f[0]}' /tmp/spur1.jpg"); a, b = hell("/tmp/spur0.png"), hell("/tmp/spur1.jpg")
+        if b < a * 1.3: raise RuntimeError(f"keine Spur zu sehen: {a:.3f} → {b:.3f}")
+        return f"Helligkeit {a:.3f} → {b:.3f}"
+    @schritt("Video-Tempo: Zeitlupe und Zeitraffer")
+    def _():
+        o = []
+        for w, soll, n in (("½×", 6, "Zeitlupe"), ("4×", .75, "Zeitraffer")):
+            neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1," if not o else "Video 2,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3)
+            tipp("Tempo", True); tipp(w, True); time.sleep(1); foto("tempo_" + n); tipp("Speichern", True); braucht("neues Video", 120); time.sleep(1); f = adb(f"ls /sdcard/DCIM/Camera/*{n}*").split(); run(f"adb pull '{f[0]}' /tmp/t.mp4"); p = run("ffprobe -v error -show_entries stream=codec_type,duration,nb_frames -of csv=p=0 /tmp/t.mp4").split()
+            l = float(p[0].split(",")[1]); o.append(f"{n}: {p}")
+            if "audio" in str(p) or abs(l - soll) > .25 * soll + .1: raise RuntimeError(f"{n}: erwartet {soll} s stumm, ist {p}")
+        return " ".join(o)
+    @schritt("Collage im goldenen Rahmen")
+    def _():
+        neu(); waehle(4); tipp("Mehr", True); tipp("Collage im"); time.sleep(3); foto("collage"); tipp("Anordnung 2"); foto("collage2"); tipp("Passepartout", True); tipp("4:5", True); foto("collage_passepartout"); tipp("Goldrahmen", True); tipp("Speichern", True); braucht("Collage gespeichert", 30); time.sleep(1); foto("collage_fertig"); f = adb("ls /sdcard/Pictures/Piks/").split(); g = [x for x in f if x.startswith("Collage")]
+        if not g: raise RuntimeError("Datei fehlt: " + str(f))
+        run(f"adb pull /sdcard/Pictures/Piks/{g[0]} '{OUT}/collage.jpg'"); run(f"mogrify -resize 900x '{OUT}/collage.jpg'")
+    @schritt("Aufräumen: Serie finden, bestes behalten")
+    def _():
+        neu(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); ende = time.time() + 120; time.sleep(1)
+        while time.time() < ende and da("deine Bilder durch", 1): time.sleep(2)
+        time.sleep(1); foto("aufraeumen"); tipp("Fast gleiche Bilder", True); time.sleep(2); foto("aehnlich"); tipp("Überall nur das beste"); time.sleep(1); foto("aehnlich_markiert"); k = next((x for x in knoten() if re.fullmatch(r"\d+ löschen", x[0])), None)
+        if not k: raise RuntimeError("nichts markiert")
+        tippen(k[2]); time.sleep(1); tipp("In den Papierkorb", True); erlauben(); time.sleep(2); tipp("So lassen", True, 2, muss=False); foto("aehnlich_danach"); f = adb("ls /sdcard/DCIM/Camera").split()
+        if "serie1.jpg" not in f or "serie2.jpg" in f or "serie3.jpg" in f: raise RuntimeError(f"falsches Bild behalten ({k[0]}): " + str([x for x in f if "serie" in x]))
+        zurueck(); foto("aufraeumen2"); return k[0]
+    @schritt("Widget auf dem Startbildschirm")
+    def _():
+        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); runter("Rückblick auf den Startbildschirm"); tipp("Rückblick auf den Startbildschirm"); time.sleep(2.5); foto("widget_frage"); k = next((x for x in knoten() if re.search(r"add (to|auto)", x[0], re.I)), None)
+        if not k: zurueck(3); return "Startbildschirm im Emulator bietet kein Anheften an"
+        tippen(k[2]); time.sleep(3); adb("input keyevent HOME"); time.sleep(4); foto("widget"); t = finde("vor 2 Jahren", t=5); 
+        if not t: return "angeheftet, aber nicht auf der sichtbaren Seite"
+        tippen(t[2]); time.sleep(5); foto("widget_geoeffnet"); braucht("Heute vor 2 Jahren"); return "angezeigt und antippbar"
+    @schritt("OneDrive: Anzeige mit erfundenem Stand (nur im Testbau)")
+    def _():
+        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); tipp("Menü", True); foto("menue"); tipp("OneDrive", True); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
+        tipp("Noch nicht gesichert", True); time.sleep(1.5); foto("wolke_offen"); braucht("Bild "); zurueck(); tipp("In OneDrive gesichert", True); time.sleep(1.5); foto("wolke_sicher"); braucht("Bild "); zurueck(); tipp("Im Raster markieren"); zurueck(); time.sleep(1); foto("wolke_ohne_marke")
+        if da("nicht in OneDrive", 1): raise RuntimeError("Marke lässt sich nicht abschalten")
+        tipp("Menü", True); tipp("OneDrive", True); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
+        tipp("Schon in OneDrive"); time.sleep(1); tipp("Von OneDrive abmelden"); time.sleep(1); foto("wolke_abgemeldet"); braucht("Mit OneDrive verbinden"); neu()
+        if da("nicht in OneDrive", 1): raise RuntimeError("Probe-Stand überlebt den Neustart")
     @schritt("Design B")
     def _():
         neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); tipp("Bild 2,"); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge"); braucht("Barack")

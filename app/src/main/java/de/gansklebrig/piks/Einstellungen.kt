@@ -24,6 +24,9 @@ class Einstellungen(c: Context) : FrameLayout(c), Schicht {
         s.addView(c.bereich("Verhalten"))
         s.addView(c.schalter("Aufnahmeort beim Teilen entfernen", "Niemand sieht, wo ein Bild entstanden ist", Einst.an(c, "ort_weg", true)) { Einst.setze(c, "ort_weg", it) })
         if (Build.VERSION.SDK_INT >= 31) { val an = MediaStore.canManageMedia(c); s.addView(c.zeile(null, "Löschen ohne Rückfrage von Android", if (an) "Eingeschaltet. Gelöschtes landet weiter im Papierkorb." else "Sonst fragt Android bei jedem Löschen und Verschieben nach", if (an) "An" else "Aus") { medienRecht(a) }) }
+        s.addView(c.bereich("Rückblick"))
+        s.addView(c.schalter("„Heute vor einem Jahr“ über der Galerie", "Nur an Tagen, an denen es alte Bilder gibt", Einst.an(c, "rueckblick", true)) { Einst.setze(c, "rueckblick", it); Lager.neu() })
+        s.addView(c.zeile(null, "Rückblick auf den Startbildschirm legen", "Ein Rahmen, der jeden Tag ein altes Bild zeigt") { RueckblickWidget.anheften(a) })
         s.addView(c.bereich("Erkennung"))
         s.addView(c.schalter("Personen, Dinge und Text erkennen", "Läuft nur auf dem Handy, am liebsten beim Laden", Analyse.an(c)) { Einst.setze(c, "analyse", it); if (it) Analyse.start(c) else Analyse.halt(); Analyse.nachtsWeiter(c) })
         s.addView(c.zeile(null, "Erkanntes löschen", "Personen, Namen, Dinge und Texte vergessen und neu anfangen") { Blatt.frage(c, "Alles Erkannte löschen?", "Auch die Namen, die du Personen gegeben hast. Deine Bilder bleiben unberührt.", "Löschen") { Analyse.halt(); Analyse.allesVergessen(); haupt.postDelayed({ Analyse.start(c) }, 3000) } })
@@ -45,7 +48,8 @@ object Handgriffe { fun zeigen(a: MainActivity) { val b = Blatt(a).titel("Alle H
     fun t(w: String, x: String) = b.dazu(a.zeile(null, w, x))
     t("Links und rechts wischen", "Zwischen Galerie, Alben sowie Personen & Dingen wechseln, im Vollbild blättern"); t("Bild antippen", "Vollbild. Noch ein Tipp zeigt die Knöpfe"); t("Video antippen", "Öffnet es. Der zweite Tipp startet, der nächste zeigt die Knöpfe"); t("Doppelt tippen oder zwei Finger", "Bild vergrößern"); t("Nach unten wischen", "Vollbild schließen"); t("Nach oben wischen", "Einzelheiten zum Bild")
     t("Lange drücken und weiterziehen", "Mehrere Bilder auswählen"); t("Zwei Finger im Raster", "Bilder größer oder kleiner zeigen"); if (!Stil.b) t("Am Goldfaden rechts ziehen", "Schnell durch die Jahre springen"); t("Unten nochmal auf „Galerie“ tippen", "Ganz nach oben springen")
-    t("Drehregler ziehen", "Wert ändern"); t("Drehregler antippen", "Zurück auf den Grundwert"); t("Drehregler halten und drehen", "Anderen Regler wählen"); t("Beim Bearbeiten Finger auf das Bild", "Zeigt das Original zum Vergleich"); b.zeigen() } }
+    t("Drehregler ziehen", "Wert ändern"); t("Drehregler antippen", "Zurück auf den Grundwert"); t("Drehregler halten und drehen", "Anderen Regler wählen"); t("Beim Bearbeiten Finger auf das Bild", "Zeigt das Original zum Vergleich")
+    t("Farbe an vielen Fotos ändern", "Beim Bearbeiten unter „Filter“ einen Look merken, dann Fotos auswählen, „Mehr“, „Look anwenden“"); t("Text im Bild", "Ziehen verschiebt, zwei Finger ändern Größe und Winkel, antippen schreibt um"); t("Collage", "Zwei bis neun Bilder auswählen, dann „Mehr“"); b.zeigen() } }
 
 /** Zwei kleine Vorschauen zum Antippen */
 class DesignWahl(c: Context, h: Int, private val tun: (Boolean) -> Unit) : LinearLayout(c) {

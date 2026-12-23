@@ -16,6 +16,7 @@ android {
         versionCode = 100 + run
         versionName = "$basisVersion.$run"
         // Handys sind arm64; für den Emulator-Test kommt x86_64 dazu
+        manifestPlaceholders["testbau"] = if (System.getenv("PIKS_TEST") == "1") "1" else "0"   // nur im Emulator-Bau: OneDrive-Anzeige mit erfundenem Stand prüfbar
         ndk { abiFilters += if (System.getenv("PIKS_TEST") == "1") listOf("x86_64") else listOf("arm64-v8a") }
     }
     androidResources { noCompress += "tflite" }

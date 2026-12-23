@@ -2,7 +2,7 @@ name: APK bauen
 
 on:
   push:
-    branches: [main]
+    branches: [main, probe]   # probe: bauen und testen, aber nichts veröffentlichen
     paths-ignore: ['*.md', 'lizenzen/**']
   workflow_dispatch:
 
@@ -79,7 +79,7 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -115,7 +115,7 @@ jobs:
   # Nur mit echter Signatur und bestandenem Test gibt es ein Release
   release:
     needs: [build, test]
-    if: needs.build.outputs.echt == 'ja'
+    if: needs.build.outputs.echt == 'ja' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

@@ -227,7 +227,10 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         else if (m.gif) Meldung.zeigen(context.act, "Bewegte Bilder lassen sich nicht bearbeiten.")
         else context.act.schichtAuf(Bearbeiter(context, m) { neu -> Lager.laden { zeige(neu) } })
     }
-    private fun zeige(id: Long) { liste = holen().ifEmpty { liste }; val i = liste.indexOfFirst { it.id == id }; if (i >= 0) idx = i; flaeche.verwerfen(); neuesBild() }
+    /** Eine frisch bearbeitete Kopie gehört nicht in jede Liste (bei einer Person fehlt sie, solange sie nicht erkannt ist) – gezeigt wird sie trotzdem. */
+    private var gast = 0L
+    private fun mitGast(n: List<Medium>): List<Medium> { if (gast == 0L) return n; if (n.any { it.id == gast }) { gast = 0L; return n }; val g = Lager.nachId[gast]; if (g == null) { gast = 0L; return n }; return ArrayList(n).also { it.add(idx.coerceIn(0, it.size), g) } }
+    private fun zeige(id: Long) { var l = holen(); if (l.none { it.id == id }) { gast = id; l = mitGast(l) }; if (l.isNotEmpty()) liste = l; val i = liste.indexOfFirst { it.id == id }; if (i >= 0) idx = i; flaeche.verwerfen(); neuesBild() }
 
     private fun mehr() {
         val m = jetzt ?: return; val a = context.act
@@ -260,7 +263,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     }
     override fun datenNeu() {
         val id = jetzt?.id ?: return
-        val n = holen()
+        val n = mitGast(holen())
         if (n.isEmpty()) { schliessen(); return }
         val alt = idx
         liste = n; val i = n.indexOfFirst { it.id == id }

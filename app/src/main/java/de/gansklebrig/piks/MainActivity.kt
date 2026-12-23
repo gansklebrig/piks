@@ -39,6 +39,7 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
         Lager.hoerer += hoerer
+        if (b != null && intent?.action == Rueckblick.AKTION) intent.action = Intent.ACTION_MAIN
         if (b == null) Thread { runCatching { Updater.aufraeumen(this) } }.start()
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("seite", blaetter?.seite ?: 0) }
@@ -55,7 +56,7 @@ class MainActivity : Activity() {
         if (!rechtDa()) { rechtSeite(); return }
         if (akt == Intent.ACTION_GET_CONTENT || akt == Intent.ACTION_PICK) { auswahlFuerApp(i); return }
         hauptseite()
-        Lager.laden { Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L) Wolke.abgleichen(this, {}, {}) }
+        Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; rueckblickOeffnen(); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L) Wolke.abgleichen(this, {}, {}) }
     }
     private fun hauptseite() {
         wurzel.removeAllViews(); schichten.clear()
@@ -67,6 +68,12 @@ class MainActivity : Activity() {
         b.gehe(seite, true); a.neu(); d.neu(); leistenNeu()
         if (Einst.an(this, "nach_design", false)) { Einst.setze(this, "nach_design", false); schichtAuf(Einstellungen(this)) }
     }
+    /** Tipp auf das Widget: die Bilder dieses Tages, sonst das gezeigte Bild */
+    private fun rueckblickOeffnen() {
+        if (intent?.action != Rueckblick.AKTION) return; intent.action = Intent.ACTION_MAIN; val m = Lager.nachId[intent.getLongExtra("bild", 0)] ?: return
+        val j = Rueckblick.jahre().firstOrNull { x -> x.bilder.any { it.id == m.id } }; if (j != null) Rueckblick.oeffnen(this, j) else { val v = Betrachter(this, { Lager.alle }, m); schichtAuf(v); v.auf(null) }
+    }
+    private fun testbau() = runCatching { packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData?.get("testbau")?.toString() == "1" }.getOrDefault(false)
     private fun datenNeu() { galerie?.datenNeu(); alben?.neu(); dinge?.neu(); ArrayList(schichten).forEach { (it as Schicht).datenNeu() } }
 
     private fun willkommen() {

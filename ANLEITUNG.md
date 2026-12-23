@@ -9,6 +9,14 @@ Drei Seiten nebeneinander, einfach wischen: **Galerie**, **Alben** (mit Ordnern,
 
 ## Mehrere Bilder
 Ein Bild lange drücken und weiterziehen. Unten: Teilen, Album, Verschieben, Löschen, Mehr (Favorit, Umbenennen, Tresor).
+- **Collage:** zwei bis neun Bilder auswählen, „Mehr“ → „Collage im goldenen Rahmen“. Zwei Bilder nacheinander antippen tauscht sie, ziehen verschiebt den Ausschnitt.
+- **Look anwenden:** gibt vielen Fotos auf einmal dieselben Farben. Eigene Looks merkst du dir beim Bearbeiten unter „Filter“; lange drücken benennt um oder löscht.
+
+## Rückblick
+Gibt es Bilder von heute aus früheren Jahren, steht über der Galerie eine Zeile, höchstens einmal am Tag. Alle Jahre stehen auf der dritten Seite. Unter Einstellungen lässt sich ein Rahmen auf den Startbildschirm legen, der jeden Tag ein altes Bild zeigt.
+
+## Aufräumen
+Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, große Videos, alte Bildschirmfotos. Nichts wird von selbst gelöscht, alles geht erst in den Papierkorb.
 
 ## Alben und Ordner
 - Ein **Album** sammelt Bilder, ohne sie zu bewegen. **Verschieben** legt die Datei wirklich in einen anderen Ordner.
@@ -20,8 +28,15 @@ Ganz normal schreiben: „Hund Juli 2025“, „Videos letzte Woche“, „Rechn
 ## Bearbeiten
 Zuschneiden, Gerade rücken, Spiegeln, Drehen, Licht, Farbe, Filter, Zeichnen. Unter **Farbe** lassen sich alle Farben zusammen oder einzelne (etwa nur Grün) ändern.
 Videos: kürzen, drehen, Licht, Farbe und Filter, Einzelbild speichern. Farben werden neu berechnet, das dauert etwa so lange wie das Video; Piks solange offen lassen.
+**Zeichnen** kann drei Dinge: Stift, Text und Verpixeln. „Alle Gesichter verpixeln“ findet meist alle; bitte kurz nachsehen und fehlende übermalen. Zum Weitergeben das bearbeitete Bild teilen, das Original bleibt unverpixelt auf dem Handy.
+**Tempo** (Video): Zeitlupe bis ¼, Zeitraffer bis 8-fach, ohne Ton.
+**Lichtspur** (Video, bei „Kürzen“): macht aus dem gewählten Stück ein Foto mit leuchtenden Bahnen, etwa vom Feuerspielen. Handy dabei abstellen, je dunkler der Hintergrund, desto schöner.
 Drehregler: ziehen = drehen, antippen = Grundwert, halten und drehen = anderer Regler.
 Das Original bleibt immer erhalten: im Vollbild „Mehr“ → „Zurück zum Original“.
+
+## OneDrive
+Menü (drei Punkte) in der Galerie → **OneDrive**. Einmal verbinden, dann zeigt Piks, was schon gesichert ist und was noch fehlt. Bilder, die noch nicht in OneDrive liegen, tragen im Raster eine kleine durchgestrichene Wolke (abschaltbar). Verglichen wird der Inhalt der Dateien, nicht der Name. Piks liest in OneDrive nur und lädt nichts hoch; das Hochladen macht weiter die OneDrive-App.
+Unter „In OneDrive gesichert“ steht, was am Handy Platz belegt, obwohl es schon gesichert ist. Vor dem Öffnen gleicht Piks frisch ab.
 
 ## Tresor
 Öffnet mit Fingerabdruck oder PIN. Die Bilder liegen dann **nur noch in Piks**. Vor dem Deinstallieren herausholen!

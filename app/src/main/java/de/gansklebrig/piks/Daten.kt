@@ -31,7 +31,7 @@ class Album(val id: Long, val name: String, val regel: String?)
 class Person(val id: Long, val name: String, val anzahl: Int, val gesicht: Gesicht?)
 class Gesicht(val id: Long, val medium: Long, val x: Float, val y: Float, val w: Float, val h: Float)
 
-class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 1) {
+class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 2) {
     override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging() }
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE fav(id INTEGER PRIMARY KEY)")
@@ -44,10 +44,16 @@ class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 1) {
         d.execSQL("CREATE INDEX g1 ON gesicht(medium)"); d.execSQL("CREATE INDEX g2 ON gesicht(person)")
         d.execSQL("CREATE TABLE tresor(id INTEGER PRIMARY KEY AUTOINCREMENT, datei TEXT, name TEXT, pfad TEXT, datum INTEGER, mime TEXT, art INTEGER, b INTEGER, h INTEGER, groesse INTEGER, dauer INTEGER)")
         d.execSQL("CREATE TABLE wolke(id INTEGER PRIMARY KEY, groesse INTEGER, geaendert INTEGER, hash TEXT)")
+        zwei(d)
         d.execSQL("CREATE TABLE datum(id INTEGER PRIMARY KEY, ms INTEGER)")
         d.execSQL("CREATE TABLE suche(wort TEXT PRIMARY KEY, zeit INTEGER)")
     }
-    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) {}
+    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) zwei(d) }
+    /** seit 1.0.10: gemerkte Looks und Bildgüte fürs Aufräumen */
+    private fun zwei(d: SQLiteDatabase) {
+        d.execSQL("CREATE TABLE IF NOT EXISTS look(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, werte TEXT)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS guete(id INTEGER PRIMARY KEY, geaendert INTEGER, schaerfe REAL, klein BLOB)")
+    }
 }
 
 /** Der Bestand: alles, was die App über Medien weiß. Änderungen meldet [neu] auf dem Hauptthread. */

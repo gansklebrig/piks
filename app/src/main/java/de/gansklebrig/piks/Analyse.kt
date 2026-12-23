@@ -224,6 +224,12 @@ object Analyse {
         override fun close() { runCatching { dinge.close() }; runCatching { text.close() }; runCatching { gesicht.close() }; runCatching { netz.close() } }
     }
 
+    /** Gesichter in einem Bild suchen (fürs Verpixeln), auch kleine und schräge */
+    fun gesichterIn(b: Bitmap): List<android.graphics.Rect> {
+        val g = FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).setMinFaceSize(0.02f).build())
+        return try { Tasks.await(g.process(InputImage.fromBitmap(b, 0)), 30, TimeUnit.SECONDS).map { it.boundingBox } } finally { g.close() }
+    }
+
     fun nachtsWeiter(c: Context) {
         val s = c.getSystemService(JobScheduler::class.java)
         if (!an(c)) { s.cancel(7); return }

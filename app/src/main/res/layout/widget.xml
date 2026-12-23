@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_alles" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_rahmen" android:clipToOutline="true" android:padding="3dp">
+    <ImageView android:id="@+id/w_bild" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="@string/rueckblick" />
+    <TextView android:id="@+id/w_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:background="#B3000000"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="8dp" android:textColor="#E6C878" android:textSize="14sp" android:maxLines="2" android:text="@string/rueckblick_text" android:ellipsize="end" />
+</FrameLayout>

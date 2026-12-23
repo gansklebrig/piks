@@ -24,11 +24,18 @@ object Wolke {
     private const val RECHT = "Files.Read offline_access"
     class Fehler(s: String) : Exception(s)
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("wolke", Context.MODE_PRIVATE)
-    fun angemeldet(c: Context) = p(c).contains("refresh")
-    fun zuletzt(c: Context) = p(c).getLong("stand", 0)
+    fun angemeldet(c: Context) = probe || p(c).contains("refresh")
+    fun zuletzt(c: Context) = if (probe) System.currentTimeMillis() - 120_000 else p(c).getLong("stand", 0)
     @Volatile private var gesichert: Set<Long>? = null; @Volatile private var geprueft: Set<Long> = emptySet()
     @Volatile var status = ""; private set
-    @Volatile private var laeuft = false
+    @Volatile var laeuft = false; private set
+    /** Im Raster markieren, was noch nicht gesichert ist */
+    @Volatile var marke = true
+    fun markeSetzen(c: Context, an: Boolean) { marke = an; Einst.setze(c, "wolke_marke", an) }
+    // Nur im Emulator-Bau erreichbar (MainActivity.testbau): erfundener Stand, damit sich die Anzeige ohne Konto prüfen lässt
+    @Volatile private var probe = false
+    fun probeAn() { probe = true; probeStand() }
+    private fun probeStand() { val l = Lager.alle; val g = l.filterIndexed { i, _ -> i % 3 != 0 }.mapTo(HashSet()) { it.id }; geprueft = l.mapTo(HashSet()) { it.id }; gesichert = g; status = "${zahl(g.size)} von ${zahl(l.size)} in OneDrive gesichert" }
 
     // ---------- Schlüssel ----------
     private fun schluessel(): SecretKey { val k = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }; (k.getKey("piks_wolke", null) as? SecretKey)?.let { return it }
@@ -66,11 +73,12 @@ object Wolke {
         if (a.code != 200) { if (a.j.optString("error") == "invalid_grant") abmelden(c); throw Fehler("Bitte neu bei OneDrive anmelden.") }
         merken(c, a.j); return a.j.getString("access_token")
     }
-    fun abmelden(c: Context) { p(c).edit().clear().apply(); liste(c).delete(); gesichert = null; geprueft = emptySet(); status = "" }
+    fun abmelden(c: Context) { probe = false; p(c).edit().clear().apply(); liste(c).delete(); gesichert = null; geprueft = emptySet(); status = "" }
 
     // ---------- Abgleich ----------
     private fun liste(c: Context) = java.io.File(c.filesDir, "wolke.tsv")
     fun abgleichen(c0: Context, melden: () -> Unit, fertig: (String?) -> Unit) {
+        if (probe) { probeStand(); Lager.neu(); haupt.post { melden(); fertig(null) }; return }
         val c = c0.applicationContext; synchronized(this) { if (laeuft) return; laeuft = true }
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
@@ -109,9 +117,10 @@ object Wolke {
         c.contentResolver.openInputStream(u)!!.use { i -> val b = ByteArray(1 shl 17); while (true) { val k = i.read(b); if (k < 0) break; q.update(b, 0, k); n += k } }
         if (n != m.groesse) null else q.base64()
     }.getOrNull()
-    fun bereit(c: Context) { if (gesichert == null && angemeldet(c)) { val s = p(c).getStringSet("gut", null); if (s != null) { gesichert = s.mapTo(HashSet()) { it.toLong() }; geprueft = Lager.alle.filter { it.geaendert < zuletzt(c) }.mapTo(HashSet()) { it.id }; status = p(c).getString("status", "") ?: "" } } }
+    fun bereit(c: Context) { marke = Einst.an(c, "wolke_marke", true); if (gesichert == null && angemeldet(c)) { val s = p(c).getStringSet("gut", null); if (s != null) { gesichert = s.mapTo(HashSet()) { it.toLong() }; geprueft = Lager.alle.filter { it.geaendert < zuletzt(c) }.mapTo(HashSet()) { it.id }; status = p(c).getString("status", "") ?: "" } } }
     /** null = unbekannt (nicht angemeldet oder noch nicht geprüft) */
     fun stand(m: Medium): Boolean? { val g = gesichert ?: return null; return if (m.id in g) true else if (m.id in geprueft) false else null }
+    fun sichere(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) == true }
     fun offene(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) != true }
 
     fun anmelden(a: MainActivity, fertig: () -> Unit) {
@@ -128,4 +137,48 @@ object Wolke {
             }
         }.start()
     }
+}
+
+/** Alles zu OneDrive an einem Ort: verbinden, Stand, was fehlt, was gesichert ist. */
+class WolkeSeite(c: Context) : android.widget.FrameLayout(c), Schicht {
+    override val leisten get() = true
+    private val s = c.spalte(); private var weg = false; private var standText: android.widget.TextView? = null
+    init {
+        setBackgroundColor(Stil.grund); isClickable = true; val r = c.spalte(); addView(r, rahmen())
+        r.addView(android.widget.LinearLayout(c).apply { gravity = android.view.Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), Rand.oben, dp(4), 0); addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { zurueck() }); addView(c.titel("OneDrive", 23f)) })
+        r.addView(android.widget.ScrollView(c).apply { addView(s) }, lin(VOLL, 0, 1f)); Wolke.bereit(c); bauen()
+    }
+    private fun bauen() {
+        val c = context; val a = c.act; s.removeAllViews(); s.setPadding(0, 0, 0, Rand.unten + dp(24)); standText = null
+        fun absatz(t: String) = s.addView(c.text(t, 15.5f, Stil.MATT).apply { setPadding(dp(20), dp(4), dp(20), dp(12)); setLineSpacing(0f, 1.2f) })
+        if (!Wolke.angemeldet(c)) {
+            absatz("Piks zeigt dir, welche Bilder und Videos schon in deinem OneDrive liegen und welche noch nicht.")
+            absatz("Verglichen wird der Inhalt, nicht der Name: Als gesichert gilt nur, was dort in gleicher Größe und mit gleicher Prüfsumme liegt. Im Zweifel gilt ein Bild als nicht gesichert.")
+            absatz("Piks darf in OneDrive nur lesen. Es kann dort nichts ändern, löschen oder hochladen.")
+            s.addView(c.knopf("Mit OneDrive verbinden", true) { Wolke.anmelden(a) { if (!weg) { bauen(); abgleich() } } }, lin(VOLL, dp(54)).apply { setMargins(dp(20), dp(8), dp(20), 0) }); return
+        }
+        val of = Wolke.offene(); val si = Wolke.sichere(); val nie = Wolke.zuletzt(c) == 0L
+        standText = c.text(if (Wolke.laeuft) Wolke.status.ifEmpty { "Der Abgleich läuft …" } else if (nie) "Noch nicht abgeglichen" else Wolke.status, 16f, Stil.GOLD, 500).apply { setPadding(dp(20), dp(6), dp(20), dp(2)) }; s.addView(standText)
+        s.addView(c.text(if (nie) "Der erste Abgleich kann ein paar Minuten dauern." else "Stand: ${Tag.voll(Wolke.zuletzt(c))}", 13.5f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(10)) })
+        s.addView(c.zeile(R.drawable.ic_wolke, "Noch nicht gesichert", if (of.isEmpty()) "Alles ist in OneDrive" else bytes(of.sumOf { it.groesse }), zahl(of.size)) { if (of.isNotEmpty()) a.schichtAuf(RasterSeite(c, "Nicht in OneDrive", { Wolke.offene() })) })
+        s.addView(c.zeile(R.drawable.ic_haken, "In OneDrive gesichert", if (si.isEmpty()) "" else bytes(si.sumOf { it.groesse }) + " belegen sie am Handy", zahl(si.size)) { if (si.isNotEmpty()) gesichertOeffnen() })
+        s.addView(c.zeile(R.drawable.ic_drehen, "Neu abgleichen", "Piks gleicht auch von selbst einmal am Tag ab") { abgleich() })
+        s.addView(c.bereich("Anzeige"))
+        s.addView(c.schalter("Im Raster markieren, was noch fehlt", "Kleine durchgestrichene Wolke oben links am Bild", Wolke.marke) { Wolke.markeSetzen(c, it); Lager.neu() })
+        s.addView(c.text("Im Vollbild steht der Stand unter „Details“.", 13.5f, Stil.MATT).apply { setPadding(dp(20), dp(2), dp(20), dp(8)) })
+        s.addView(c.bereich("Konto"))
+        s.addView(c.zeile(null, "Von OneDrive abmelden", "Deine Dateien dort bleiben unberührt") { Wolke.abmelden(c); bauen(); Lager.neu() })
+    }
+    private fun abgleich() { val a = context.act; if (Wolke.laeuft) { Meldung.zeigen(a, "Der Abgleich läuft schon."); return }
+        Wolke.abgleichen(a, { if (!weg) standText?.text = Wolke.status }) { f -> if (!weg) { bauen(); Meldung.zeigen(a, f ?: Wolke.status) } }; standText?.text = "Der Abgleich läuft …" }
+    /** Wer hier löscht, verlässt sich auf den Stand – darum vorher frisch abgleichen. */
+    private fun gesichertOeffnen() {
+        val a = context.act; val auf = { a.schichtAuf(RasterSeite(a, "In OneDrive gesichert", { Wolke.sichere() })); Meldung.zeigen(a, "Diese liegen geprüft in OneDrive. Löschst du sie hier, bleiben sie dort.", ms = 7000) }
+        if (System.currentTimeMillis() - Wolke.zuletzt(a) < 600_000) { auf(); return }
+        if (Wolke.laeuft) { Meldung.zeigen(a, "Der Abgleich läuft noch. Gleich nochmal versuchen."); return }
+        Meldung.zeigen(a, "Piks prüft erst den aktuellen Stand in OneDrive …", ms = 20000); Wolke.abgleichen(a, {}) { f -> if (!weg) { bauen(); if (f == null) auf() else Meldung.zeigen(a, f) } }
+    }
+    override fun datenNeu() { if (!weg) bauen() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true }
+    override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
 }
