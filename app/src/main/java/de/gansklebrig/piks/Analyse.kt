@@ -56,6 +56,7 @@ object Analyse {
 
     class Info(val worte: List<String>, val text: String, val lat: Double?, val lon: Double?, val ort: String, val personen: List<Person>)
 
+    fun bestandNeu() { personenCache = null }
     fun an(c: Context) = Einst.an(c, "analyse", true)
     private fun melden() { haupt.post { hoerer.forEach { it() } } }
 
@@ -159,7 +160,7 @@ object Analyse {
             val f = c.getFloat(4) * c.getFloat(5) * if (md.art == BILD) 1f else .2f; if (f > (gr[p] ?: 0f)) { gr[p] = f; g[p] = Gesicht(c.getLong(0), md.id, c.getFloat(2), c.getFloat(3), c.getFloat(4), c.getFloat(5)) } } }
         val o = ArrayList<Person>()
         Lager.db.rawQuery("SELECT id, name FROM person WHERE weg=0", null).use { while (it.moveToNext()) { val id = it.getLong(0); val z = n[id]?.size ?: 0; val na = it.getString(1) ?: ""; if (z >= 3 || (na.isNotEmpty() && z > 0)) o += Person(id, na, z, g[id]) } }
-        o.sortWith(compareBy<Person> { it.name.isEmpty() }.thenByDescending { it.anzahl }); personenCache = o; o
+        o.sortWith(compareBy<Person> { it.name.isEmpty() }.thenByDescending { it.anzahl }); if (Lager.geladen) personenCache = o; o
     }
     fun mitPerson(id: Long): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT medium FROM gesicht WHERE person=?", arrayOf("$id")).use { while (it.moveToNext()) s += it.getLong(0) }; return Lager.alle.filter { it.id in s } }
     fun personName(id: Long, n: String) = aendern { Lager.db.execSQL("UPDATE person SET name=? WHERE id=?", arrayOf<Any>(n, id)) }

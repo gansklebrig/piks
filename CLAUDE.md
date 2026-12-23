@@ -9,6 +9,6 @@
 - Zwei Designs über `Stil.b`: A „Goldfaden“, B „Passepartout“. Immer beide prüfen. Kein Blau.
 - Regeln: Original nie überschreiben · Löschen über den System-Papierkorb · Tresor: erst geprüfte Kopie + Eintrag, dann Original löschen · „gesichert“ nur bei gleicher Größe UND quickXorHash · Ort beim Teilen entfernen, sonst nicht teilen.
 - Bauen: Push auf `main` → bauen → Emulator-Test (`tools/uitest.py`, Bericht im Zweig `testbericht`) → bei bestandenem Test Release `v<Basis>.<Lauf>` mit `Piks.apk` + `version.json`. Die App liest `releases/latest/download/version.json`; keine weitere Ablage nötig. Commit-Text = Hinweise im Update (kurz, deutsch).
-- Signatur nur als Secret `PIKS_SCHLUESSEL` (`<Passwort>:<PKCS12 als Base64>`, Alias `piks`). Nie ändern. Ohne Secret nur Probebau.
+- Signatur nur als Secret `PIKSKEY` (`<Passwort>:<PKCS12 als Base64>`, Alias `piks`). Nie ändern. Ohne Secret nur Probebau.
 - `tools/erlaubnis-pruefen.py` läuft vor dem Bau: keine Installations-Berechtigung, kein „alle Dateien“, kein Schlüssel im Repo.
 - Lokal: kein SDK; Typprüfung mit Kotlin-Compiler (GitHub-Release) gegen `android.jar` aus `Sable/android-platforms` und Attrappen für ML Kit/TFLite/R.

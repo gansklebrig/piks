@@ -192,7 +192,7 @@ def main():
         tipp("Fingerabdruck"); time.sleep(2.5); foto("tresor_pin"); adb("input text 1234"); adb("input keyevent ENTER"); time.sleep(3); braucht("Bild 1,"); n = finde("Bild 1,")[1]; tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Herausholen", True); time.sleep(3); zurueck(); adb("locksettings clear --old 1234"); return n
     @schritt("Design B")
     def _():
-        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); tipp("Bild 2,"); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge")
+        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); tipp("Bild 2,"); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge"); braucht("Barack")
     @schritt("Menü: Größe, Diashow, Handgriffe")
     def _():
         neu(); tipp("Menü", True); tipp("Größe der Bilder"); foto("B_drei"); tipp("Menü", True); tipp("Diashow", True); time.sleep(6); foto("diashow"); mitte(); zurueck(); neu(); tipp("Menü", True); tipp("Einstellungen", True); wisch(.5, .8, .5, .3); tipp("Alle Handgriffe"); foto("handgriffe"); zurueck(2)

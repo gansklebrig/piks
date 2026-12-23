@@ -20,7 +20,7 @@ android {
     }
     androidResources { noCompress += "tflite" }
 
-    // Feste Signatur. Der Schlüssel liegt NIE im Repo (es ist öffentlich), sondern nur als GitHub-Secret PIKS_SCHLUESSEL.
+    // Feste Signatur. Der Schlüssel liegt NIE im Repo (es ist öffentlich), sondern nur als GitHub-Secret PIKSKEY.
     // Fehlt er, wird bloß zur Probe gebaut und nichts veröffentlicht.
     val schluessel = System.getenv("PIKS_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {

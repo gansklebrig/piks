@@ -34,18 +34,18 @@ jobs:
       - name: Schlüssel bereitlegen
         id: key
         env:
-          S: ${{ secrets.PIKS_SCHLUESSEL }}
+          S: ${{ secrets.PIKSKEY }}
         run: |
           S=$(printf '%s' "$S" | tr -d '[:space:]')
-          if [ -z "$S" ]; then echo "echt=nein" >> "$GITHUB_OUTPUT"; echo "::warning::Secret PIKS_SCHLUESSEL fehlt – nur Probebau"; exit 0; fi
+          if [ -z "$S" ]; then echo "echt=nein" >> "$GITHUB_OUTPUT"; echo "::warning::Secret PIKSKEY fehlt – nur Probebau"; exit 0; fi
           echo "::add-mask::${S%%:*}"
           printf '%s' "${S#*:}" | base64 -d > "$RUNNER_TEMP/piks.keystore"
-          keytool -list -keystore "$RUNNER_TEMP/piks.keystore" -storepass "${S%%:*}" >/dev/null || { echo "::error::Das Secret PIKS_SCHLUESSEL ist unvollständig kopiert"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/piks.keystore" -storepass "${S%%:*}" >/dev/null || { echo "::error::Das Secret PIKSKEY ist unvollständig kopiert"; exit 1; }
           echo "echt=ja" >> "$GITHUB_OUTPUT"
 
       - name: Bauen
         env:
-          S: ${{ secrets.PIKS_SCHLUESSEL }}
+          S: ${{ secrets.PIKSKEY }}
         run: |
           chmod +x gradlew
           set -o pipefail
@@ -140,6 +140,8 @@ jobs:
           name: Piks ${{ needs.build.outputs.version }}
           body: |
             ${{ github.event.head_commit.message }}
+
+            Zum Installieren unten **Piks.apk** antippen.
           files: |
             Piks.apk
             version.json

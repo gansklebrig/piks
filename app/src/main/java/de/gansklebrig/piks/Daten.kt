@@ -90,7 +90,7 @@ object Lager {
         nachId = ids
         alle = m.filter { it.art != AUDIO && it.id !in versteckt }
         audio = m.filter { it.art == AUDIO }
-        geladen = true
+        geladen = true; Analyse.bestandNeu(); Suche.veraltet()
         neu()
         danach?.let { haupt.post(it) }
         datenNachlesen(m)
@@ -130,7 +130,7 @@ object Lager {
                     else -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI }
                 val g = c.getLong(5) * 1000
                 val nm = c.getString(2) ?: "?"; val sicher = c.getLong(4) > 0; val gelesen = eigeneDaten[id]
-                val d = c.getLong(4).takeIf { it > 0 } ?: gelesen?.takeIf { it > 0 } ?: Tag.ausName(nm) ?: g.takeIf { it > 0 } ?: (c.getLong(13) * 1000)
+                val d = gelesen?.takeIf { it > 0 } ?: c.getLong(4).takeIf { it > 0 } ?: Tag.ausName(nm) ?: g.takeIf { it > 0 } ?: (c.getLong(13) * 1000)
                 val quer = c.getInt(8) % 180 != 0
                 val b = c.getInt(6); val h = c.getInt(7)
                 out += Medium(id, art, ContentUris.withAppendedId(basis, id), c.getString(2) ?: "?", (c.getString(3) ?: "").trim('/'), d,
