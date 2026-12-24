@@ -108,6 +108,11 @@ class FilmPlan {
     fun zuKurz(i: Int) = getaktet && clips[i].video && laenge(i) * clips[i].mittel(clips[i].schlaege) > clips[i].m.dauer + 60
     /** Alle Stücke gleich lang: [n] Schläge; zu kurze Videos bekommen die Hälfte, ein Viertel … */
     fun muster(n: Int) { val per = 60000 / (takt?.bpm ?: return); for (k in clips) { var s = n; if (k.video) while (s > 1 && s * per * k.mittel(s) > k.m.dauer) s /= 2; k.schlaege = maxOf(1, s) } }
+    /** Länge wie von Hand geschnitten, auf ganze Schläge gerundet */
+    fun geschnitten(k: Clip): Int { val per = 60000 / (takt?.bpm ?: return k.schlaege); return maxOf(1, Math.round(k.frei / per).toInt()) }
+    fun wieGeschnitten() { for (k in clips) k.schlaege = geschnitten(k) }
+    /** Mehrere Schnipsel aus demselben Video? */
+    val zerlegt get() = clips.filter { it.video }.groupBy { it.m.id }.any { it.value.size > 1 }
     val verhaeltnis get() = when (format) { 0 -> 16 / 9f; 1 -> 9 / 16f; else -> 1f }
     fun masse(lang: Int): Pair<Int, Int> { val kurz = lang * 9 / 16 / 2 * 2; return when (format) { 0 -> lang to kurz; 1 -> kurz to lang; else -> kurz to kurz } }
     fun kopie() = FilmPlan().also { p -> clips.forEach { p.clips += it.kopie() }; p.format = format; p.fuellen = fuellen; p.weich = weich; p.musik = musik; p.musikAb = musikAb; p.musikLaut = musikLaut; p.tonLaut = tonLaut; p.ausblenden = ausblenden; p.imTakt = imTakt; p.roh = roh?.kopie(); p.dBpm = dBpm; p.dMs = dMs; p.drop = drop }

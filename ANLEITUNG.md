@@ -62,6 +62,15 @@ Unter „In OneDrive gesichert“ steht, was am Handy Platz belegt, obwohl es sc
 ## Weitergeben
 Im Menü eines Albums oder Ordners: **Alle weitergeben**. Entweder als einzelne Bilder oder als ein Paket (ZIP-Datei), auf Wunsch verkleinert. Der Aufnahmeort wird wie beim Teilen entfernt.
 
+## Cuts: ein Video in Schnipsel zerlegen
+Video öffnen → „Bearbeiten“ → „Kürzen“ → **Cuts**.
+
+- Abspielen und im richtigen Moment „Cut hier“ tippen, oder die Leiste ziehen, bis die Stelle unter der weißen Linie liegt. „Bild vor“ und „Bild zurück“ gehen ganz fein. Zwei Finger vergrößern die Leiste.
+- Schnipsel unter die Linie holen und „Weglassen“ tippen. Beim Abspielen wird er schon übersprungen.
+- „Automatisch zerlegen“ macht 4 bis 24 Schnipsel aus den bewegtesten Stellen.
+- „Weiter“ bringt alles in den Film. „Musik wählen“ legt die Schnipsel genau auf den Beat; „Wie geschnitten“ behält deine Längen, auf ganze Schläge gerundet.
+- Im Film kannst du jedes Videostück unter „Cuts“ weiter zerlegen.
+
 ## Guter Ton
 Lief beim Filmen eine saubere Aufnahme mit (Mischpult, Rekorder)? Kopiere sie auf das Handy in den Ordner „Music“. Dann Video öffnen → „Mehr“ → **Guter Ton** → „Aufnahme wählen“.
 
