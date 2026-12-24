@@ -40,7 +40,7 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 - Alben, die sich selbst füllen: etwas suchen, dann „Als Album behalten“.
 
 ## Suchen
-Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen. **Personen benennen** zeigt alle ohne Namen nacheinander: Namen eintippen oder antippen, weiter.
+Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen. **Personen benennen** zeigt alle ohne Namen nacheinander: Namen eintippen oder antippen, weiter. Gibt es den Namen schon, fragt Piks vor dem Zusammenlegen nach.
 
 **Gedrückt halten** geht auch bei Alben, Ordnern, Dingen und Orten: umbenennen, teilen, Titelbild wählen. Ein Ordner heißt danach auch auf dem Handy so. Aus einem Ding wird dort ein Album, das sich selbst füllt.
 

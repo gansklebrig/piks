@@ -300,7 +300,14 @@ def main():
         while time.time() < ende and da("schaut sich deine Bilder", 1): time.sleep(8)
         time.sleep(3); foto("A_dinge"); n = [a or d for a, d, _, _ in knoten() if a or d]
         if not any("Name?" in x for x in n): raise RuntimeError("keine Person erkannt: " + ", ".join(n)[:400])
-        tipp("Name?"); time.sleep(1.5); foto("person"); tipp("Menü", True); tipp("Namen geben"); time.sleep(1); adb("input text Barack"); tipp("Speichern", True); time.sleep(1.5); zurueck(); time.sleep(1.5); braucht("Barack"); b = finde("Name?")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); braucht("Wer ist das?"); time.sleep(.7); foto("person_halten"); adb("input keyevent 4"); time.sleep(.7); tipp("Abbrechen", True); tipp("Personen benennen"); time.sleep(1.5); foto("namensrunde"); adb("input text Joe"); time.sleep(.5); tipp("Speichern", True); braucht("1 Person benannt"); time.sleep(2); braucht("Joe"); wisch(.5, .8, .5, .25); foto("A_dinge2"); return ", ".join(n)[:300]
+        tipp("Name?"); time.sleep(1.5); foto("person"); tipp("Menü", True); tipp("Namen geben"); time.sleep(1); adb("input text Barack"); tipp("Speichern", True); time.sleep(1.5); zurueck(); time.sleep(1.5); braucht("Barack"); b = finde("Name?")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); braucht("Wer ist das?"); time.sleep(.7); foto("person_halten"); adb("input keyevent 4"); time.sleep(.7); tipp("Abbrechen", True); tipp("Personen benennen"); time.sleep(1.5); foto("namensrunde"); adb("input text barack"); time.sleep(.5); tipp("Speichern", True); braucht("Ist das auch Barack?"); time.sleep(1.5); foto("nachfrage")
+        if "mInputShown=true" in adb("dumpsys input_method"): raise RuntimeError("Nachfrage liegt hinter der Tastatur")
+        tipp("Nein", True); braucht("Person 1 von 1"); time.sleep(.5)
+        if "zusammenlegen" in os.environ.get("NUR", ""):   # nur im Schnelltest: danach gibt es bloß noch eine Person
+            tipp("Barack", True); braucht("Ist das auch Barack?"); tipp("Ja, zusammenlegen", True); braucht("1 Person benannt"); time.sleep(3); foto("zusammengelegt")
+            if da("Name?", 1) or da("Personen benennen", 1) or not da("Barack, 7", 5): raise RuntimeError("nicht zusammengelegt: " + str([k[1] for k in knoten() if "Barack" in k[1]]))
+            return "zusammengelegt"
+        e = next(k for k in knoten() if k[0] == "barack"); tippen(e[2]); time.sleep(1); adb("input keyevent KEYCODE_MOVE_END"); [adb("input keyevent 67") for _ in range(8)]; adb("input text Joe"); time.sleep(.5); tipp("Speichern", True); braucht("1 Person benannt"); time.sleep(2); braucht("Joe"); wisch(.5, .8, .5, .25); foto("A_dinge2"); return ", ".join(n)[:300]
     @schritt("Personenleiste bleibt stehen")
     def _():
         adb("wm density 860")   # so groß, dass schon zwei Porträts nicht nebeneinander passen
