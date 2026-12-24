@@ -135,7 +135,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
         if (rechnen) Meldung.zeigen(a, "Das Video wird neu berechnet. Lass Piks solange offen.", ms = 6000)
         Thread {
             val f = File(a.cacheDir, "schnitt.mp4"); val melde = { p: Float -> haupt.post { if (schreibt) sichern.text = "${(p * 100).toInt()} %" }; Unit }
-            val e = runCatching { if (!rechnen) Exif.umpacken(a, m, f, v, b, d, melde) else {
+            val e = runCatching { if (!rechnen) Exif.umpacken(a, m, f, v, b, d, fortschritt = melde) else {
                 var k: Ruhe.Korrektur? = null; if (ru > 0) { k = Beruhigen.messen(a, m, v, b, { ab }) { melde(it * .4f) }.korrektur(if (ru == 1) 0f else 1f); android.util.Log.i("piks", "Ruck ${k?.vorher} -> ${k?.nachher}") }
                 VideoFarbe.schreiben(a, m, f, v, b, d, f0, t0, k, { ab }) { melde(if (ru > 0) .4f + it * .6f else it) } }
                  ablegen(a, f, m.name.substringBeforeLast('.') + (if (t0 < 1) "_Zeitlupe" else if (t0 > 1) "_Zeitraffer" else if (ru > 0) "_ruhig" else if (f0.leer && kurz) "_gekürzt" else "_bearbeitet") + ".mp4", "video/mp4", true) }

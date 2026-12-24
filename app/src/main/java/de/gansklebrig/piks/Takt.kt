@@ -29,17 +29,34 @@ class Takt(var bpm: Double, var erster: Double, var spur: DoubleArray?, var fest
         /** So weit liegt der gemessene Anstieg vor dem hörbaren Anschlag (an Klickspuren mit bekannter Lage gemessen) */
         private const val VERSATZ = 0.0060
 
-        class Huelle(val alles: FloatArray, val tief: FloatArray) { val takt = RATE.toDouble() / SPRUNG; val dauer get() = alles.size / takt }
+        /** [alles] und [tief]: wo setzt etwas ein; [bass] und [voll]: wie viel Kraft steckt gerade darin (für den Drop) */
+        class Huelle(val alles: FloatArray, val tief: FloatArray, val bass: FloatArray = FloatArray(0), val voll: FloatArray = FloatArray(0)) { val takt = RATE.toDouble() / SPRUNG; val dauer get() = alles.size / takt }
 
         /** Wie stark setzt zu jedem Zeitpunkt etwas Neues ein? [p] = Mono mit [RATE] */
         fun huelle(p: FloatArray): Huelle {
-            val n = maxOf(1, p.size / SPRUNG); val a = FloatArray(n); val t = FloatArray(n); val f = FENSTER / 2; val w = FloatArray(FENSTER) { (.5 - .5 * Math.cos(2 * Math.PI * it / FENSTER)).toFloat() }
+            val n = maxOf(1, p.size / SPRUNG); val a = FloatArray(n); val t = FloatArray(n); val f = FENSTER / 2; val w = FloatArray(FENSTER) { (.5 - .5 * Math.cos(2 * Math.PI * it / FENSTER)).toFloat() }; val kb = FloatArray(n); val kv = FloatArray(n)
             val re = FloatArray(FENSTER); val im = FloatArray(FENSTER); var vor = FloatArray(f); var vor2 = FloatArray(f); var jetzt = FloatArray(f); val co = FloatArray(f) { Math.cos(-2 * Math.PI * it / FENSTER).toFloat() }; val si = FloatArray(f) { Math.sin(-2 * Math.PI * it / FENSTER).toFloat() }
             for (i in 0 until n) { val o = i * SPRUNG - FENSTER / 2; for (k in 0 until FENSTER) { val q = o + k; re[k] = if (q in p.indices) p[q] * w[k] else 0f; im[k] = 0f }
                 fft(re, im, co, si); var s = 0f; var st = 0f
-                for (k in 1 until f) { val m = Math.log(1.0 + 60 * Math.sqrt((re[k] * re[k] + im[k] * im[k]).toDouble()) / 8).toFloat(); jetzt[k] = m; val d = m - maxOf(vor2[k], 0f); if (d > 0) { s += d; if (k <= 7) st += d } }
+                for (k in 1 until f) { val q = re[k] * re[k] + im[k] * im[k]; kv[i] += q; if (k <= 7) kb[i] += q; val m = Math.log(1.0 + 60 * Math.sqrt((re[k] * re[k] + im[k] * im[k]).toDouble()) / 8).toFloat(); jetzt[k] = m; val d = m - maxOf(vor2[k], 0f); if (d > 0) { s += d; if (k <= 7) st += d } }
                 a[i] = s / f; t[i] = st / 7; val x = vor2; vor2 = vor; vor = jetzt; jetzt = x }
-            return Huelle(glatt(a), glatt(t))
+            return Huelle(glatt(a), glatt(t), kb, kv)
+        }
+        /**
+         * Wo geht die Musik richtig los? Die besten Schläge (Nummern in [t]), bester zuerst. Verglichen wird, wie viel Kraft in den
+         * Takten danach steckt und wie wenig davor; der Bass zählt am meisten, und danach muss es laut bleiben.
+         */
+        fun drops(h: Huelle, t: Takt): List<Int> {
+            if (h.bass.isEmpty()) return emptyList(); val n = h.bass.size; val summe = { a: FloatArray -> val c = DoubleArray(n + 1); for (i in 0 until n) c[i + 1] = c[i] + a[i]; c }; val cb = summe(h.bass); val cv = summe(h.voll)
+            fun mittel(c: DoubleArray, a: Double, b: Double): Double { val i = (a * h.takt).toInt().coerceIn(0, n); val j = (b * h.takt).toInt().coerceIn(0, n); return if (j <= i) 0.0 else (c[j] - c[i]) / (j - i) }
+            val gb = cb[n] / n + 1e-9; val gv = cv[n] / n + 1e-9; val db = { x: Double, g: Double -> 10 * Math.log10(x / g + 1e-3) }
+            val l = ArrayList<Pair<Int, Double>>(); var i = 0; while (t.zeit(i) < 0) i++; val p = t.proTakt
+            while (t.zeit(i + 4 * p) < h.dauer) { val z = t.zeit(i); val vor = maxOf(0.0, t.zeit(i - 2 * p)); if (i >= 2 * p && z - vor > .5) {
+                    // zwei Takte davor gegen vier danach; das Leisere der beiden Hälften zählt, ein einzelner Schlag ist noch kein Drop
+                    val hb = minOf(mittel(cb, z, t.zeit(i + 2 * p)), mittel(cb, t.zeit(i + 2 * p), t.zeit(i + 4 * p))); val hv = minOf(mittel(cv, z, t.zeit(i + 2 * p)), mittel(cv, t.zeit(i + 2 * p), t.zeit(i + 4 * p)))
+                    val s = (db(hb, gb) - db(mittel(cb, vor, z), gb)).coerceAtMost(20.0) + .6 * (db(hv, gv) - db(mittel(cv, vor, z), gv)).coerceAtMost(15.0) + .8 * minOf(0.0, db(hb, gb)) + if (t.istEins(i)) .5 else 0.0
+                    if (s > 2.5) l += i to s }; i++ }
+            val aus = ArrayList<Int>(); for ((k, _) in l.sortedByDescending { it.second }) if (aus.none { Math.abs(it - k) < 4 * p }) { aus += k; if (aus.size == 5) break }; return aus
         }
         /** langsame Anteile abziehen und auf gleiche Lautstärke bringen, damit leise Stellen mitzählen */
         private fun glatt(a: FloatArray): FloatArray {

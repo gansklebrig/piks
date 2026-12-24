@@ -23,6 +23,8 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
   - **Takt aussetzen** lässt das gewählte Stück einen Takt länger laufen. „+ Schlag“ und „− Schlag“ gehen feiner. Auf der Zeitleiste kannst du die goldenen Schnitte auch mit dem Finger von Schlag zu Schlag ziehen.
   - **Mit Klick anhören** spielt die Musik mit Klicks: hoch auf der Eins, besonders hell bei jedem Schnitt.
   - Passt der Klick nicht: „Einstellen“. Drehregler für Tempo und Versatz, „Eins weiter“, halbes und doppeltes Tempo, 3/4-Takt oder den Takt selbst mitklopfen.
+- **Auf den Drop** (Reiter „Takt“): Tippe dein bestes Stück an, dann „Auf den Drop legen“. Piks sucht, wo die Musik richtig losgeht, und dein Stück beginnt genau dort. Der Filmanfang richtet sich danach. Ist es die falsche Stelle: „Ändern“, oder schlag- und taktweise nachrücken.
+- **Tempo-Rampe:** Stück antippen, „Tempo“, dann „Schnell, langsam, schnell“, „In die Zeitlupe hinein“ oder „Aus der Zeitlupe heraus“. Im Takt liegt der Wechsel auf einem Schlag. Am schönsten mit Videos in 60 oder mehr Bildern pro Sekunde.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.
 - Tipp auf das Bild spielt die Vorschau. „Speichern“ rechnet den Film im Hintergrund; du kannst Piks solange verlassen. Er landet in „Movies/Piks“, die Originale bleiben unverändert.
 
@@ -59,6 +61,15 @@ Unter „In OneDrive gesichert“ steht, was am Handy Platz belegt, obwohl es sc
 
 ## Weitergeben
 Im Menü eines Albums oder Ordners: **Alle weitergeben**. Entweder als einzelne Bilder oder als ein Paket (ZIP-Datei), auf Wunsch verkleinert. Der Aufnahmeort wird wie beim Teilen entfernt.
+
+## Guter Ton
+Lief beim Filmen eine saubere Aufnahme mit (Mischpult, Rekorder)? Kopiere sie auf das Handy in den Ordner „Music“. Dann Video öffnen → „Mehr“ → **Guter Ton** → „Aufnahme wählen“.
+
+- Piks findet die passende Stelle selbst. Mit „Handyton“ und „Gute Aufnahme“ vergleichst du.
+- „Handyton dazumischen“ holt etwas Publikum zurück.
+- Sitzt es nicht genau: „Einstellen“, dort Versatz drehen oder „Andere Stelle“.
+- Mehrere Videos vom selben Auftritt: auswählen → „Mehr“ → „Guter Ton“. Gespeichert wird nur, was sicher passt.
+- Es entsteht eine Kopie mit „_Ton“ im Namen, das Bild wird nicht neu berechnet.
 
 ## Falsch herum?
 Im Vollbild „Mehr“ → **Drehen ohne Verlust**, auch für mehrere auf einmal. Geändert wird nur der Vermerk, wie herum das Bild gezeigt wird; die Qualität bleibt genau gleich. Geht bei JPEG-Fotos und MP4-Videos. Weil sich die Datei dabei ändert, gilt sie in OneDrive danach als noch nicht gesichert.

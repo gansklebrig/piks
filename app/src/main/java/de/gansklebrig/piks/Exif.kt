@@ -89,8 +89,10 @@ object Exif {
         return g
     }
 
-    /** Video ohne Neuberechnung in eine neue Datei packen: Ausschnitt von/bis (µs), auf Wunsch gedreht. Liefert den echten Anfang. */
-    fun umpacken(c: Context, m: Medium, ziel: File, vonUs: Long, bisUs: Long, drehung: Int?, fortschritt: (Float) -> Unit = {}): Long {
+    /** Schlüsselbild vor [vonUs]: dort beginnt ein Ausschnitt, der nicht neu berechnet wird */
+    fun schnittstelle(c: Context, m: Medium, vonUs: Long): Long { val x = MediaExtractor(); try { c.contentResolver.openFileDescriptor(m.uri, "r")!!.use { fd -> x.setDataSource(fd.fileDescriptor); val s = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true } ?: throw IllegalStateException("Kein Bild im Video"); x.selectTrack(s); x.seekTo(vonUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC); return maxOf(0, x.sampleTime) } } finally { x.release() } }
+    /** Video ohne Neuberechnung in eine neue Datei packen: Ausschnitt von/bis (µs), auf Wunsch gedreht oder mit anderem [ton] (beginnt am echten Anfang). Liefert den echten Anfang. */
+    fun umpacken(c: Context, m: Medium, ziel: File, vonUs: Long, bisUs: Long, drehung: Int?, ton: FilmTon.Spur? = null, fortschritt: (Float) -> Unit = {}): Long {
         val r = MediaMetadataRetriever(); val dreh: Int; val lang: Long
         val pfd: ParcelFileDescriptor = if (m.datei != null) ParcelFileDescriptor.open(m.datei, ParcelFileDescriptor.MODE_READ_ONLY) else c.contentResolver.openFileDescriptor(m.uri, "r")!!
         pfd.use { fd ->
@@ -100,11 +102,12 @@ object Exif {
             val mux = MediaMuxer(ziel.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); mux.setOrientationHint(((drehung ?: 0) + dreh) % 360)
             val spur = HashMap<Int, Int>(); var puffer = 1 shl 20; var bildspur = -1
             for (i in 0 until x.trackCount) { val f = x.getTrackFormat(i); val mi = f.getString(MediaFormat.KEY_MIME) ?: continue
-                if (!mi.startsWith("video/") && !mi.startsWith("audio/")) continue
+                if (!mi.startsWith("video/") && (ton != null || !mi.startsWith("audio/"))) continue
                 if (runCatching { spur[i] = mux.addTrack(f) }.isFailure) continue
                 x.selectTrack(i); if (mi.startsWith("video/") && bildspur < 0) bildspur = i
                 if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) puffer = maxOf(puffer, f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)) }
-            if (bildspur < 0) throw IllegalStateException("Kein Bild im Video")
+            if (bildspur < 0) throw IllegalStateException("Kein Bild im Video"); val ts = if (ton != null) mux.addTrack(ton.format) else -1; var tn = 0; val ti = android.media.MediaCodec.BufferInfo()
+            fun tonBis(z: Long) { val l = ton?.stuecke ?: return; while (tn < l.size && l[tn].zeit <= z) { val s = l[tn++]; ti.set(0, s.daten.size, s.zeit, android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME); mux.writeSampleData(ts, ByteBuffer.wrap(s.daten), ti) } }
             var anfang = 0L; val ende = minOf(bisUs, if (lang > 0) lang + 1_000_000 else Long.MAX_VALUE)
             x.seekTo(vonUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             // echter Anfang = Schlüsselbild vor der gewünschten Stelle
@@ -120,13 +123,13 @@ object Exif {
                 if (s != null && z >= anfang && z <= ende) {
                     info.size = x.readSampleData(buf, 0); info.offset = 0; info.presentationTimeUs = z - anfang
                     info.flags = if (x.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-                    mux.writeSampleData(s, buf, info); n++
+                    tonBis(z - anfang); mux.writeSampleData(s, buf, info); n++
                     val p = ((z - anfang).toFloat() / maxOf(1, minOf(ende, if (lang > 0) lang else ende) - anfang)).coerceIn(0f, 1f); if (p - letzte > .02f) { letzte = p; fortschritt(p) }
                 }
                 if (!x.advance()) break
             }
             x.release(); if (n == 0) throw IllegalStateException("Der Ausschnitt ist leer")
-            mux.stop(); mux.release()
+            tonBis(Long.MAX_VALUE); mux.stop(); mux.release()
             return anfang
         }
     }

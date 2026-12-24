@@ -74,8 +74,9 @@ def erlauben():
 def schritt(name):
     def deco(f):
         nur = re.search(r"\[nur: (.+?)\]", os.environ.get("NUR", ""))   # Schnelltest auf dem Zweig probe
-        if nur and nur.group(1) not in name and not name.startswith("Erster Start"): return f
-        if nur and nur.group(1) in name:
+        if nur and not any(x in name for x in nur.group(1).split("|")) and not name.startswith("Erster Start"): return f
+        if nur and any(x in name for x in nur.group(1).split("|")):
+            erlauben()
             neu(); tipp("Personen & Dinge", True); ende = time.time() + 240
             while time.time() < ende and da("schaut sich deine Bilder an", 1): time.sleep(5)
         run("adb logcat -b crash -c"); t0 = time.time()
@@ -142,12 +143,15 @@ def bild():
     k = next((x for x in knoten() if re.match(r"Bild \d+,", x[1])), None)
     if not k: raise RuntimeError("kein Foto im Raster")
     tippen(k[2]); time.sleep(1)
-def lied(datei, bpm, erster, dauer):
+def lied(datei, bpm, erster, dauer, drop=0):
     """Bassdrum auf jedem Schlag, tiefer Ton auf jeder Eins – als MP3 mit wechselnder Bitrate, wie echte Musik"""
     import array, math, wave
     R = 44100; p = [0.0] * int(R * dauer); i = 0
     while erster + i * 60 / bpm < dauer - .5:
         a = int((erster + i * 60 / bpm) * R)
+        if i < drop:
+            for k in range(900): p[a + k] += .03 * math.sin(k * 1.1) * math.exp(-k / 250)   # vor dem Drop nur ein leises Ticken
+            i += 1; continue
         for k in range(int(.2 * R)): t = k / R; p[a + k] += .7 * math.sin(2 * math.pi * (55 * t + 5 * (1 - math.exp(-t * 35)))) * math.exp(-t * 22)
         if i % 4 == 0:
             for k in range(int(.18 * R)): p[a + k] += .25 * math.sin(2 * math.pi * 82 * k / R) * math.exp(-k / R * 14)
@@ -168,15 +172,23 @@ def schnitte(f):
         else: still += 1
     return w, o, z
 def farbvideo(name, farbe, sek, minuten): run(f"ffmpeg -y -loglevel error -f lavfi -i color={farbe}:size=640x360:rate=30:duration={sek} -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(minuten)} /tmp/{name}.mp4; adb push /tmp/{name}.mp4 /sdcard/DCIM/Camera/{name}.mp4", 60)
-def videos_waehlen(n):
+def videos_waehlen(n, was="Film schneiden"):
     neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt")
     for i in range(2, n + 1): tipp(f"Video {i},")
-    braucht(f"{n} ausgewählt"); tipp("Mehr", True); tipp("Film schneiden"); time.sleep(4)
+    braucht(f"{n} ausgewählt"); tipp("Mehr", True); tipp(was); time.sleep(4)
 def film_holen(ziel):
     alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); ende = time.time() + 300; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
     while not f and time.time() < ende: time.sleep(2); f = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x.startswith("Film_") and x not in alt]
     if not f: raise RuntimeError("Film nicht gespeichert")
     time.sleep(1); run(f"adb pull '/sdcard/Movies/Piks/{f[0]}' {ziel}", 120)
+def mono(f, ab=0):
+    import numpy as np
+    return np.frombuffer(subprocess.run(f"ffmpeg -loglevel error -ss {ab} -i '{f}' -map 0:a -ac 1 -ar 48000 -f s16le -", shell=True, capture_output=True).stdout, np.int16).astype(float)
+def lage(kurz, lang):
+    """Wo liegt [kurz] in [lang]? (Sekunden, Ähnlichkeit)"""
+    import numpy as np
+    n = 1 << int(np.ceil(np.log2(len(kurz) + len(lang)))); c = np.fft.irfft(np.fft.rfft(lang, n) * np.conj(np.fft.rfft(kurz, n)), n)[:len(lang)]; i = int(np.argmax(np.abs(c))); q = lang[i:i + len(kurz)]
+    return i / 48000, abs(c[i]) / (np.linalg.norm(kurz[:len(q)]) * np.linalg.norm(q) + 1)
 def roter_punkt(bild):
     """Mitte des roten Flecks auf einem Bildschirmfoto, in Bildschirmpunkten"""
     b = subprocess.run(f"convert '{bild}' -resize 200x -depth 8 rgb:-", shell=True, capture_output=True).stdout; p = [(i % 200, i // 200) for i in range(len(b) // 3) if b[i*3] > 170 and b[i*3+1] < 75 and b[i*3+2] < 75]
@@ -448,6 +460,43 @@ def main():
         w = [z for z in adb("content query --uri content://media/external/images/media --projection _display_name:orientation").splitlines() if "=ohne.jpg" in z]
         if not w or "orientation=90" not in w[0]: raise RuntimeError(f"Android kennt die neue Lage nicht: {w}")
         return f"{o}, Video {v}, Bilddaten gleich"
+    @schritt("Film: Drop und Tempo-Rampe")
+    def _():
+        farbvideo("drop0", "0xD02020", 8, -60); run(f"ffmpeg -y -loglevel error -f lavfi -i color=gray:size=640x360:rate=60:duration=8 -vf \"geq=lum='if(lt(X,W*T/8),235,16)':cb=128:cr=128\" -c:v libx264 -crf 12 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(-61)} /tmp/drop1.mp4; adb push /tmp/drop1.mp4 /sdcard/DCIM/Camera/drop1.mp4", 120)
+        lied("/tmp/Droplied.mp3", 124, .37, 60, 48); run("adb push /tmp/Droplied.mp3 /sdcard/Music/Droplied.mp3"); scan(); videos_waehlen(2); tipp("Stück 2,"); time.sleep(1); tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Droplied"); braucht("Mit Klick anhören", 90); time.sleep(1)
+        runter("Auf den Drop legen"); tipp("Auf den Drop legen"); braucht("Drop bei 0:23", 20); foto("drop"); t = finde("Drop bei 0:23")[0]; time.sleep(7); tipp("Drop bei 0:23"); foto("drop_blatt"); zurueck(); wisch(.5, .66, .5, .9, 400); tipp("Takt aussetzen"); braucht("2 Takte,"); tipp("Mit Klick anhören"); time.sleep(3.5); foto("drop_klick"); tipp("Stopp", muss=False, t=2)
+        tipp("Schnitt", True); tipp("Tempo", True); time.sleep(.7); foto("rampe_blatt"); tipp("Schnell, langsam, schnell"); time.sleep(.7); braucht("Schnell, langsam"); foto("rampe"); tipp("Film-Vorschau"); time.sleep(3); foto("rampe_vorschau"); tipp("Film-Vorschau"); tipp("Format", True); tipp("Harter Schnitt"); film_holen("/tmp/drop.mp4"); run(f"cp /tmp/drop.mp4 '{OUT}/drop.mp4'")
+        import numpy as np
+        w, o, z = schnitte("/tmp/drop.mp4"); p = 60 / 124; b = subprocess.run("ffmpeg -loglevel error -i /tmp/drop.mp4 -map 0:v -vsync passthrough -vf scale=64:36,format=gray -f rawvideo -", shell=True, capture_output=True).stdout; y = np.frombuffer(b, np.uint8).reshape(-1, 36 * 64).mean(1); x = (np.array(z[:len(y)]) - 4 * p) / (8 * p); y = y[x > .01]; x = x[x > .01]   # der Balken wächst gleichmäßig, seine Breite verrät die Videostelle
+        n = np.linspace(0, 1, 1001); q = np.clip((abs(n - .5) - .1) / .2, 0, 1); q = 1 - q * q * (3 - 2 * q); v = 1.8 - 1.45 * q; S = np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2000)]) * 8 * p; soll = np.interp(x, n, S); k = np.polyfit(soll, y, 1); ab = (y - np.polyval(k, soll)) / k[0]
+        h = f"{t}; Schnitt {[round(q, 3) for q in w]}, erwartet {4*p:.3f}, erster Bassschlag {o[0]:.3f}; Rampe weicht höchstens {abs(ab).max()*1000:.0f} ms von der Sollkurve ab, Länge {z[-1]:.2f}"
+        if not w or abs(w[0] - 4 * p) > .012 or abs(o[0] - 4 * p) > .012: raise RuntimeError("Stück beginnt nicht auf dem Drop: " + h)
+        if abs(ab).max() > .06: raise RuntimeError("Rampe stimmt nicht: " + h)
+        return h
+    @schritt("Guter Ton: Stelle finden, Ton tauschen, mehrere auf einmal")
+    def _():
+        import numpy as np
+        R = 44100; zu = np.random.default_rng(5); q = np.zeros(R * 90); a = 0.0
+        while a < 88:
+            l = .4 + zu.random(); t = np.arange(int(l * R)) / R; f = 110 * 2 ** (zu.integers(30) / 12); k = int(a * R); n = min(len(t), len(q) - k); q[k:k+n] += (.1 + .2 * zu.random()) * ((np.sin(2*np.pi*f*t) + .5 * np.sin(2*np.pi*f*2.01*t)) * np.exp(-t * 4 / l))[:n]; a += .08 + zu.random() * .4
+        import wave
+        def wav(d, x):
+            with wave.open(d, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((np.clip(x, -1, 1) * 32000).astype("<i2").tobytes())
+        q *= .4 / abs(q).max(); wav("/tmp/konzert.wav", q); run("ffmpeg -y -loglevel error -i /tmp/konzert.wav -c:a libmp3lame -b:a 256k /tmp/Konzert.mp3; adb push /tmp/Konzert.mp3 /sdcard/Music/Konzert.mp3")
+        for i, ab in ((1, 37.42), (2, 61.3)):   # Handyton: dünn, verrauscht, mit Raumklang und übersteuert
+            x = q[int(ab * R):int((ab + 20) * R)]; y = x + .4 * np.concatenate([np.zeros(900), x[:-900]]) + .3 * np.concatenate([np.zeros(3100), x[:-3100]]); y = np.tanh(np.diff(y, prepend=0) * 14 + zu.normal(0, .03, len(y))); wav("/tmp/h.wav", y * .5)
+            run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=20 -i /tmp/h.wav -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -b:a 128k -use_editlist 0 -metadata creation_time={vor(-70 - i)} /tmp/handy{i}.mp4; adb push /tmp/handy{i}.mp4 /sdcard/DCIM/Camera/handy{i}.mp4", 90)
+        scan(); lang = mono("/tmp/konzert.wav")
+        def pruefe(i):
+            run(f"rm -f /tmp/gut{i}.mp4; adb pull /sdcard/DCIM/Camera/handy{i}_Ton.mp4 /tmp/gut{i}.mp4", 60); an = lambda f, q: float((run(f"ffprobe -v error -select_streams {q} -show_entries stream=start_time -of csv=p=0 {f}").split() or ["0"])[0].strip(",")); st = lambda f: an(f, "a") - an(f, "v")   # Ton gegen das erste Bild
+            alt, _ = lage(mono(f"/tmp/handy{i}.mp4")[48000:48000*15], lang); neu_, gl = lage(mono(f"/tmp/gut{i}.mp4")[48000:48000*15], lang); d = ((neu_ - st(f"/tmp/gut{i}.mp4")) - (alt - st(f"/tmp/handy{i}.mp4"))) * 1000; m = [run(f"ffmpeg -loglevel error -i {f} -map 0:v -c copy -f md5 -") for f in (f"/tmp/handy{i}.mp4", f"/tmp/gut{i}.mp4")]; laut = max(abs(mono(f"/tmp/gut{i}.mp4"))) / 32768; h = f"Video {i}: {d:+.1f} ms gegen den Handyton, Ähnlichkeit mit der Aufnahme {gl:.3f}, Spitze {laut:.2f}, Bild gleich: {m[0] == m[1]}"
+            if abs(d) > 5 or gl < .95 or m[0] != m[1] or not m[0]: raise RuntimeError(h)
+            return h
+        neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 2,"); time.sleep(1.5); mitte(); time.sleep(1)
+        if not da("Mehr", 2): mitte()
+        tipp("Mehr", True); time.sleep(.5); tipp("Guter Ton"); time.sleep(1.5); foto("ton_leer"); tipp("Aufnahme wählen"); time.sleep(1.5); erlauben(); time.sleep(1.5); tipp("Konzert"); braucht("Gefunden", 120); t = finde("Gefunden")[0]; time.sleep(3); foto("ton_gefunden"); tipp("Handyton", True); time.sleep(2); foto("ton_handy"); tipp("Gute Aufnahme", True); time.sleep(3); tipp("Passt es nicht"); time.sleep(1); wisch(.8, .66, .8, .5, 400); foto("ton_fein"); tipp("Speichern", True); ende = time.time() + 120
+        while time.time() < ende and "handy1_Ton.mp4" not in adb("ls /sdcard/DCIM/Camera/").split(): time.sleep(2)
+        time.sleep(3); erlauben(); e = pruefe(1); videos_waehlen(2, "Guter Ton"); foto("ton_viele"); tipp("Konzert"); braucht("Videos haben jetzt", 180); foto("ton_viele_fertig"); return f"{t} {e}; " + pruefe(2)
     @schritt("Album als Paket weitergeben")
     def _():
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
