@@ -121,7 +121,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
             b.zeile(R.drawable.ic_muell, "Album auflösen", "Die Bilder bleiben erhalten", farbe = Stil.WARN) { Blatt.frage(c, "Album „$name“ auflösen?", "Nur das Album verschwindet, die Bilder bleiben.", "Auflösen") { Lager.albumWeg(album.id); a.schichtAb(this, true) } }
         }
         if (person != null) {
-            b.zeile(R.drawable.ic_stift, if (name == UNBENANNT) "Namen geben" else "Namen ändern") { Blatt.eingabe(c, "Wer ist das?", person.name, "Name", "Speichern") { n -> name = n; titel.text = n; Lager.io.execute { val gl = Analyse.personen().firstOrNull { it.id != person.id && it.name.equals(n, true) }; haupt.post { if (gl != null) Blatt.frage(c, "Dieselbe Person?", "„${gl.name}“ gibt es schon. Sollen beide zusammengelegt werden?", "Zusammenlegen") { Analyse.personZusammen(person.id, gl.id); Analyse.personName(person.id, n) } else Analyse.personName(person.id, n) } } } }
+            b.zeile(R.drawable.ic_stift, if (name == UNBENANNT) "Namen geben" else "Namen ändern") { PersonenWahl.benennen(c, person) { n -> name = n; titel.text = n } }
             b.zeile(R.drawable.ic_person, "Ist dieselbe Person wie …") { Lager.io.execute { val l = Analyse.personen().filter { it.id != person.id }; haupt.post { PersonenWahl.zeigen(a, l) { x -> Analyse.personZusammen(person.id, x.id); if (person.name.isEmpty() && x.name.isNotEmpty()) { Analyse.personName(person.id, x.name); name = x.name; titel.text = x.name } } } } }
             b.zeile(R.drawable.ic_zu, "Diese Person nicht anzeigen") { Analyse.personWeg(person.id); a.schichtAb(this, true) }
         }
@@ -225,8 +225,15 @@ abstract class Sammelseite(c: Context, private val ueber: String) : FrameLayout(
     abstract fun sammeln(): Pair<String, () -> Unit>
     fun neu() {
         if (laeuft) { nochmal = true; return }; laeuft = true
-        Lager.io.execute { val r = runCatching { sammeln() }; haupt.post { laeuft = false; r.onSuccess { (k, bau) -> if (k != stand) { stand = k; val y = rolle.scrollY; inhalt.removeAllViews(); bau(); rolle.post { rolle.scrollTo(0, y) } } }.onFailure { android.util.Log.w("piks", "Seite", it) }; if (nochmal) { nochmal = false; neu() } } }
+        Lager.io.execute { val r = runCatching { sammeln() }; haupt.post { laeuft = false; r.onSuccess { (k, bau) -> if (k != stand) { stand = k; bleiben(bau) } }.onFailure { android.util.Log.w("piks", "Seite", it) }; if (nochmal) { nochmal = false; neu() } } }
     }
+    /** Neu aufbauen, ohne dass etwas springt: Seite und waagrechte Leisten (Personen, Orte …) stehen danach wieder da, wo sie waren */
+    private fun bleiben(bau: () -> Unit) {
+        val y = rolle.scrollY; val alt = leisten().mapValues { it.value.scrollX }.filterValues { it > 0 }; inhalt.removeAllViews(); bau(); if (y == 0 && alt.isEmpty()) return
+        val o = rolle.viewTreeObserver; o.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener { override fun onPreDraw(): Boolean { (if (o.isAlive) o else rolle.viewTreeObserver).removeOnPreDrawListener(this); rolle.scrollTo(0, y); leisten().forEach { (n, v) -> alt[n]?.let { v.scrollTo(it, 0) } }; return true } })
+    }
+    /** Waagrechte Leisten nach ihrer Überschrift */
+    private fun leisten(): Map<String, HorizontalScrollView> { val m = HashMap<String, HorizontalScrollView>(); var n = ""; for (i in 0 until inhalt.childCount) { val v = inhalt.getChildAt(i); if (v is HorizontalScrollView) m[n] = v else ((v as? LinearLayout)?.getChildAt(0) as? android.widget.TextView)?.let { n = it.text.toString() } }; return m }
     protected fun gitter(n: Int, k: List<View>, luecke: Int = 12): LinearLayout = context.spalte().apply { setPadding(dp(20), dp(4), dp(20) - dp(luecke), 0); k.chunked(n).forEach { z -> addView(LinearLayout(context).apply { z.forEach { addView(it, lin(0, INHALT, 1f).apply { marginEnd = dp(luecke); bottomMargin = dp(8) }) }; repeat(n - z.size) { addView(View(context), lin(0, 1, 1f).apply { marginEnd = dp(luecke) }) } }) } }
     protected fun quer(k: List<View>, b: Int): View = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(context).apply { setPadding(dp(16), dp(4), dp(16), 0); k.forEach { addView(it, LinearLayout.LayoutParams(dp(b), INHALT).apply { setMargins(dp(4), 0, dp(6), 0) }) } })
         setOnTouchListener { v, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN && (v as HorizontalScrollView).getChildAt(0).width > v.width) v.parent.requestDisallowInterceptTouchEvent(true); false } }
@@ -306,7 +313,7 @@ class DingeSeite(c: Context) : Sammelseite(c, "Personen & Dinge") {
         val c = context; val a = c.act; stand()
         if (!an) inhalt.addView(c.zeile(R.drawable.ic_auto, "Bilder-Erkennung ist aus", "Antippen schaltet sie ein. Alles bleibt auf dem Handy.") { Einst.setze(c, "analyse", true); Analyse.start(c); neu() })
         else if (pe.isEmpty() && di.isEmpty()) inhalt.addView(c.text("Sobald Piks deine Bilder angesehen hat, findest du hier Personen, Tiere, Orte und Dinge.", 15.5f, Stil.MATT).apply { setPadding(dp(20), dp(8), dp(20), dp(8)); setLineSpacing(0f, 1.2f) })
-        if (g.isNotEmpty()) { inhalt.addView(c.bereich("Personen", if (pe.size > 4) "Alle" else "") { PersonenWahl.zeigen(a, pe) { a.personOeffnen(it) } }); inhalt.addView(quer(g.map { (p, b) -> Kachel(c, null, p.name.ifEmpty { "Name?" }, zahl(p.anzahl), false, b ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) { a.personOeffnen(p) } }, 88)) }
+        if (g.isNotEmpty()) { inhalt.addView(c.bereich("Personen", if (pe.size > 4) "Alle" else "") { PersonenWahl.zeigen(a, pe, true) { a.personOeffnen(it) } }); inhalt.addView(quer(g.map { (p, b) -> Kachel(c, null, p.name.ifEmpty { "Name?" }, zahl(p.anzahl), false, b ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) { a.personOeffnen(p) }.also { k -> k.setOnLongClickListener { PersonenWahl.benennen(c, p); true } } }, 88)) }
         if (di.isNotEmpty()) { inhalt.addView(c.bereich("Dinge", if (di.size > 9) "Alle" else "") { a.schichtAuf(AlleDinge(c, di)) }); inhalt.addView(gitter(3, di.take(9).map { d -> Kachel(c, d.bild, d.name, zahl(d.anzahl)) { a.dingOeffnen(d.name) } })) }
         if (hatOrt) { inhalt.addView(c.bereich("Orte")); inhalt.addView(c.zeile(R.drawable.ic_ort, "Karte", "Alle Bilder auf der Landkarte") { a.schichtAuf(Karte(c)) }); if (or.isNotEmpty()) inhalt.addView(quer(or.take(20).map { o -> Kachel(c, o.bild, o.name, zahl(o.anzahl)) { a.schichtAuf(RasterSeite(c, o.name, { Analyse.mitOrt(o.name) })) } }, 132)) }
         if (rb.isNotEmpty()) { inhalt.addView(c.bereich("Rückblick")); inhalt.addView(quer(rb.map { j -> Kachel(c, Rueckblick.bestes(j), j.kurz, zahl(j.bilder.size)) { Rueckblick.oeffnen(a, j) } }, 132)) }
@@ -337,8 +344,12 @@ object Gesichter {
         val o = Bitmap.createBitmap(220, 220, Bitmap.Config.ARGB_8888); Canvas(o).drawBitmap(b, Rect(x.toInt(), y.toInt(), (x + s).toInt(), (y + s).toInt()), Rect(0, 0, 220, 220), Paint(Paint.FILTER_BITMAP_FLAG)); cache.put(g.id, o); return o
     }
 }
-object PersonenWahl { fun zeigen(a: MainActivity, l: List<Person>, tun: (Person) -> Unit) = Lager.io.execute { val g = l.take(90).map { it to Gesichter.bild(it) }; haupt.post { val b = Blatt(a).titel("Personen"); val s = a.spalte().apply { setPadding(dp(16), 0, dp(4), 0) }
-    g.chunked(4).forEach { z -> s.addView(LinearLayout(a).apply { z.forEach { (p, x) -> addView(Kachel(a, null, p.name.ifEmpty { "Name?" }, zahl(p.anzahl), false, x ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) { b.schliessen(); tun(p) }, lin(0, INHALT, 1f).apply { marginEnd = a.dp(12) }) }; repeat(4 - z.size) { addView(View(a), lin(0, 1, 1f).apply { marginEnd = a.dp(12) }) } }) }; b.dazu(s).zeigen() } } }
+object PersonenWahl {
+    /** Namen geben oder ändern; gibt es den Namen schon, lassen sich beide zusammenlegen */
+    fun benennen(c: Context, p: Person, danach: (String) -> Unit = {}) = Blatt.eingabe(c, "Wer ist das?", p.name, "Name", "Speichern") { n -> danach(n); Lager.io.execute { val gl = Analyse.personen().firstOrNull { it.id != p.id && it.name.equals(n, true) }; haupt.post { if (gl != null) Blatt.frage(c, "Dieselbe Person?", "„${gl.name}“ gibt es schon. Sollen beide zusammengelegt werden?", "Zusammenlegen") { Analyse.personZusammen(p.id, gl.id); Analyse.personName(p.id, n) } else Analyse.personName(p.id, n) } } }
+    /** [benennbar]: gedrückt halten gibt einen Namen */
+    fun zeigen(a: MainActivity, l: List<Person>, benennbar: Boolean = false, tun: (Person) -> Unit) = Lager.io.execute { val g = l.take(90).map { it to Gesichter.bild(it) }; haupt.post { val b = Blatt(a).titel("Personen", if (benennbar) "Gedrückt halten gibt einen Namen." else ""); val s = a.spalte().apply { setPadding(dp(16), 0, dp(4), 0) }
+    g.chunked(4).forEach { z -> s.addView(LinearLayout(a).apply { z.forEach { (p, x) -> addView(Kachel(a, null, p.name.ifEmpty { "Name?" }, zahl(p.anzahl), false, x ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) { b.schliessen(); tun(p) }.also { k -> if (benennbar) k.setOnLongClickListener { b.schliessen(); benennen(a, p); true } }, lin(0, INHALT, 1f).apply { marginEnd = a.dp(12) }) }; repeat(4 - z.size) { addView(View(a), lin(0, 1, 1f).apply { marginEnd = a.dp(12) }) } }) }; b.dazu(s).zeigen() } } }
 
 /** Suche: ein Feld, Ergebnisse sofort darunter */
 class SuchSeite(c: Context, vor: String) : FrameLayout(c), Schicht {

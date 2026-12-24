@@ -300,7 +300,16 @@ def main():
         while time.time() < ende and da("schaut sich deine Bilder", 1): time.sleep(8)
         time.sleep(3); foto("A_dinge"); n = [a or d for a, d, _, _ in knoten() if a or d]
         if not any("Name?" in x for x in n): raise RuntimeError("keine Person erkannt: " + ", ".join(n)[:400])
-        tipp("Name?"); time.sleep(1.5); foto("person"); tipp("Menü", True); tipp("Namen geben"); time.sleep(1); adb("input text Barack"); tipp("Speichern", True); time.sleep(1.5); zurueck(); time.sleep(1.5); braucht("Barack"); wisch(.5, .8, .5, .25); foto("A_dinge2"); return ", ".join(n)[:300]
+        tipp("Name?"); time.sleep(1.5); foto("person"); tipp("Menü", True); tipp("Namen geben"); time.sleep(1); adb("input text Barack"); tipp("Speichern", True); time.sleep(1.5); zurueck(); time.sleep(1.5); braucht("Barack"); b = finde("Name?")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); braucht("Wer ist das?"); time.sleep(.7); foto("person_halten"); adb("input text Joe"); tipp("Speichern", True); time.sleep(2); braucht("Joe"); wisch(.5, .8, .5, .25); foto("A_dinge2"); return ", ".join(n)[:300]
+    @schritt("Personenleiste bleibt stehen")
+    def _():
+        adb("wm density 860")   # so groß, dass schon zwei Porträts nicht nebeneinander passen
+        try:
+            time.sleep(4); neu(); time.sleep(3); tipp("Personen & Dinge", True); time.sleep(3); b = finde("Barack")[2] if da("Barack", 3) else finde("Joe")[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe 900 {y} 200 {y} 500"); time.sleep(1.5); foto("leiste_vorher"); k = sorted([x for x in knoten() if re.match(r"(Barack|Joe), ", x[1])], key=lambda x: -x[2][2])[0]; n = k[1].split(",")[0]; x = (k[2][0] + k[2][2]) // 2; v = k[2]
+            adb(f"input swipe {x} {y} {x} {y} 800"); braucht("Wer ist das?"); time.sleep(1); adb("input keyevent KEYCODE_MOVE_END"); adb("input text X"); adb("input keyevent 4"); time.sleep(1); tipp("Speichern", True); time.sleep(3); foto("leiste_nachher"); w = finde(n + "X,")[2]
+            if v[2] - v[0] == w[2] - w[0] and abs(v[0] - w[0]) > 6: raise RuntimeError(f"gesprungen: {v} → {w}")
+            adb(f"input swipe {x} {y} {x} {y} 800"); braucht("Wer ist das?"); time.sleep(1); adb("input keyevent KEYCODE_MOVE_END"); adb("input keyevent 67"); adb("input keyevent 4"); time.sleep(1); tipp("Speichern", True); time.sleep(2); return f"{n}: {v} → {w}"
+        finally: adb("wm density reset"); time.sleep(4); neu()
     @schritt("Suche, Album das sich selbst füllt")
     def _():
         neu(); tipp("Suchen", True); time.sleep(1); foto("suche_ideen"); adb("input text 'whatsapp'"); time.sleep(2); foto("suche"); braucht("Treffer"); tipp("Als Album behalten"); time.sleep(1); tipp("Behalten", True); time.sleep(1); zurueck(); neu(); tipp("Suchen", True); time.sleep(1); adb("input text 'Summe'"); time.sleep(2); foto("suche_text"); k = finde("Treffer")
@@ -520,7 +529,7 @@ def main():
         return h
     @schritt("Album als Paket weitergeben")
     def _():
-        adb("cd /sdcard/DCIM/Camera && rm -f takt*.mp4 drop*.mp4 handy*.mp4 cuts*.mp4 wackel*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
+        adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
         if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
     @schritt("OneDrive: Anzeige mit erfundenem Stand (nur im Testbau)")

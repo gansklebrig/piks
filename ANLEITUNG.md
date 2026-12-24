@@ -39,6 +39,8 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 - Alben, die sich selbst füllen: etwas suchen, dann „Als Album behalten“.
 
 ## Suchen
+Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen.
+
 Ganz normal schreiben: „Hund Juli 2025“, „Videos letzte Woche“, „Rechnung“ (findet auch Text im Bild), Namen von Personen, Orte.
 
 ## Bearbeiten
