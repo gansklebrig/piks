@@ -131,8 +131,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
     private var roh: Bitmap? = null; private var bildFlecke = 0; private var sucht = false
     private var bild: Bitmap? = null; private val tafel = FarbTafel(c, r.farbe) { los -> schau.faerben(); if (los) merken() }
     private val schau = Schau(c); private val unten = FrameLayout(c); private val reiter = LinearLayout(c)
-    private var teil = 0; private val verlauf = ArrayList<String>(); private var letzter = ""; private var anfang = ""
-    private val zurueckKnopf = c.symbol(R.drawable.ic_undo, "Rückgängig") { undo() }
+    private var teil = 0; private var anfang = ""; private val verlauf = Verlauf({ r.json() }, { r.json() }, { !sucht && !speichert }) { j -> stellen(j) }
     private val sichern = c.text("Speichern", 16f, Stil.GOLD, 600)
     private var speichert = false
     private var stiftFarbe = Stil.GOLD; private var stiftDicke = 1
@@ -143,13 +142,13 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         s.addView(LinearLayout(c).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), Rand.oben, dp(8), 0); minimumHeight = dp(52) + Rand.oben
             addView(c.text("Abbrechen", 16f).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { zurueck() } })
-            addView(View(c), lin(0, 1, 1f)); addView(zurueckKnopf); addView(c.symbol(R.drawable.ic_auto, "Zauberstab: automatisch verbessern", Stil.GOLD) { zaubern() }); addView(View(c), lin(0, 1, 1f))
+            addView(View(c), lin(0, 1, 1f)); addView(verlauf.knoepfe(c)); addView(c.symbol(R.drawable.ic_auto, "Zauberstab: automatisch verbessern", Stil.GOLD) { zaubern() }); addView(View(c), lin(0, 1, 1f))
             addView(sichern.apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { speichern() } })
         })
         s.addView(schau, lin(VOLL, 0, 1f)); s.addView(unten, lin(VOLL, INHALT))
         s.addView(View(c).apply { setBackgroundColor(Stil.LINIE) }, lin(VOLL, 1)); s.addView(reiter.apply { setPadding(dp(4), dp(4), dp(4), dp(4) + Rand.unten) })
         origId?.let { Lager.rezept(m.id)?.let { t -> runCatching { r.lies(t) } } }
-        letzter = r.json(); anfang = letzter
+        anfang = r.json(); verlauf.anfang()
         zeigeTeil(0); knopfStand()
         Lager.io.execute {
             val b = runCatching { ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.contentResolver, quelle.uri)) { d, i, _ ->
@@ -164,9 +163,9 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         return true
     }
     private fun weg() = context.act.schichtAb(this, true)
-    private fun merken() { val j = r.json(); if (j != letzter) { verlauf += letzter; if (verlauf.size > 60) verlauf.removeAt(0); letzter = j }; knopfStand() }
-    private fun undo() { if (sucht) return; val j = verlauf.removeLastOrNull() ?: return; r.lies(j); letzter = j; schau.wahl = null; schau.nachgeben(); if (r.flecke.size != bildFlecke) neuFuellen() else schau.faerben(); zeigeTeil(teil); knopfStand() }
-    private fun knopfStand() { zurueckKnopf.alpha = if (verlauf.isEmpty()) .25f else 1f; zurueckKnopf.isEnabled = verlauf.isNotEmpty(); val g = r.json() != anfang; sichern.alpha = if (g) 1f else .4f; sichern.isEnabled = g }
+    private fun merken() { verlauf.merken(); knopfStand() }
+    private fun stellen(j: String) { r.lies(j); schau.wahl = null; schau.nachgeben(); if (r.flecke.size != bildFlecke) neuFuellen() else schau.faerben(); zeigeTeil(teil); knopfStand() }
+    private fun knopfStand() { val g = r.json() != anfang; sichern.alpha = if (g) 1f else .4f; sichern.isEnabled = g }
 
     /** Ein Tipp: Licht und Farben ausgleichen, schiefen Horizont gerade rücken. Der Pfeil nimmt es zurück. */
     private fun zaubern() {
@@ -271,7 +270,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
             val e = runCatching { Fotos.schreiben(a, m, r) }
             haupt.post {
                 speichert = false; sichern.text = "Speichern"
-                e.onSuccess { id -> weg(); fertig(id); Meldung.zeigen(a, "Gespeichert, das Original bleibt erhalten") }.onFailure { Meldung.zeigen(a, "Speichern ging nicht: ${it.message ?: "unbekannter Fehler"}") }
+                e.onSuccess { id -> weg(); fertig(id); Fertig.zeigen(a, "Gespeichert, das Original bleibt erhalten", listOf(id), ansehen = false, ms = 5000) }.onFailure { Meldung.zeigen(a, "Speichern ging nicht: ${it.message ?: "unbekannter Fehler"}") }
             }
         }
     }

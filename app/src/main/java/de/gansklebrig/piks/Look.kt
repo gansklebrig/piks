@@ -32,10 +32,10 @@ object Looks {
         fun stand(n: Int) = haupt.post { if (!a.isDestroyed && !ab) Meldung.zeigen(a, "Look: ${zahl(n)} von ${zahl(l.size)}", "Stopp", 120000) { ab = true } }
         stand(0)
         Thread {
-            var gut = 0; var schlecht = 0
+            var gut = 0; var schlecht = 0; val ids = ArrayList<Long>()
             for ((i, m) in l.withIndex()) { if (ab) break
-                runCatching { val r = Rezept(); if (Lager.original.containsKey(m.id)) Lager.rezept(m.id)?.let { r.lies(it) }; r.farbe.nimm(f); Fotos.schreiben(a.applicationContext, m, r) }.onSuccess { gut++ }.onFailure { schlecht++; android.util.Log.w("piks", "Look", it) }; if (i + 1 < l.size) stand(i + 1) }
-            laeuft = false; Lager.laden(); haupt.post { if (!a.isDestroyed) Meldung.zeigen(a, (if (gut == 1) "1 Foto fertig" else "${zahl(gut)} Fotos fertig") + (if (schlecht > 0) ", $schlecht ging nicht" else "") + if (ab) " (gestoppt)" else "") }
+                runCatching { val r = Rezept(); if (Lager.original.containsKey(m.id)) Lager.rezept(m.id)?.let { r.lies(it) }; r.farbe.nimm(f); Fotos.schreiben(a.applicationContext, m, r) }.onSuccess { gut++; ids += it }.onFailure { schlecht++; android.util.Log.w("piks", "Look", it) }; if (i + 1 < l.size) stand(i + 1) }
+            laeuft = false; Lager.laden(); haupt.post { if (!a.isDestroyed) Fertig.zeigen(a, (if (gut == 1) "1 Foto fertig" else "${zahl(gut)} Fotos fertig") + (if (schlecht > 0) ", $schlecht ging nicht" else "") + (if (ab) " (gestoppt)" else ""), ids) }
         }.start()
     }
 }

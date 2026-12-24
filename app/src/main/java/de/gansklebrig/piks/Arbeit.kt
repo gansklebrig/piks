@@ -26,11 +26,13 @@ object Arbeit {
     @Volatile var art = DATEN; private set
     @Volatile private var halt = false
     val hoerer = CopyOnWriteArrayList<(Stand) -> Unit>()
+    /** Was dabei entstanden ist, für „Ansehen“ und „Teilen“ */
+    @Volatile var ergebnis: List<Long> = emptyList()
     val laeuft get() = stand?.laeuft == true
 
     /** [tun] läuft auf eigenem Thread, meldet Text und Anteil (0..1, unter 0 = unbestimmt) und liefert den Schlusssatz. */
     fun start(c: Context, titel: String, art: Int, tun: (melde: (String, Float) -> Unit, abbruch: () -> Boolean) -> String): Boolean {
-        synchronized(this) { if (laeuft) return false; halt = false; this.art = art; stand = Stand(titel, "Beginnt …", -1f, true) }
+        synchronized(this) { if (laeuft) return false; halt = false; ergebnis = emptyList(); this.art = art; stand = Stand(titel, "Beginnt …", -1f, true) }
         val app = c.applicationContext
         runCatching { app.startForegroundService(Intent(app, Dienst::class.java)) }.onFailure { android.util.Log.w("piks", "Dienst", it) }
         val wach = runCatching { app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "piks:arbeit").apply { setReferenceCounted(false); acquire(6 * 3600_000L) } }.getOrNull()

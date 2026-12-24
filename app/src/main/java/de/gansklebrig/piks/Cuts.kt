@@ -55,20 +55,21 @@ class Schnipsel(var teile: List<Teil>) {
  */
 class CutSeite(c: Context, private val m: Medium, von: Long, bis: Long, private val fertig: (List<Teil>) -> Unit) : FrameLayout(c), Schicht {
     override val leisten get() = true
-    private val s = Schnipsel(listOf(Teil(von, bis))); private val frueher = ArrayList<List<Teil>>(); private var stelle = von; private var laeuft = false; private var weg = false
+    private val s = Schnipsel(listOf(Teil(von, bis))); private var stelle = von; private var laeuft = false; private var weg = false
     private val flaeche = TextureView(c); private var schirm: Surface? = null; private var sp: MediaPlayer? = null; private var bereit = false; private var sprung = 0L; private var gesprungen = 0L
     private val info = c.text("", 15f, Stil.MATT); private val leiste = Leiste(c); private val knoepfe = LinearLayout(c); private val weiter = c.text("Weiter", 16f, Stil.GOLD, 600)
-    private val spiel = c.symbolText(R.drawable.ic_play, "Abspielen") { wechseln() }; private val cut = c.symbolText(R.drawable.ic_schere, "Cut hier", Stil.GOLD) { cutten() }; private val raus = c.symbolText(R.drawable.ic_zu, "Weglassen") { umschalten() }; private val zuruecknehmen = c.symbolText(R.drawable.ic_undo, "Rückgängig") { rueck() }
+    private val verlauf = Verlauf({ s.teile.joinToString { "${it.von}${if (it.an) "+" else "-"}" } }, { s.teile }) { t -> s.teile = t; stand() }
+    private val spiel = c.symbolText(R.drawable.ic_play, "Abspielen") { wechseln() }; private val cut = c.symbolText(R.drawable.ic_schere, "Cut hier", Stil.GOLD) { cutten() }; private val raus = c.symbolText(R.drawable.ic_zu, "Weglassen") { umschalten() }
 
     init {
         setBackgroundColor(Stil.grund); isClickable = true; val v = c.spalte(); addView(v, rahmen())
         v.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), Rand.oben, dp(8), 0)
-            addView(c.text("Abbrechen", 16f).apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { zurueck() } }); addView(c.text("Cuts setzen", 15f, Stil.MATT).apply { gravity = Gravity.CENTER }, lin(0, INHALT, 1f))
+            addView(c.text("Abbrechen", 16f).apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { zurueck() } }); addView(c.text("Cuts setzen", 15f, Stil.MATT).apply { gravity = Gravity.CENTER }, lin(0, INHALT, 1f)); addView(verlauf.knoepfe(c))
             addView(weiter.apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { ende() } }) })
         val k = FrameLayout(c); k.addView(flaeche, rahmen(VOLL, VOLL, Gravity.CENTER)); v.addView(k, lin(VOLL, 0, 1f)); k.contentDescription = "Video, antippen spielt ab oder hält an"; k.setOnClickListener { wechseln() }
         k.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (k.width > 0 && m.breite > 0 && m.hoehe > 0) { val q = m.breite.toFloat() / m.hoehe; val b = minOf(k.width.toFloat(), k.height * q); val lp = flaeche.layoutParams as LayoutParams; if (lp.width != b.toInt()) { lp.width = b.toInt(); lp.height = (b / q).toInt(); flaeche.post { flaeche.requestLayout() } } } }
         v.addView(info.apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(6)) }); v.addView(leiste, lin(VOLL, dp(84)))
-        v.addView(knoepfe.apply { setPadding(dp(6), dp(8), dp(6), 0); for (b in listOf(spiel, cut, raus, zuruecknehmen)) addView(b, lin(0, INHALT, 1f)) })
+        v.addView(knoepfe.apply { setPadding(dp(6), dp(8), dp(6), 0); for (b in listOf(spiel, cut, raus)) addView(b, lin(0, INHALT, 1f)) })
         v.addView(LinearLayout(c).apply { setPadding(dp(10), 0, dp(10), 0); for ((w, d) in listOf("Bild zurück" to -34L, "Bild vor" to 34L)) addView(c.text(w, 14f, Stil.GOLD, 500).apply { gravity = Gravity.CENTER; minHeight = dp(46); background = welle(); setOnClickListener { if (laeuft) wechseln(); hin(stelle + d, true) } }, lin(0, INHALT, 1f)) })
         v.addView(c.zeile(R.drawable.ic_auto, "Automatisch zerlegen", "Piks nimmt die bewegtesten Stellen") { automatisch() }, lin(VOLL, INHALT).apply { bottomMargin = Rand.unten })
         flaeche.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -83,15 +84,13 @@ class CutSeite(c: Context, private val m: Medium, von: Long, bis: Long, private 
     private fun amCut() = s.nah(stelle, if (laeuft) 0 else maxOf(20L, (dpf(9f) / leiste.jeMs).toLong()))
     private fun stand() {
         val i = s.bei(stelle); val t = s.teile[i]; val an = s.an; val c = amCut(); info.text = if (s.teile.size == 1) "Spiel ab und tippe „Cut hier“, wo geschnitten werden soll" else "Schnipsel ${i + 1} von ${s.teile.size}: ${zeit(t.von)} bis ${zeit(t.bis)}" + (if (t.an) "" else ", bleibt weg") + ". Zusammen ${zeit(an.sumOf { it.bis - it.von })}"
-        wort(cut, R.drawable.ic_schere, if (c > 0) "Cut weg" else "Cut hier"); wort(raus, if (t.an) R.drawable.ic_zu else R.drawable.ic_haken, if (t.an) "Weglassen" else "Behalten"); raus.alpha = if (s.teile.size > 1) 1f else .4f; zuruecknehmen.alpha = if (frueher.isEmpty()) .4f else 1f; weiter.alpha = if (an.isEmpty()) .4f else 1f; leiste.invalidate()
+        wort(cut, R.drawable.ic_schere, if (c > 0) "Cut weg" else "Cut hier"); wort(raus, if (t.an) R.drawable.ic_zu else R.drawable.ic_haken, if (t.an) "Weglassen" else "Behalten"); raus.alpha = if (s.teile.size > 1) 1f else .4f; weiter.alpha = if (an.isEmpty()) .4f else 1f; leiste.invalidate()
     }
-    private fun merken() { frueher += s.teile; if (frueher.size > 60) frueher.removeAt(0) }
-    private fun rueck() { if (frueher.isEmpty()) return; s.teile = frueher.removeAt(frueher.size - 1); stand() }
     private fun cutten() {
-        if (laeuft) sp?.let { stelle = it.currentPosition.toLong() }; val c = amCut(); val alt = s.teile
-        if (c > 0) { merken(); s.cutWeg(c) } else if (s.cut(stelle.coerceIn(s.von, s.bis))) { frueher += alt } else { Meldung.zeigen(context.act, "Hier ist schon ein Cut oder der Rand ganz nah.", ms = 1800); return }
-        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); stand() }
-    private fun umschalten() { if (s.teile.size < 2) return; merken(); s.umschalten(s.bei(stelle)); stand() }
+        if (laeuft) sp?.let { stelle = it.currentPosition.toLong() }; val c = amCut()
+        if (c > 0) s.cutWeg(c) else if (!s.cut(stelle.coerceIn(s.von, s.bis))) { Meldung.zeigen(context.act, "Hier ist schon ein Cut oder der Rand ganz nah.", ms = 1800); return }
+        verlauf.merken(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); stand() }
+    private fun umschalten() { if (s.teile.size < 2) return; s.umschalten(s.bei(stelle)); verlauf.merken(); stand() }
     private fun hin(ms: Long, sicher: Boolean) { stelle = ms.coerceIn(s.von, s.bis); val n = SystemClock.uptimeMillis(); if (bereit && (sicher || n - sprung > 60)) { sprung = n; sp?.seekTo(stelle, MediaPlayer.SEEK_CLOSEST) }; stand() }
     private fun anhalten() { laeuft = false; haupt.removeCallbacks(takt); runCatching { sp?.pause() }; wort(spiel, R.drawable.ic_play, "Abspielen"); stand() }
     private fun wechseln() { val p = sp ?: return; if (!bereit) return; if (laeuft) { anhalten(); return }; if (s.an.isEmpty()) return
@@ -111,10 +110,10 @@ class CutSeite(c: Context, private val m: Medium, von: Long, bis: Long, private 
                     if (a != null && a.size == px.size) { var d = 0L; for (k in px.indices) { d += Math.abs((px[k] shr 8 and 255) - (a[k] shr 8 and 255)) + Math.abs((px[k] and 255) - (a[k] and 255)) }; w[i] = d.toFloat() / px.size }; alt = px
                     if (i % 4 == 0) haupt.post { if (!weg && sucht) info.text = "Piks sieht sich das Video an … ${i * 100 / anz} %" } } } finally { r.release() }
                 Schnipsel.auto(von, bis, n, 2000, z, w).teile }
-            haupt.post { sucht = false; if (weg) return@post; val t = e.getOrNull(); if (t == null) Meldung.zeigen(context.act, "Das hat bei diesem Video nicht geklappt.") else { merken(); s.teile = t; hin(s.an.first().von, true) }; stand() } }.start() }
+            haupt.post { sucht = false; if (weg) return@post; val t = e.getOrNull(); if (t == null) Meldung.zeigen(context.act, "Das hat bei diesem Video nicht geklappt.") else { s.teile = t; verlauf.merken(); hin(s.an.first().von, true) }; stand() } }.start() }
 
     private fun ende() { val l = s.an; if (l.isEmpty()) { Meldung.zeigen(context.act, "Ein Schnipsel muss bleiben."); return }; if (laeuft) anhalten(); context.act.schichtAb(this, true); fertig(l) }
-    override fun zurueck(): Boolean { if (frueher.isEmpty()) context.act.schichtAb(this, true) else Blatt(context).titel("Cuts verwerfen?", "Das Video bleibt unverändert.").knoepfe("Verwerfen", "Weiter schneiden") { context.act.schichtAb(this, true) }.zeigen(); return true }
+    override fun zurueck(): Boolean { if (verlauf.leer) context.act.schichtAb(this, true) else Blatt(context).titel("Cuts verwerfen?", "Das Video bleibt unverändert.").knoepfe("Verwerfen", "Weiter schneiden") { context.act.schichtAb(this, true) }.zeigen(); return true }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); sp?.release(); sp = null; leiste.ende() }
 
     /** Filmstreifen unter der festen Mittellinie. Ziehen spult, zwei Finger ändern den Maßstab, Antippen springt hin. */

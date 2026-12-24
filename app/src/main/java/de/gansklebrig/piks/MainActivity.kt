@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     fun notizRecht() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.POST_NOTIFICATIONS) && !Einst.an(this, "notiz_gefragt", false)) { Einst.setze(this, "notiz_gefragt", true); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5) } }
     private var vorn = false
     private val arbeitHoerer: (Arbeit.Stand) -> Unit = { arbeitZeigen() }
-    private fun arbeitZeigen() { val s = Arbeit.stand ?: return; if (s.laeuft || !vorn || isDestroyed) return; Arbeit.quittieren(); getSystemService(android.app.NotificationManager::class.java).cancel(8); Meldung.zeigen(this, s.text, ms = 9000); Lager.laden() }
+    private fun arbeitZeigen() { val s = Arbeit.stand ?: return; if (s.laeuft || !vorn || isDestroyed) return; Arbeit.quittieren(); getSystemService(android.app.NotificationManager::class.java).cancel(8); Lager.laden(); Fertig.zeigen(this, s.text, if (s.fehler) emptyList() else Arbeit.ergebnis, ms = 9000) }
     fun audioOeffnen() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 2) else schichtAuf(AudioSeite(this)) }
 
     // ---------- Von anderen Apps gerufen ----------

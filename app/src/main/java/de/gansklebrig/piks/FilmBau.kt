@@ -115,7 +115,9 @@ class FilmPlan {
     val zerlegt get() = clips.filter { it.video }.groupBy { it.m.id }.any { it.value.size > 1 }
     val verhaeltnis get() = when (format) { 0 -> 16 / 9f; 1 -> 9 / 16f; else -> 1f }
     fun masse(lang: Int): Pair<Int, Int> { val kurz = lang * 9 / 16 / 2 * 2; return when (format) { 0 -> lang to kurz; 1 -> kurz to lang; else -> kurz to kurz } }
-    fun kopie() = FilmPlan().also { p -> clips.forEach { p.clips += it.kopie() }; p.format = format; p.fuellen = fuellen; p.weich = weich; p.musik = musik; p.musikAb = musikAb; p.musikLaut = musikLaut; p.tonLaut = tonLaut; p.ausblenden = ausblenden; p.imTakt = imTakt; p.roh = roh?.kopie(); p.dBpm = dBpm; p.dMs = dMs; p.drop = drop }
+    fun kopie() = FilmPlan().also { it.nimm(this) }
+    /** Alles von [p] übernehmen */
+    fun nimm(p: FilmPlan) { clips.clear(); p.clips.forEach { clips += it.kopie() }; format = p.format; fuellen = p.fuellen; weich = p.weich; musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
 
     fun json(): String {
         val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("we", weich).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }

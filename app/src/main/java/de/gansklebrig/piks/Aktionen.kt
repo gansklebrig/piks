@@ -127,6 +127,10 @@ object Aktionen {
         }
         b.zeigen()
     }
+    /** Den echten Ordner [pf] umbenennen: seine Dateien ziehen in den neuen um */
+    fun ordnerName(a: MainActivity, pf: String, neu: String) { val n = neu.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().trim('.'); if (n.isEmpty()) return; val ziel = pf.substringBeforeLast('/') + "/" + n; if (ziel == pf) return
+        val l = Lager.alle.filter { it.pfad == pf }; val los = { los(a, l, ziel) { Titelbild.umziehen("ordner:$pf", "ordner:$ziel") } }
+        if (Lager.alle.any { it.pfad.equals(ziel, true) }) Blatt.frage(a, "„$n“ gibt es schon", "Sollen die Bilder dort hineinziehen?", "Zusammenlegen", los) else los() }
     private fun los(a: MainActivity, l: List<Medium>, ziel: String, danach: () -> Unit) {
         val alle = (l + l.mapNotNull { m -> Lager.original[m.id]?.let { Lager.nachId[it] } }).filter { it.pfad != ziel }
         inTeilen(a, alle.map { it.uri }, { MediaStore.createWriteRequest(a.contentResolver, it) }) { ok ->

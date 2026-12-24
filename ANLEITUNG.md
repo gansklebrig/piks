@@ -17,6 +17,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - Unten die Stücke: antippen wählt eines aus. Die goldenen Griffe kürzen ein Video, bei Fotos stellst du ein, wie lange sie stehen. „Früher“ und „Später“ ändern die Reihenfolge, das Plus fügt etwas hinzu.
 - **Musik:** ein Stück vom Handy wählen, festlegen, wo es beginnt, und Lautstärke von Musik und Originalton einstellen. „Fotos auf die Musik verteilen“ lässt den Film mit der Musik enden.
 - **Format:** quer, hoch oder Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
+- **Umordnen:** ein Stück gedrückt halten und an die neue Stelle ziehen.
 - **Tempo und Text** gelten je Stück: Zeitlupe nur für den einen Moment, ein Titel über einem Stück oder als eigene Titelkarte davor.
 - **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf.
   - „Alle Stücke schneiden nach“ gibt allen dieselbe Länge, etwa einen Takt.
@@ -39,7 +40,13 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 - Alben, die sich selbst füllen: etwas suchen, dann „Als Album behalten“.
 
 ## Suchen
-Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen.
+Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen. **Personen benennen** zeigt alle ohne Namen nacheinander: Namen eintippen oder antippen, weiter.
+
+**Gedrückt halten** geht auch bei Alben, Ordnern, Dingen und Orten: umbenennen, teilen, Titelbild wählen. Ein Ordner heißt danach auch auf dem Handy so. Aus einem Ding wird dort ein Album, das sich selbst füllt.
+
+**Rückgängig und Wiederholen:** die zwei kleinen Pfeile oben, in jeder Bearbeitung (Foto, Video, Cuts, Film).
+
+**Nach dem Speichern** führen „Ansehen“ und „Teilen“ direkt zum neuen Bild oder Video.
 
 Ganz normal schreiben: „Hund Juli 2025“, „Videos letzte Woche“, „Rechnung“ (findet auch Text im Bild), Namen von Personen, Orte.
 

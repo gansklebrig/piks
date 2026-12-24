@@ -300,7 +300,7 @@ def main():
         while time.time() < ende and da("schaut sich deine Bilder", 1): time.sleep(8)
         time.sleep(3); foto("A_dinge"); n = [a or d for a, d, _, _ in knoten() if a or d]
         if not any("Name?" in x for x in n): raise RuntimeError("keine Person erkannt: " + ", ".join(n)[:400])
-        tipp("Name?"); time.sleep(1.5); foto("person"); tipp("Menü", True); tipp("Namen geben"); time.sleep(1); adb("input text Barack"); tipp("Speichern", True); time.sleep(1.5); zurueck(); time.sleep(1.5); braucht("Barack"); b = finde("Name?")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); braucht("Wer ist das?"); time.sleep(.7); foto("person_halten"); adb("input text Joe"); tipp("Speichern", True); time.sleep(2); braucht("Joe"); wisch(.5, .8, .5, .25); foto("A_dinge2"); return ", ".join(n)[:300]
+        tipp("Name?"); time.sleep(1.5); foto("person"); tipp("Menü", True); tipp("Namen geben"); time.sleep(1); adb("input text Barack"); tipp("Speichern", True); time.sleep(1.5); zurueck(); time.sleep(1.5); braucht("Barack"); b = finde("Name?")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); braucht("Wer ist das?"); time.sleep(.7); foto("person_halten"); adb("input keyevent 4"); time.sleep(.7); tipp("Abbrechen", True); tipp("Personen benennen"); time.sleep(1.5); foto("namensrunde"); adb("input text Joe"); time.sleep(.5); tipp("Speichern", True); braucht("1 Person benannt"); time.sleep(2); braucht("Joe"); wisch(.5, .8, .5, .25); foto("A_dinge2"); return ", ".join(n)[:300]
     @schritt("Personenleiste bleibt stehen")
     def _():
         adb("wm density 860")   # so groß, dass schon zwei Porträts nicht nebeneinander passen
@@ -527,6 +527,27 @@ def main():
         h = f"{t}; Film: Schnitt {[round(x, 3) for x in w]}, erwartet {n1 * p:.3f} ({n1} Schläge), danach beginnt das Video bei {q[i + 2] - .067:.2f} s, erwartet {soll:.2f}, Länge {z[-1]:.2f} statt {(n1 + n2) * p:.2f}"
         if not w or min(abs(x - n1 * p) for x in w) > .012 or abs(q[i + 2] - .067 - soll) > .12 or abs(z[-1] - (n1 + n2) * p) > .08: raise RuntimeError(h)
         return h
+    @schritt("Bedienung: Rückgängig, Wiederholen, Umordnen, Ansehen")
+    def _():
+        for i, (f, d) in enumerate((("0xD02020", 3), ("0x20A020", 4), ("0xD0D0D0", 5))): farbvideo(f"takt9{i}", f, d, -100 - i)
+        scan(); videos_waehlen(3); foto("film_pfeile"); braucht("Länge 3,0 s"); tipp("Entfernen", True); braucht("von 2:"); tipp("Rückgängig", True); braucht("von 3:"); tipp("Wiederholen", True); braucht("von 2:"); tipp("Rückgängig", True); braucht("Stück 1 von 3:"); braucht("Länge 3,0 s")
+        a = finde("Stück 1,")[2]; b = finde("Stück 3,")[2]; y = (a[1] + a[3]) // 2; x = [(k[0] + k[2]) // 2 for k in (a, b)]
+        adb(f"input draganddrop {x[0]} {y} {x[1] + 20} {y} 1500"); time.sleep(1.5); foto("film_umgeordnet"); braucht("Stück 3 von 3:"); braucht("Länge 3,0 s"); tipp("Stück 1,"); braucht("Länge 4,0 s"); tipp("Rückgängig", True); braucht("Länge 3,0 s"); tipp("Schließen", True); time.sleep(1); tipp("Verwerfen", muss=False, t=3)
+        video1(); tipp("Bewegung", True); tipp("2×", True); braucht("Zeitraffer, wird"); tipp("Rückgängig", True); braucht("Normales Tempo"); tipp("Wiederholen", True); braucht("Zeitraffer, wird"); foto("video_pfeile"); tipp("Speichern", True); braucht("Ansehen", 150); foto("ansehen"); tipp("Ansehen", True); time.sleep(2); foto("angesehen"); v = [k[1] or k[0] for k in knoten()]
+        video1(); tipp("Einzelbild", True); braucht("Einzelbild gespeichert", 30); tipp("Teilen", True); time.sleep(3); foto("gleich_teilen"); t = adb("dumpsys activity activities"); zurueck()
+        if "hooser" not in t: raise RuntimeError("Teilen öffnet nichts")
+        neu(); bild(); mitte(); tipp("Bearbeiten", True); time.sleep(3); tipp("Filter", True); tipp("Filter Gold"); tipp("Rückgängig", True); time.sleep(1); tipp("Wiederholen", True); time.sleep(1); foto("foto_pfeile"); return ", ".join(x for x in v if x)[:160]
+    @schritt("Gedrückt halten: Ordner, Ding, Album, Titelbild")
+    def _():
+        def halte(s):
+            for _ in range(3):   # baut sich die Seite gerade neu auf, geht der Druck ins Leere
+                time.sleep(2); b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1)
+                if da("Titelbild wählen", 2): return
+            raise RuntimeError("Gedrückt halten öffnet nichts: " + s)
+        adb("mkdir -p /sdcard/Pictures/Halte"); run(f"for n in 1 2; do convert {HIER}/testbilder/$([ $n = 1 ] && echo see || echo berge).jpg -resize 900x /tmp/halte$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2012:03:0'$n' 12:00:00' /tmp/halte$n.jpg; adb push /tmp/halte$n.jpg /sdcard/Pictures/Halte/halte$n.jpg; done"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Halte"); halte("Ordner Halte"); foto("halten_ordner"); tipp("Umbenennen", True); time.sleep(1); adb("input text Gipfel"); tipp("Umbenennen", True); time.sleep(1.5); erlauben(); time.sleep(3); l = adb("ls /sdcard/Pictures/Gipfel").split()
+        if sorted(l) != ["halte1.jpg", "halte2.jpg"]: raise RuntimeError(f"Ordner nicht umbenannt: {l}")
+        braucht("Ordner Gipfel"); halte("Ordner Gipfel"); tipp("Titelbild wählen"); time.sleep(1.5); tipp("Bild 2,"); time.sleep(2); foto("titelbild"); halte("Ordner Gipfel"); braucht("wieder automatisch"); zurueck()
+        tipp("Personen & Dinge", True); time.sleep(2.5); runter("See,"); halte("See,"); foto("halten_ding"); tipp("Als Album behalten"); time.sleep(1); adb("input text Seen"); tipp("Anlegen", True); time.sleep(2); tipp("Alben", True); time.sleep(2); halte("Seen,"); foto("halten_album"); tipp("Umbenennen", True); time.sleep(1); adb("input text Wasser"); tipp("Umbenennen", True); time.sleep(1.5); braucht("Wasser,"); return "Ordner, Titelbild, Ding, Album"
     @schritt("Album als Paket weitergeben")
     def _():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos

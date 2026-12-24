@@ -192,7 +192,7 @@ class SpurSeite(c: Context, private val m: Medium, private val von: Long, privat
     }
     private fun speichern() {
         val b = bild ?: return; val a = context.act; sichern.alpha = .4f; bild = null
-        Lager.io.execute { val e = runCatching { Neu.foto(a, b, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) }; haupt.post { if (e.isSuccess) { zu(); Lager.laden(); Meldung.zeigen(a, "Lichtspur als neues Foto gespeichert", "Ansehen", 6000) { Lager.nachId[e.getOrThrow()]?.let { x -> val v = Betrachter(a, { listOfNotNull(Lager.nachId[x.id]) }, x); a.schichtAuf(v); v.auf(null) } } } else { bild = b; sichern.alpha = 1f; Meldung.zeigen(a, "Speichern ging nicht.") } } }
+        Lager.io.execute { val e = runCatching { Neu.foto(a, b, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) }; haupt.post { if (e.isSuccess) { zu(); Lager.laden(); Fertig.zeigen(a, "Lichtspur als neues Foto gespeichert", listOf(e.getOrThrow())) } else { bild = b; sichern.alpha = 1f; Meldung.zeigen(a, "Speichern ging nicht.") } } }
     }
     private fun video() {
         if (filmt) return

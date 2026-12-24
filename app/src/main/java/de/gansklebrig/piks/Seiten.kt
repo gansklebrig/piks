@@ -213,6 +213,9 @@ class Wand(c: Context) : ViewGroup(c) {
 }
 
 /** Seiten 2 und 3: Inhalt wird im Hintergrund gesammelt und nur neu gebaut, wenn sich wirklich etwas geändert hat. */
+/** Gedrückt halten */
+fun <T : View> T.halten(tun: () -> Unit): T { setOnLongClickListener { tun(); true }; return this }
+
 abstract class Sammelseite(c: Context, private val ueber: String) : FrameLayout(c) {
     protected val inhalt = c.spalte(); private val rolle = ScrollView(c).apply { isVerticalScrollBarEnabled = false }; protected val kopf = LinearLayout(c)
     private var stand = ""; private var laeuft = false; private var nochmal = false
@@ -242,22 +245,23 @@ abstract class Sammelseite(c: Context, private val ueber: String) : FrameLayout(
 class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
     init { kopf.addView(c.symbol(R.drawable.ic_plus, "Neues Album", Stil.GOLD) { neuesAlbum(c.act) }) }
     override fun sammeln(): Pair<String, () -> Unit> {
-        val fav = Lager.favoriten(); val al = Lager.alben.map { it to Lager.albumBilder(it) }; val or = Ordner.baum(Lager.alle); val tr = Lager.db.rawQuery("SELECT COUNT(*) FROM tresor", null).use { it.moveToFirst(); it.getInt(0) }; val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
+        fun vorn(art: String, l: List<Medium>) = Titelbild.von(art, l.firstOrNull())?.let { t -> listOf(t) + l.filter { it.id != t.id } } ?: l   // das Titelbild steht vorn
+        val fav = vorn("fav", Lager.favoriten()); val al = Lager.alben.map { it to vorn("album:${it.id}", Lager.albumBilder(it)) }; val or = Ordner.baum(Lager.alle).onEach { it.bild = Titelbild.von("ordner:${it.pfad}", it.bild) }; val tr = Lager.db.rawQuery("SELECT COUNT(*) FROM tresor", null).use { it.moveToFirst(); it.getInt(0) }; val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
         val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$tr|$fi"
         return k to { bauen(fav, al, or, tr, fi) }
     }
     private fun bauen(fav: List<Medium>, al: List<Pair<Album, List<Medium>>>, or: List<Ordner>, tr: Int, fi: Int) {
         val c = context; val a = c.act; fun n(i: Int) = if (Stil.b) (if (i == 1) "1 Bild" else "${zahl(i)} Bilder") else zahl(i)
         val favTun = { a.schichtAuf(RasterSeite(c, "Favoriten", { Lager.favoriten() })) }
-        if (Stil.b) inhalt.addView(Wand(c).apply { addView(Kachel(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }); al.forEach { (x, l) -> addView(Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }) } })
+        if (Stil.b) inhalt.addView(Wand(c).apply { addView(Kachel(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }.halten { Halten.favoriten(a) }); al.forEach { (x, l) -> addView(Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }.halten { Halten.album(a, x) }) } })
         else {
-            inhalt.addView(BreitesBild(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }, lin(VOLL, dp(150)).apply { setMargins(dp(20), dp(4), dp(20), dp(14)) })
-            if (al.isNotEmpty()) inhalt.addView(gitter(2, al.map { (x, l) -> Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }.apply { verhaeltnis = 1.5f } }))
+            inhalt.addView(BreitesBild(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }.halten { Halten.favoriten(a) }, lin(VOLL, dp(150)).apply { setMargins(dp(20), dp(4), dp(20), dp(14)) })
+            if (al.isNotEmpty()) inhalt.addView(gitter(2, al.map { (x, l) -> Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }.apply { verhaeltnis = 1.5f; halten { Halten.album(a, x) } } }))
         }
         if (al.isEmpty()) inhalt.addView(c.zeile(R.drawable.ic_plus, "Erstes Album anlegen", "Bilder bleiben, wo sie sind; ein Album sammelt sie nur") { neuesAlbum(a) })
         if (fi > 0) inhalt.addView(c.zeile(R.drawable.ic_film, "Angefangene Filme", "Weiter schneiden, wo du aufgehört hast", zahl(fi)) { a.schichtAuf(EntwurfSeite(c)) })
         inhalt.addView(c.bereich("Ordner"))
-        or.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { a.schichtAuf(OrdnerSeite(c, o)) }) }
+        or.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { a.schichtAuf(OrdnerSeite(c, o)) }.halten { Halten.ordner(a, o) }) }
         inhalt.addView(c.bereich("Platz schaffen"))
         inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
         inhalt.addView(c.bereich("Privat und Papierkorb"))
@@ -294,7 +298,7 @@ fun OrdnerSeite(c: Context, o: Ordner): RasterSeite {
     val pf = o.pfad; val nurEigene = o.kinder.isEmpty()
     val s = RasterSeite(c, o.name, { Lager.alle.filter { it.pfad == pf || (!nurEigene && it.pfad.startsWith("$pf/")) } })
     if (o.kinder.isNotEmpty()) s.zusatz.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(c).apply { setPadding(dp(16), dp(2), dp(16), dp(10)); o.kinder.values.map { Ordner.stauchen(it, it.name) }.sortedByDescending { it.anzahl }.forEach { k ->
-        addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(14), 0); minimumHeight = dp(46); background = welle(form = GradientDrawable().apply { setColor(Stil.GOLD_TON); setStroke(1, Stil.GOLD_DUNKEL) }); contentDescription = "Unterordner ${k.name}"; addView(android.widget.ImageView(c).apply { setImageResource(R.drawable.ic_ordner); imageTintList = android.content.res.ColorStateList.valueOf(Stil.GOLD) }, lin(dp(20), dp(20)).apply { marginEnd = dp(8) }); addView(c.text(k.name, 15f)); addView(c.text(zahl(k.anzahl), 13f, Stil.MATT), lin(INHALT).apply { marginStart = dp(8) }); setOnClickListener { c.act.schichtAuf(OrdnerSeite(c, k)) } }, lin(INHALT).apply { marginEnd = dp(8) }) } }) })
+        addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(14), 0); minimumHeight = dp(46); background = welle(form = GradientDrawable().apply { setColor(Stil.GOLD_TON); setStroke(1, Stil.GOLD_DUNKEL) }); contentDescription = "Unterordner ${k.name}"; addView(android.widget.ImageView(c).apply { setImageResource(R.drawable.ic_ordner); imageTintList = android.content.res.ColorStateList.valueOf(Stil.GOLD) }, lin(dp(20), dp(20)).apply { marginEnd = dp(8) }); addView(c.text(k.name, 15f)); addView(c.text(zahl(k.anzahl), 13f, Stil.MATT), lin(INHALT).apply { marginStart = dp(8) }); setOnClickListener { c.act.schichtAuf(OrdnerSeite(c, k)) }; halten { Halten.ordner(c.act, k) } }, lin(INHALT).apply { marginEnd = dp(8) }) } }) })
     return s
 }
 
@@ -303,7 +307,7 @@ class DingeSeite(c: Context) : Sammelseite(c, "Personen & Dinge") {
     init { kopf.addView(c.symbol(R.drawable.ic_suche, "Suchen in Personen und Dingen") { c.act.sucheOeffnen("") }); ((kopf.parent) as LinearLayout).addView(fort, 1); Analyse.hoerer += { stand(); if (!Analyse.laeuft || Analyse.fertig % 5 == 0) neu() } }
     fun stand() { val l = Analyse.laeuft && Analyse.gesamt > 0 && Analyse.fertig < Analyse.gesamt; fort.visibility = if (l) VISIBLE else GONE; if (l) fort.text = "Piks schaut sich deine Bilder an: ${zahl(Analyse.fertig)} von ${zahl(Analyse.gesamt)}. Alles bleibt auf dem Handy." }
     override fun sammeln(): Pair<String, () -> Unit> {
-        val pe = Analyse.personen(); val di = Analyse.dinge(); val or = Analyse.orte(); val g = pe.take(24).map { it to Gesichter.bild(it) }; val vi = Lager.alle.count { it.art == VIDEO }; val gi = Lager.alle.count { it.gif }; val sc = Lager.alle.count { it.pfad.contains("screenshot", true) }; Wolke.bereit(context)
+        val pe = Analyse.personen(); val titel = { art: String, l: List<Analyse.Ding> -> l.map { d -> val t = Titelbild.von("$art:${d.name}", d.bild); if (t == null || t === d.bild) d else Analyse.Ding(d.name, d.anzahl, t) } }; val di = titel("ding", Analyse.dinge()); val or = titel("ort", Analyse.orte()); val g = pe.take(24).map { it to Gesichter.bild(it) }; val vi = Lager.alle.count { it.art == VIDEO }; val gi = Lager.alle.count { it.gif }; val sc = Lager.alle.count { it.pfad.contains("screenshot", true) }; Wolke.bereit(context)
         val wo = Wolke.status; val of = Wolke.offene().size; val an = Analyse.an(context); val hatOrt = or.isNotEmpty() || Lager.db.rawQuery("SELECT 1 FROM analyse WHERE lat IS NOT NULL LIMIT 1", null).use { it.moveToFirst() }
         val rb = Rueckblick.jahre()
         val k = rb.joinToString { it.titel + it.bilder.size + "/" + Rueckblick.bestes(it).id } + "|" + pe.joinToString { "${it.id}${it.name}${it.gesicht?.id}" + it.anzahl.toString() } + "|" + di.take(12).joinToString { it.name + it.anzahl + "/" + it.bild.id } + "|" + or.take(6).joinToString { it.name + it.anzahl } + "|$vi/$gi/$sc/$wo/$of/$an/$hatOrt/${di.size}"
@@ -313,9 +317,10 @@ class DingeSeite(c: Context) : Sammelseite(c, "Personen & Dinge") {
         val c = context; val a = c.act; stand()
         if (!an) inhalt.addView(c.zeile(R.drawable.ic_auto, "Bilder-Erkennung ist aus", "Antippen schaltet sie ein. Alles bleibt auf dem Handy.") { Einst.setze(c, "analyse", true); Analyse.start(c); neu() })
         else if (pe.isEmpty() && di.isEmpty()) inhalt.addView(c.text("Sobald Piks deine Bilder angesehen hat, findest du hier Personen, Tiere, Orte und Dinge.", 15.5f, Stil.MATT).apply { setPadding(dp(20), dp(8), dp(20), dp(8)); setLineSpacing(0f, 1.2f) })
-        if (g.isNotEmpty()) { inhalt.addView(c.bereich("Personen", if (pe.size > 4) "Alle" else "") { PersonenWahl.zeigen(a, pe, true) { a.personOeffnen(it) } }); inhalt.addView(quer(g.map { (p, b) -> Kachel(c, null, p.name.ifEmpty { "Name?" }, zahl(p.anzahl), false, b ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) { a.personOeffnen(p) }.also { k -> k.setOnLongClickListener { PersonenWahl.benennen(c, p); true } } }, 88)) }
-        if (di.isNotEmpty()) { inhalt.addView(c.bereich("Dinge", if (di.size > 9) "Alle" else "") { a.schichtAuf(AlleDinge(c, di)) }); inhalt.addView(gitter(3, di.take(9).map { d -> Kachel(c, d.bild, d.name, zahl(d.anzahl)) { a.dingOeffnen(d.name) } })) }
-        if (hatOrt) { inhalt.addView(c.bereich("Orte")); inhalt.addView(c.zeile(R.drawable.ic_ort, "Karte", "Alle Bilder auf der Landkarte") { a.schichtAuf(Karte(c)) }); if (or.isNotEmpty()) inhalt.addView(quer(or.take(20).map { o -> Kachel(c, o.bild, o.name, zahl(o.anzahl)) { a.schichtAuf(RasterSeite(c, o.name, { Analyse.mitOrt(o.name) })) } }, 132)) }
+        if (g.isNotEmpty()) { inhalt.addView(c.bereich("Personen", if (pe.size > 4) "Alle" else "") { PersonenWahl.zeigen(a, pe, true) { a.personOeffnen(it) } }); inhalt.addView(quer(g.map { (p, b) -> Kachel(c, null, p.name.ifEmpty { "Name?" }, zahl(p.anzahl), false, b ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) { a.personOeffnen(p) }.also { k -> k.setOnLongClickListener { PersonenWahl.benennen(c, p); true } } }, 88))
+            val ohne = pe.count { it.name.isEmpty() }; if (ohne > 0) inhalt.addView(c.zeile(R.drawable.ic_person, "Personen benennen", if (ohne == 1) "Eine hat noch keinen Namen" else "${zahl(ohne)} haben noch keinen Namen, eine nach der anderen") { NamensRunde.start(a) }) }
+        if (di.isNotEmpty()) { inhalt.addView(c.bereich("Dinge", if (di.size > 9) "Alle" else "") { a.schichtAuf(AlleDinge(c, di)) }); inhalt.addView(gitter(3, di.take(9).map { d -> Kachel(c, d.bild, d.name, zahl(d.anzahl)) { a.dingOeffnen(d.name) }.halten { Halten.ding(a, d.name, "ding", true) { Analyse.mitDing(d.name) } } })) }
+        if (hatOrt) { inhalt.addView(c.bereich("Orte")); inhalt.addView(c.zeile(R.drawable.ic_ort, "Karte", "Alle Bilder auf der Landkarte") { a.schichtAuf(Karte(c)) }); if (or.isNotEmpty()) inhalt.addView(quer(or.take(20).map { o -> Kachel(c, o.bild, o.name, zahl(o.anzahl)) { a.schichtAuf(RasterSeite(c, o.name, { Analyse.mitOrt(o.name) })) }.halten { Halten.ding(a, o.name, "ort", false) { Analyse.mitOrt(o.name) } } }, 132)) }
         if (rb.isNotEmpty()) { inhalt.addView(c.bereich("Rückblick")); inhalt.addView(quer(rb.map { j -> Kachel(c, Rueckblick.bestes(j), j.kurz, zahl(j.bilder.size)) { Rueckblick.oeffnen(a, j) } }, 132)) }
         inhalt.addView(c.bereich("Arten"))
         if (vi > 0) inhalt.addView(c.zeile(R.drawable.ic_play, "Videos", rechts = zahl(vi)) { a.schichtAuf(RasterSeite(c, "Videos", { Lager.alle.filter { it.art == VIDEO } })) })

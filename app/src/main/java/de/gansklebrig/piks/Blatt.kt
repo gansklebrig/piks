@@ -139,16 +139,17 @@ class Blatt(c: Context, private val zu: (() -> Unit)? = null) : FrameLayout(c), 
 object Meldung {
     private var jetzt: View? = null
     private var weg: Runnable? = null
-    fun zeigen(a: MainActivity, s: String, knopf: String? = null, ms: Long = 4000, tun: (() -> Unit)? = null) {
+    fun zeigen(a: MainActivity, s: String, knopf: String? = null, ms: Long = 4000, zweit: Pair<String, () -> Unit>? = null, tun: (() -> Unit)? = null) {
         jetzt?.let { a.wurzel.removeView(it) }; weg?.let { haupt.removeCallbacks(it) }
         val v = LinearLayout(a).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(4), dp(8), dp(4)); minimumHeight = dp(50); isClickable = true
             background = GradientDrawable().apply { setColor(0xFF24211A.toInt()); setStroke(1, Stil.GOLD_DUNKEL) }
             addView(a.text(s, 15f), lin(0, INHALT, 1f))
-            if (knopf != null) addView(a.text(knopf, 15f, Stil.GOLD, 600).apply {
-                gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0)
-                setOnClickListener { verschwinden(a); tun?.invoke() }
-            }, lin(INHALT))
+            setOnClickListener { verschwinden(a) }
+            fun k(w: String, t: (() -> Unit)?) = a.text(w, 15f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { verschwinden(a); t?.invoke() } }
+            if (knopf != null && zweit == null) addView(k(knopf, tun), lin(INHALT))
+            // zwei Knöpfe stehen rechts übereinander, dann bleibt für den Satz genug Platz
+            else if (knopf != null && zweit != null) addView(a.spalte().apply { addView(k(knopf, tun).apply { minHeight = dp(44) }); addView(k(zweit.first, zweit.second).apply { minHeight = dp(44) }) }, lin(INHALT))
         }
         jetzt = v; v.tag = "meldung"
         a.wurzel.addView(v, rahmen(VOLL, INHALT, Gravity.BOTTOM).apply { setMargins(a.dp(16), 0, a.dp(16), Rand.unten + a.dp(84)) })
