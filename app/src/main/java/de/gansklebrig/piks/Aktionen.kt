@@ -90,6 +90,7 @@ object Aktionen {
         fun k(i: Int) { if (i >= t.size) fertig(true) else a.bestaetigen({ bitte(t[i]) }) { ok -> if (ok) k(i + 1) else fertig(false) } }
         k(0)
     }
+    fun schreibRecht(a: MainActivity, l: List<Medium>, fertig: (Boolean) -> Unit) = inTeilen(a, l.map { it.uri }, { MediaStore.createWriteRequest(a.contentResolver, it) }, fertig)
     fun loeschen(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) {
         if (l.isEmpty()) return
         val cr = a.contentResolver

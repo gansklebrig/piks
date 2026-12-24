@@ -26,7 +26,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private val flaeche = TextureView(c); private val band = Band(c)
     private var sp: MediaPlayer? = null; private var bereit = false; private var schirm: Surface? = null; private var schau: VideoSchau? = null
     private val farbe = Farbe(); private val tafel = FarbTafel(c, farbe) { schau?.faerben(farbe) }; private val unten = c.spalte(); private val reiter = LinearLayout(c); private var teil = 0
-    private var dreh = 0; private var von = 0f; private var bis = 1f; private var laeuft = false; private var tempo = 1f
+    private var dreh = 0; private var von = 0f; private var bis = 1f; private var laeuft = false; private var tempo = 1f; private var ruhig = 0
     private val info = c.text("", 15f, Stil.MATT); private val sichern = c.text("Speichern", 16f, Stil.GOLD, 600)
     private val spiel = c.symbolText(R.drawable.ic_play, "Abspielen") { wechseln() }
 
@@ -62,7 +62,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private fun zeigeTeil(t: Int) {
         teil = t; val c = context; reiter.removeAllViews(); unten.removeAllViews()
         fun k(n: Int, res: Int, w: String) = reiter.addView(c.symbolText(res, w, if (teil == n) Stil.GOLD else Stil.TEXT) { zeigeTeil(n) }, lin(0, INHALT, 1f))
-        k(0, R.drawable.ic_schere, "Kürzen"); k(4, R.drawable.ic_tempo, "Tempo"); k(1, R.drawable.ic_licht, "Licht"); k(2, R.drawable.ic_farbe, "Farbe"); k(3, R.drawable.ic_filter, "Filter")
+        k(0, R.drawable.ic_schere, "Kürzen"); k(4, R.drawable.ic_tempo, "Bewegung"); k(1, R.drawable.ic_licht, "Licht"); k(2, R.drawable.ic_farbe, "Farbe"); k(3, R.drawable.ic_filter, "Filter")
         when (t) {
             0 -> { for (v in listOf(info, band, spiel)) (v.parent as? android.view.ViewGroup)?.removeView(v)
                 unten.addView(info.apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(6)) }); unten.addView(band, lin(VOLL, dp(76)).apply { setMargins(dp(18), 0, dp(18), 0) })
@@ -70,6 +70,8 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
             1 -> tafel.licht(unten); 2 -> tafel.farbe(unten); 3 -> tafel.filter(unten)
             4 -> { (spiel.parent as? android.view.ViewGroup)?.removeView(spiel); unten.addView(c.chips(TEMPI.map { it.first }, TEMPI.indexOfFirst { it.second == tempo }) { tempo = TEMPI[it].second; if (laeuft) tempoSetzen(); zeigeTeil(4) }.apply { setPadding(0, dp(10), 0, 0) })
                 unten.addView(c.text(when { tempo == 1f -> "Normales Tempo"; tempo < 1 -> "Zeitlupe, wird ${kurz(((bis - von) * m.dauer / tempo).toLong())} lang und stumm. Am flüssigsten mit Zeitlupen-Aufnahmen der Kamera."; else -> "Zeitraffer, wird ${kurz(((bis - von) * m.dauer / tempo).toLong())} lang und stumm" }, 14f, Stil.MATT).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(10), dp(20), dp(4)) })
+                unten.addView(c.chips(listOf("Wackeln lassen", "Sanft beruhigen", "Stark beruhigen"), ruhig) { ruhig = it; zeigeTeil(4) })
+                if (ruhig > 0) unten.addView(c.text(if (ruhig == 1) "Zittern verschwindet, Schwenks bleiben. Der Rand wird etwas beschnitten." else "Fast wie vom Stativ. Vom Rand geht rund ein Fünftel weg.", 14f, Stil.MATT).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(4), dp(20), dp(4)) })
                 unten.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(6)); addView(spiel, lin(dp(110), INHALT)) }) }
         }
     }
@@ -100,7 +102,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private var ab = false; private var stumm = false
     override fun zurueck(): Boolean {
         if (schreibt) { Blatt(context).titel("Speichern abbrechen?", "Das Original ist unverändert.").knoepfe("Abbrechen", "Weiter speichern") { ab = true }.zeigen(); return true }
-        if (!farbe.leer || tempo != 1f) Blatt(context).titel("Änderungen verwerfen?").knoepfe("Verwerfen", "Weiter bearbeiten") { zu() }.zeigen() else zu(); return true
+        if (!farbe.leer || tempo != 1f || ruhig > 0) Blatt(context).titel("Änderungen verwerfen?").knoepfe("Verwerfen", "Weiter bearbeiten") { zu() }.zeigen() else zu(); return true
     }
     private fun zu() = context.act.schichtAb(this, true)
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null; bereit = false; schau?.ende(); schau = null }
@@ -127,13 +129,16 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private var schreibt = false
     private fun speichern() {
         if (schreibt) return
-        if (von <= 0f && bis >= 1f && dreh == 0 && farbe.leer && tempo == 1f) { Meldung.zeigen(context.act, "Noch nichts geändert. Schieb die goldenen Griffe ändere Tempo oder Farben."); return }
-        schreibt = true; ab = false; if (laeuft) wechseln(); val a = context.act; sichern.text = "0 %"; val f0 = farbe.kopie(); val t0 = tempo; val rechnen = !f0.leer || t0 != 1f; val v = (von * m.dauer * 1000).toLong(); val b = if (bis >= 1f) Long.MAX_VALUE else (bis * m.dauer * 1000).toLong(); val d = dreh; val kurz = von > 0f || bis < 1f
+        if (von <= 0f && bis >= 1f && dreh == 0 && farbe.leer && tempo == 1f && ruhig == 0) { Meldung.zeigen(context.act, "Noch nichts geändert. Schieb die goldenen Griffe oder ändere Bewegung oder Farben."); return }
+        schreibt = true; ab = false; if (laeuft) wechseln(); val a = context.act; sichern.text = "0 %"; val f0 = farbe.kopie(); val t0 = tempo; val ru = ruhig; val rechnen = !f0.leer || t0 != 1f || ru > 0; val v = (von * m.dauer * 1000).toLong(); val b = if (bis >= 1f) Long.MAX_VALUE else (bis * m.dauer * 1000).toLong(); val d = dreh; val kurz = von > 0f || bis < 1f
         a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (rechnen) Meldung.zeigen(a, "Das Video wird neu berechnet. Lass Piks solange offen.", ms = 6000)
         Thread {
             val f = File(a.cacheDir, "schnitt.mp4"); val melde = { p: Float -> haupt.post { if (schreibt) sichern.text = "${(p * 100).toInt()} %" }; Unit }
-            val e = runCatching { if (!rechnen) Exif.umpacken(a, m, f, v, b, d, melde) else VideoFarbe.schreiben(a, m, f, v, b, d, f0, t0, { ab }, melde); ablegen(a, f, m.name.substringBeforeLast('.') + (if (t0 < 1) "_Zeitlupe" else if (t0 > 1) "_Zeitraffer" else if (f0.leer && kurz) "_gekürzt" else "_bearbeitet") + ".mp4", "video/mp4", true) }
+            val e = runCatching { if (!rechnen) Exif.umpacken(a, m, f, v, b, d, melde) else {
+                var k: Ruhe.Korrektur? = null; if (ru > 0) { k = Beruhigen.messen(a, m, v, b, { ab }) { melde(it * .4f) }.korrektur(if (ru == 1) 0f else 1f); android.util.Log.i("piks", "Ruck ${k?.vorher} -> ${k?.nachher}") }
+                VideoFarbe.schreiben(a, m, f, v, b, d, f0, t0, k, { ab }) { melde(if (ru > 0) .4f + it * .6f else it) } }
+                 ablegen(a, f, m.name.substringBeforeLast('.') + (if (t0 < 1) "_Zeitlupe" else if (t0 > 1) "_Zeitraffer" else if (ru > 0) "_ruhig" else if (f0.leer && kurz) "_gekürzt" else "_bearbeitet") + ".mp4", "video/mp4", true) }
             f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Video speichern", it) }
             haupt.post { schreibt = false; sichern.text = "Speichern"; a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (e.isSuccess) { zu(); Lager.laden(); Meldung.zeigen(a, "Als neues Video gespeichert") } else Meldung.zeigen(a, if (ab) "Abgebrochen, das Original ist unverändert" else "Dieses Video lässt sich hier nicht bearbeiten.") }
         }.start()

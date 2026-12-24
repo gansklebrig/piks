@@ -17,6 +17,13 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - Unten die Stücke: antippen wählt eines aus. Die goldenen Griffe kürzen ein Video, bei Fotos stellst du ein, wie lange sie stehen. „Früher“ und „Später“ ändern die Reihenfolge, das Plus fügt etwas hinzu.
 - **Musik:** ein Stück vom Handy wählen, festlegen, wo es beginnt, und Lautstärke von Musik und Originalton einstellen. „Fotos auf die Musik verteilen“ lässt den Film mit der Musik enden.
 - **Format:** quer, hoch oder Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
+- **Tempo und Text** gelten je Stück: Zeitlupe nur für den einen Moment, ein Titel über einem Stück oder als eigene Titelkarte davor.
+- **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf.
+  - „Alle Stücke schneiden nach“ gibt allen dieselbe Länge, etwa einen Takt.
+  - **Takt aussetzen** lässt das gewählte Stück einen Takt länger laufen. „+ Schlag“ und „− Schlag“ gehen feiner. Auf der Zeitleiste kannst du die goldenen Schnitte auch mit dem Finger von Schlag zu Schlag ziehen.
+  - **Mit Klick anhören** spielt die Musik mit Klicks: hoch auf der Eins, besonders hell bei jedem Schnitt.
+  - Passt der Klick nicht: „Einstellen“. Drehregler für Tempo und Versatz, „Eins weiter“, halbes und doppeltes Tempo, 3/4-Takt oder den Takt selbst mitklopfen.
+- **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.
 - Tipp auf das Bild spielt die Vorschau. „Speichern“ rechnet den Film im Hintergrund; du kannst Piks solange verlassen. Er landet in „Movies/Piks“, die Originale bleiben unverändert.
 
 ## Rückblick
@@ -37,8 +44,11 @@ Zuschneiden, Gerade rücken, Spiegeln, Drehen, Licht, Farbe, Filter, Zeichnen. U
 Videos: kürzen, drehen, Licht, Farbe und Filter, Einzelbild speichern. Farben werden neu berechnet, das dauert etwa so lange wie das Video; Piks solange offen lassen.
 **Zauberstab** (Stern oben): verbessert Licht und Farben mit einem Tipp und rückt ein schiefes Bild gerade. Der Pfeil daneben nimmt es zurück.
 **Vorher/Nachher:** bei Licht, Farbe und Filter mit dem Finger über das Bild wischen. Links vom Finger siehst du das Original.
-**Zeichnen** kann drei Dinge: Stift, Text und Verpixeln. „Alle Gesichter verpixeln“ findet meist alle; bitte kurz nachsehen und fehlende übermalen. Zum Weitergeben das bearbeitete Bild teilen, das Original bleibt unverpixelt auf dem Handy.
-**Tempo** (Video): Zeitlupe bis ¼, Zeitraffer bis 8-fach, ohne Ton.
+**Zeichnen** kann vier Dinge: Stift, Text, Verpixeln und Entfernen.
+**Entfernen:** Störendes ganz übermalen, samt Schatten; Piks füllt die Stelle mit dem Umfeld auf. Klappt am besten vor Himmel, Wiese, Wand oder Wasser, weniger bei halb verdeckten Dingen.
+Zum Verpixeln: „Alle Gesichter verpixeln“ findet meist alle; bitte kurz nachsehen und fehlende übermalen. Zum Weitergeben das bearbeitete Bild teilen, das Original bleibt unverpixelt auf dem Handy.
+**Beruhigen** (Video, unter „Bewegung“): nimmt verwackelten Aufnahmen das Zittern, sanft oder stark. Der Rand wird dabei etwas beschnitten.
+**Tempo** (Video, unter „Bewegung“): Zeitlupe bis ¼, Zeitraffer bis 8-fach, ohne Ton.
 **Lichtspur** (Video, bei „Kürzen“): macht aus dem gewählten Stück ein Foto mit leuchtenden Bahnen, etwa vom Feuerspielen. Handy dabei abstellen, je dunkler der Hintergrund, desto schöner. „Als Video“ speichert die Spur so, dass sie beim Abspielen entsteht, auf Wunsch mit Schweif.
 Drehregler: ziehen = drehen, antippen = Grundwert, halten und drehen = anderer Regler.
 Das Original bleibt immer erhalten: im Vollbild „Mehr“ → „Zurück zum Original“.
@@ -49,6 +59,9 @@ Unter „In OneDrive gesichert“ steht, was am Handy Platz belegt, obwohl es sc
 
 ## Weitergeben
 Im Menü eines Albums oder Ordners: **Alle weitergeben**. Entweder als einzelne Bilder oder als ein Paket (ZIP-Datei), auf Wunsch verkleinert. Der Aufnahmeort wird wie beim Teilen entfernt.
+
+## Falsch herum?
+Im Vollbild „Mehr“ → **Drehen ohne Verlust**, auch für mehrere auf einmal. Geändert wird nur der Vermerk, wie herum das Bild gezeigt wird; die Qualität bleibt genau gleich. Geht bei JPEG-Fotos und MP4-Videos. Weil sich die Datei dabei ändert, gilt sie in OneDrive danach als noch nicht gesichert.
 
 ## Tresor
 Öffnet mit Fingerabdruck oder PIN. Die Bilder liegen dann **nur noch in Piks**. Vor dem Deinstallieren herausholen!

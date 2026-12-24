@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         if (!rechtDa()) { rechtSeite(); return }
         if (akt == Intent.ACTION_GET_CONTENT || akt == Intent.ACTION_PICK) { auswahlFuerApp(i); return }
         hauptseite()
-        Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; rueckblickOeffnen(); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L) Wolke.abgleichen(this, {}, {}) }
+        Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; rueckblickOeffnen(); Drehen.aufraeumen(this); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L) Wolke.abgleichen(this, {}, {}) }
     }
     private fun hauptseite() {
         wurzel.removeAllViews(); schichten.clear()

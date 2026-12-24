@@ -43,12 +43,12 @@ class GlMaler(ziel: Surface) {
     }
     fun faerben(f: Farbe) { farbe = f; val n = Farbe.N; val b = Bitmap.createBitmap(f.tabelle(), n * n, n, Bitmap.Config.ARGB_8888); GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[1]); GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); b.recycle() }
     /** w×h = Ausgabe, bw×bh = Größe des Videobilds, wie man es sieht */
-    fun male(w: Int, h: Int, bw: Int, bh: Int, zeitNs: Long = -1, neuesBild: Boolean = true, teiler: Float = -1f) {
+    fun male(w: Int, h: Int, bw: Int, bh: Int, zeitNs: Long = -1, neuesBild: Boolean = true, teiler: Float = -1f, ruhe: FloatArray? = null) {
         if (neuesBild) eingang.updateTexImage(); eingang.getTransformMatrix(st); GLES20.glViewport(0, 0, w, h); GLES20.glUseProgram(prog)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex[0]); GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[1])
         fun u(n: String) = GLES20.glGetUniformLocation(prog, n)
         GLES20.glUniform1i(u("bild"), 0); GLES20.glUniform1i(u("lut"), 1); GLES20.glUniformMatrix4fv(u("st"), 1, false, st, 0); val o = maxOf(1f, maxOf(bw, bh) / 1800f); GLES20.glUniform2f(u("schritt"), o / bw, o / bh); GLES20.glUniform2f(u("mass"), bw.toFloat(), bh.toFloat())
-        val s = farbe.licht[Farbe.SCHAERFE] / 50f; GLES20.glUniform1f(u("schaerfe"), if (s > 0) s * 1.3f / 4 else s * .8f / 4); GLES20.glUniform1f(u("rand"), farbe.licht[Farbe.RAND] / 50f); GLES20.glUniform1f(u("teiler"), teiler)
+        val s = farbe.licht[Farbe.SCHAERFE] / 50f; GLES20.glUniform1f(u("schaerfe"), if (s > 0) s * 1.3f / 4 else s * .8f / 4); GLES20.glUniform1f(u("rand"), farbe.licht[Farbe.RAND] / 50f); GLES20.glUniform1f(u("teiler"), teiler); GLES20.glUniform4f(u("ruhe"), ruhe?.get(0) ?: 0f, ruhe?.get(1) ?: 0f, ruhe?.get(2) ?: 0f, ruhe?.get(3) ?: 1f)
         val a = GLES20.glGetAttribLocation(prog, "ecke"); GLES20.glEnableVertexAttribArray(a); GLES20.glVertexAttribPointer(a, 2, GLES20.GL_FLOAT, false, 0, ecken); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         if (zeitNs >= 0) EGLExt.eglPresentationTimeANDROID(dis, fl, zeitNs); EGL14.eglSwapBuffers(dis, fl)
     }
@@ -58,9 +58,11 @@ class GlMaler(ziel: Surface) {
         private const val ECK = "attribute vec2 ecke; uniform mat4 st; varying vec2 roh; void main(){ roh = ecke * .5 + .5; gl_Position = vec4(ecke, 0., 1.); }"
         // dieselbe Rechnung wie Tabelle.anwenden, Tabelle.schaerfen und der Rand in Rezept.malen
         private const val PUNKT = """#extension GL_OES_EGL_image_external : require
-precision highp float; uniform samplerExternalOES bild; uniform sampler2D lut; uniform highp mat4 st; uniform vec2 schritt; uniform vec2 mass; uniform float schaerfe; uniform float rand; uniform float teiler; varying vec2 roh;
+precision highp float; uniform samplerExternalOES bild; uniform sampler2D lut; uniform highp mat4 st; uniform vec2 schritt; uniform vec2 mass; uniform float schaerfe; uniform float rand; uniform float teiler; uniform vec4 ruhe; varying vec2 roh;
+// Beruhigen: verschieben (Anteile der langen Seite), drehen, vergrößern; oben ist y klein, wie in Ruhe.kt
+vec2 ort(vec2 p){ if (ruhe.w == 1.) return p; float l = max(mass.x, mass.y); vec2 q = (p - .5) * mass / l; q.y = -q.y; q = q / ruhe.w - ruhe.xy; float c = cos(ruhe.z); float s = sin(ruhe.z); q = vec2(c * q.x + s * q.y, c * q.y - s * q.x); q.y = -q.y; return q * l / mass + .5; }
 vec3 tab(vec3 c){ c = clamp(c, 0., 1.); float b = c.b * 32.; float s = min(floor(b), 31.); float x = (c.r * 32. + .5) / 1089.; float y = (c.g * 32. + .5) / 33.; return mix(texture2D(lut, vec2(x + s / 33., y)).rgb, texture2D(lut, vec2(x + (s + 1.) / 33., y)).rgb, b - s); }
-vec3 hol(vec2 p){ return tab(texture2D(bild, (st * vec4(clamp(p, 0., 1.), 0., 1.)).xy).rgb); }
+vec3 hol(vec2 p){ return tab(texture2D(bild, (st * vec4(clamp(ort(p), 0., 1.), 0., 1.)).xy).rgb); }
 void main(){ vec3 c = hol(roh); if (schaerfe != 0.) c += (c * 4. - hol(roh + vec2(schritt.x, 0.)) - hol(roh - vec2(schritt.x, 0.)) - hol(roh + vec2(0., schritt.y)) - hol(roh - vec2(0., schritt.y))) * schaerfe;
  if (rand != 0.) { float d = length((roh - .5) * mass) / (length(mass) * .525); c = mix(c, vec3(rand > 0. ? 0. : 1.), clamp((d - .45) / .55, 0., 1.) * abs(rand) * .843); }
  if (roh.x < teiler) c = texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb; else if (roh.x < teiler + .004) c = vec3(.79, .64, .29);
@@ -81,10 +83,10 @@ class VideoSchau(ziel: SurfaceTexture, private var w: Int, private var h: Int, p
 
 object VideoFarbe {
     /** Rechnet das Video mit Farben neu. Der Ton wird unverändert übernommen; mit anderem Tempo ([tempo] 2 = doppelt so schnell) wird es stumm. Eigener Thread, dauert etwa so lange wie das Video. */
-    fun schreiben(c: Context, m: Medium, ziel: File, vonUs: Long, bisUs: Long, dreh: Int, f: Farbe, tempo: Float, abbruch: () -> Boolean, fort: (Float) -> Unit) {
-        try { lauf(c, m, ziel, vonUs, bisUs, dreh, f, tempo, 4096, abbruch, fort) } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Video in voller Größe ging nicht, versuche Full HD", e); ziel.delete(); lauf(c, m, ziel, vonUs, bisUs, dreh, f, tempo, 1920, abbruch, fort) }
+    fun schreiben(c: Context, m: Medium, ziel: File, vonUs: Long, bisUs: Long, dreh: Int, f: Farbe, tempo: Float, ruhe: Ruhe.Korrektur?, abbruch: () -> Boolean, fort: (Float) -> Unit) {
+        try { lauf(c, m, ziel, vonUs, bisUs, dreh, f, tempo, ruhe, 4096, abbruch, fort) } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Video in voller Größe ging nicht, versuche Full HD", e); ziel.delete(); lauf(c, m, ziel, vonUs, bisUs, dreh, f, tempo, ruhe, 1920, abbruch, fort) }
     }
-    private fun lauf(c: Context, m: Medium, ziel: File, von: Long, bis: Long, dreh: Int, f: Farbe, tempo: Float, grenze: Int, abbruch: () -> Boolean, fort: (Float) -> Unit) {
+    private fun lauf(c: Context, m: Medium, ziel: File, von: Long, bis: Long, dreh: Int, f: Farbe, tempo: Float, korr: Ruhe.Korrektur?, grenze: Int, abbruch: () -> Boolean, fort: (Float) -> Unit) {
         val fd = c.contentResolver.openFileDescriptor(m.uri, "r")!!; val bx = MediaExtractor(); val tx = MediaExtractor(); val faden = HandlerThread("bildmelder").apply { start() }
         var dec: MediaCodec? = null; var enc: MediaCodec? = null; var gl: GlMaler? = null; var mux: MediaMuxer? = null; var ein: Surface? = null; var los = false
         try {
@@ -114,7 +116,7 @@ object VideoFarbe {
                 if (!rein) { val i = de.dequeueInputBuffer(2000); if (i >= 0) { val n = bx.readSampleData(de.getInputBuffer(i)!!, 0); if (n < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, n, bx.sampleTime, 0); bx.advance() }; ruhe = System.currentTimeMillis() } }
                 if (!gemalt) { val o = de.dequeueOutputBuffer(info, 2000); if (o >= 0) { ruhe = System.currentTimeMillis(); val aus = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; val z = info.presentationTimeUs; val neuZ = ((z - von) / tempo).toLong(); val zeigen = info.size > 0 && z >= von && z <= ende && (tempo <= 1f || neuZ - vorher >= 15_500); if (zeigen) vorher = neuZ   // Zeitraffer: höchstens 60 Bilder je Sekunde
                     val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
-                    if (zeigen) { synchronized(schloss) { val t = System.currentTimeMillis() + 3000; while (da == vor) { val rest = t - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }; g.male(w, h, w, h, neuZ * 1000) }
+                    if (zeigen) { synchronized(schloss) { val t = System.currentTimeMillis() + 3000; while (da == vor) { val rest = t - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }; g.male(w, h, w, h, neuZ * 1000, ruhe = korr?.let { k -> val j = k.stelle(z); floatArrayOf(k.x[j], k.y[j], k.a[j], k.zoom) }) }
                     if (aus || z > ende) { gemalt = true; rein = true; en.signalEndOfInputStream() } } }
                 while (true) { val o = en.dequeueOutputBuffer(info, if (gemalt) 2000 else 0); if (o == MediaCodec.INFO_TRY_AGAIN_LATER) break
                     if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { bi = mu.addTrack(en.outputFormat); if (tf != null) ti = runCatching { mu.addTrack(tf) }.getOrDefault(-1); mu.start(); los = true; continue }

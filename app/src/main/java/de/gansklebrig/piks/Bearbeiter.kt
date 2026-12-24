@@ -35,11 +35,21 @@ class Rezept {
     class Schrift(var text: String, var x: Float, var y: Float, var gr: Float, var winkel: Float, var farbe: Int, var art: Int)
     val schriften = ArrayList<Schrift>()
     val striche = ArrayList<Strich>()
+    /** Entfernte Stellen, in Koordinaten des Originals – sie kommen vor allem anderen */
+    val flecke = ArrayList<Fleck>()
+    /** Füllt die entfernten Stellen direkt in [b] (muss veränderbar sein) */
+    fun fuellen(b: Bitmap) { for (f in flecke) { val (l, t, r, u) = f.bereich(b.width, b.height); val w = r - l; val h = u - t; if (w <= 0 || h <= 0) continue; val p = IntArray(w * h); b.getPixels(p, 0, w, l, t, w, h); b.setPixels(f.anwenden(p, b.width, b.height), 0, w, l, t, w, h) } }
+    /** Was der Strich [s] (in Rahmen-Koordinaten) im ungedrehten Bild b×h überdeckt */
+    fun maske(s: Strich, b: Int, h: Int): BooleanArray {
+        val (rw, rh) = rahmen(b, h); val zurueck = Matrix(); matrix(b, h).invert(zurueck); val m = Bitmap.createBitmap(b, h, Bitmap.Config.ALPHA_8); val c = Canvas(m); c.setMatrix(zurueck)
+        c.drawPath(pfad(s, rw, rh), Paint().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = s.breite * maxOf(rw, rh); color = -0x1000000 })
+        val z = java.nio.ByteBuffer.allocate(m.rowBytes * h); m.copyPixelsToBuffer(z); val r = m.rowBytes; return BooleanArray(b * h) { z.get(it / b * r + it % b).toInt() != 0 }
+    }
 
     fun json(): String = JSONObject().put("rot", rot).put("fh", fh).put("fv", fv).put("w", winkel.toDouble()).put("v", verhaeltnis).put("f", farbe.filter)
         .put("s", JSONArray(listOf(schnitt.left, schnitt.top, schnitt.right, schnitt.bottom).map { it.toDouble() })).put("l", feld(farbe.licht)).put("t", feld(farbe.ton)).put("e", feld(farbe.einzel))
         .put("z", JSONArray(striche.map { s -> JSONObject().put("c", s.farbe).put("b", s.breite.toDouble()).put("a", s.art).put("p", JSONArray(s.p.map { it.toDouble() })) }))
-        .put("tx", JSONArray(schriften.map { JSONObject().put("t", it.text).put("x", it.x.toDouble()).put("y", it.y.toDouble()).put("g", it.gr.toDouble()).put("w", it.winkel.toDouble()).put("c", it.farbe).put("a", it.art) })).toString()
+        .put("tx", JSONArray(schriften.map { JSONObject().put("t", it.text).put("x", it.x.toDouble()).put("y", it.y.toDouble()).put("g", it.gr.toDouble()).put("w", it.winkel.toDouble()).put("c", it.farbe).put("a", it.art) })).also { if (flecke.isNotEmpty()) it.put("x", JSONArray(flecke.map { f -> f.text })) }.toString()
 
     private fun feld(f: FloatArray) = JSONArray(f.map { it.toDouble() })
     fun lies(t: String) {
@@ -50,8 +60,9 @@ class Rezept {
         j.optJSONArray("werte")?.let { w -> val z = { i: Int -> w.optDouble(i, 0.0).toFloat() }; farbe.licht[0] = z(0); farbe.licht[1] = z(1); farbe.ton[0] = z(2); farbe.ton[2] = z(3); farbe.licht[5] = z(4); farbe.licht[Farbe.RAND] = z(5) }
         striche.clear(); j.optJSONArray("z")?.let { a -> for (i in 0 until a.length()) { val s = a.getJSONObject(i); val p = s.getJSONArray("p"); striche += Strich(s.getInt("c"), s.getDouble("b").toFloat(), ArrayList((0 until p.length()).map { p.getDouble(it).toFloat() }), s.optInt("a")) } }
         schriften.clear(); j.optJSONArray("tx")?.let { a -> for (i in 0 until a.length()) { val o = a.getJSONObject(i); schriften += Schrift(o.getString("t"), o.getDouble("x").toFloat(), o.getDouble("y").toFloat(), o.getDouble("g").toFloat(), o.getDouble("w").toFloat(), o.getInt("c"), o.optInt("a")) } }
+        val alt = flecke.associateBy { it.text }; flecke.clear(); j.optJSONArray("x")?.let { a -> for (i in 0 until a.length()) { val q = a.getString(i); flecke += alt[q] ?: Fleck.lies(q) } }
     }
-    val leer get() = rot == 0 && !fh && !fv && winkel == 0f && schnitt.left <= 0f && schnitt.top <= 0f && schnitt.right >= 1f && schnitt.bottom >= 1f && farbe.leer && striche.isEmpty() && schriften.isEmpty()
+    val leer get() = rot == 0 && !fh && !fv && winkel == 0f && schnitt.left <= 0f && schnitt.top <= 0f && schnitt.right >= 1f && schnitt.bottom >= 1f && farbe.leer && striche.isEmpty() && schriften.isEmpty() && flecke.isEmpty()
 
     /** Größe des gedrehten Bildes */
     fun rahmen(b: Int, h: Int) = if (rot % 2 == 0) b.toFloat() to h.toFloat() else h.toFloat() to b.toFloat()
@@ -117,6 +128,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
     override val leisten get() = true
     private val r = Rezept()
     private val origId = Lager.original[m.id]; private val quelle: Medium = origId?.let { Lager.nachId[it] } ?: m
+    private var roh: Bitmap? = null; private var bildFlecke = 0; private var sucht = false
     private var bild: Bitmap? = null; private val tafel = FarbTafel(c, r.farbe) { los -> schau.faerben(); if (los) merken() }
     private val schau = Schau(c); private val unten = FrameLayout(c); private val reiter = LinearLayout(c)
     private var teil = 0; private val verlauf = ArrayList<String>(); private var letzter = ""; private var anfang = ""
@@ -142,18 +154,18 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         Lager.io.execute {
             val b = runCatching { ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.contentResolver, quelle.uri)) { d, i, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; val f = 1700f / maxOf(i.size.width, i.size.height); if (f < 1) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt())) } }.getOrNull()
-            b?.let { tafel.vorbereiten(it) }
-            haupt.post { if (b == null) { Meldung.zeigen(c.act, "Dieses Bild lässt sich nicht bearbeiten."); weg() } else { bild = b; schau.requestLayout(); schau.faerben(); if (teil == 3) tafel.filterNeu() } }
+            b?.let { tafel.vorbereiten(it) }; val fe = if (b != null && r.flecke.isNotEmpty()) b.copy(Bitmap.Config.ARGB_8888, true).also { q -> runCatching { r.fuellen(q) } } else b
+            haupt.post { if (b == null) { Meldung.zeigen(c.act, "Dieses Bild lässt sich nicht bearbeiten."); weg() } else { roh = b; bild = fe; bildFlecke = r.flecke.size; schau.requestLayout(); schau.faerben(); if (teil == 3) tafel.filterNeu() } }
         }
     }
     override fun zurueck(): Boolean {
-        if (speichert) return true
+        if (speichert || sucht) return true
         if (r.json() != anfang) Blatt(context).titel("Änderungen verwerfen?").knoepfe("Verwerfen", "Weiter bearbeiten") { weg() }.zeigen() else weg()
         return true
     }
     private fun weg() = context.act.schichtAb(this, true)
     private fun merken() { val j = r.json(); if (j != letzter) { verlauf += letzter; if (verlauf.size > 60) verlauf.removeAt(0); letzter = j }; knopfStand() }
-    private fun undo() { val j = verlauf.removeLastOrNull() ?: return; r.lies(j); letzter = j; schau.wahl = null; schau.nachgeben(); schau.faerben(); zeigeTeil(teil); knopfStand() }
+    private fun undo() { if (sucht) return; val j = verlauf.removeLastOrNull() ?: return; r.lies(j); letzter = j; schau.wahl = null; schau.nachgeben(); if (r.flecke.size != bildFlecke) neuFuellen() else schau.faerben(); zeigeTeil(teil); knopfStand() }
     private fun knopfStand() { zurueckKnopf.alpha = if (verlauf.isEmpty()) .25f else 1f; zurueckKnopf.isEnabled = verlauf.isNotEmpty(); val g = r.json() != anfang; sichern.alpha = if (g) 1f else .4f; sichern.isEnabled = g }
 
     /** Ein Tipp: Licht und Farben ausgleichen, schiefen Horizont gerade rücken. Der Pfeil nimmt es zurück. */
@@ -170,6 +182,17 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
                 Meldung.zeigen(a, "Licht und Farben verbessert" + (if (gerade != 0f) ", um ${String.format(java.util.Locale.GERMAN, "%.1f", Math.abs(gerade))}° gerade gerückt" else "") + ". Der Pfeil oben nimmt es zurück.", ms = 5000)
             }
         }
+    }
+    private fun neuFuellen() { val b = roh ?: return; val rz = Rezept().also { it.flecke += r.flecke }; bildFlecke = r.flecke.size
+        Lager.io.execute { val q = if (rz.flecke.isEmpty()) b else b.copy(Bitmap.Config.ARGB_8888, true).also { rz.fuellen(it) }; haupt.post { if (rz.flecke.size == r.flecke.size) { bild = q; schau.faerben(); schau.invalidate() } } } }
+    /** Übermaltes verschwindet, sobald der Finger loslässt */
+    private fun entfernen(s: Rezept.Strich, fertig: () -> Unit) {
+        val b = bild ?: return fertig(); val a = context.act; sucht = true; Meldung.zeigen(a, "Wird aufgefüllt …", ms = 30000); val ma = r.maske(s, b.width, b.height)
+        Thread { val e = runCatching { val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); Fuellen.rechnen(px, b.width, b.height, ma) { !isAttachedToWindow } }; e.exceptionOrNull()?.let { android.util.Log.w("piks", "Entfernen", it) }; val f = e.getOrNull()
+            val q = f?.let { x -> b.copy(Bitmap.Config.ARGB_8888, true).also { z -> Rezept().also { it.flecke += x }.fuellen(z) } }
+            haupt.post { sucht = false; fertig(); if (!isAttachedToWindow) return@post
+                if (f == null || q == null) { Meldung.zeigen(a, "Das ging nicht. Versuch es mit einem kleineren Strich."); return@post }
+                r.flecke += f; bildFlecke = r.flecke.size; bild = q; schau.faerben(); schau.invalidate(); merken(); Meldung.zeigen(a, "Entfernt. Nicht schön? Nimm es mit dem Pfeil zurück oder mal nochmal drüber.", ms = 4000) } }.start()
     }
     // ---------- Werkzeuge ----------
     private fun zeigeTeil(t: Int) {
@@ -199,8 +222,8 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
     private var malArt = 0; private var schriftArt = 0
     private fun malen(s: LinearLayout) {
         val c = context
-        s.addView(c.chips(listOf("Stift", "Text", "Verpixeln"), malArt) { malArt = it; schau.wahl = null; zeigeTeil(4) })
-        if (malArt != 2) s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), 0)
+        s.addView(c.chips(listOf("Stift", "Text", "Verpixeln", "Entfernen"), malArt) { malArt = it; schau.wahl = null; zeigeTeil(4) })
+        if (malArt < 2) s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), 0)
             for (f in intArrayOf(Stil.GOLD, -1, 0xFF000000.toInt(), 0xFFD9452B.toInt(), 0xFF6FA03C.toInt(), 0xFFF2D24A.toInt())) addView(FarbTupfer(c, f), LinearLayout.LayoutParams(dp(48), dp(48))) })
         fun dicken(l: List<String>) = s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(4), dp(12), dp(8)); l.forEachIndexed { i, n -> addView(c.text(n, 15f, if (i == stiftDicke) Stil.GOLD else Stil.MATT).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(20), 0, dp(20), 0); setOnClickListener { stiftDicke = i; zeigeTeil(4) } }) } })
         when (malArt) {
@@ -210,6 +233,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
                     addView(c.symbolText(R.drawable.ic_text, "Schriftart") { schriftArt = 1 - schriftArt; schau.wahl?.let { it.art = schriftArt; merken() }; schau.invalidate() }, lin(0, INHALT, 1f))
                     addView(c.symbolText(R.drawable.ic_muell, "Entfernen") { schau.wahl?.let { r.schriften -= it; schau.wahl = null; schau.invalidate(); merken() } ?: Meldung.zeigen(c.act, "Tippe erst auf den Text, der weg soll.") }, lin(0, INHALT, 1f)) })
                 s.addView(c.text("Text ziehen verschiebt, zwei Finger ändern Größe und Winkel, antippen schreibt um", 13f, Stil.MATT).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(4), dp(20), dp(10)) }) }
+            3 -> { dicken(listOf("Fein", "Mittel", "Dick")); s.addView(c.text("Störendes ganz übermalen, etwas über den Rand hinaus, samt Schatten. Klappt am besten vor ruhigem Hintergrund.", 13f, Stil.MATT).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(2), dp(20), dp(12)) }) }
             2 -> { dicken(listOf("Klein", "Mittel", "Groß")); s.addView(c.knopf("Alle Gesichter verpixeln") { gesichterVerpixeln() }, lin(INHALT).apply { gravity = Gravity.CENTER; bottomMargin = dp(12) }) }
         }
     }
@@ -240,7 +264,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
     }
     // ---------- Speichern ----------
     private fun speichern() {
-        if (speichert || bild == null) return
+        if (speichert || sucht || bild == null) return
         speichert = true; sichern.text = "Speichert …"; val a = context.act
         if (r.leer) { speichert = false; weg(); if (origId != null) Aktionen.zumOriginal(a, m); return }
         Lager.io.execute {
@@ -325,9 +349,9 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
             fun x(v: Float) = (v - z.left) / z.width()
             fun y(v: Float) = (v - z.top) / z.height()
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> strich = Rezept.Strich(stiftFarbe, (if (malArt == 2) floatArrayOf(.035f, .07f, .14f) else floatArrayOf(.004f, .009f, .02f))[stiftDicke] * maxOf(sicht.width(), sicht.height()), arrayListOf(x(e.x), y(e.y)), if (malArt == 2) 1 else 0).also { r.striche += it }
+                MotionEvent.ACTION_DOWN -> if (malArt == 3) { if (!sucht) strich = Rezept.Strich(0x8CC9A24A.toInt(), floatArrayOf(.018f, .04f, .08f)[stiftDicke] * maxOf(sicht.width(), sicht.height()), arrayListOf(x(e.x), y(e.y))) .also { r.striche += it } } else strich = Rezept.Strich(stiftFarbe, (if (malArt == 2) floatArrayOf(.035f, .07f, .14f) else floatArrayOf(.004f, .009f, .02f))[stiftDicke] * maxOf(sicht.width(), sicht.height()), arrayListOf(x(e.x), y(e.y)), if (malArt == 2) 1 else 0).also { r.striche += it }
                 MotionEvent.ACTION_MOVE -> strich?.let { s -> for (i in 0 until e.historySize) { s.p += x(e.getHistoricalX(i)); s.p += y(e.getHistoricalY(i)) }; s.p += x(e.x); s.p += y(e.y) }
-                MotionEvent.ACTION_UP -> { strich = null; merken() }
+                MotionEvent.ACTION_UP -> { val s = strich; strich = null; if (malArt != 3) merken() else if (s != null) entfernen(s) { r.striche -= s; invalidate() } }
                 MotionEvent.ACTION_CANCEL -> { strich?.let { r.striche -= it }; strich = null }
             }
             invalidate()
@@ -371,9 +395,9 @@ object Fotos {
     fun schreiben(a: Context, m: Medium, r: Rezept): Long {
         val quelle = Lager.original[m.id]?.let { Lager.nachId[it] } ?: m
         fun lies(grenze: Long) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.contentResolver, quelle.uri)) { d, i, _ ->
-            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; val n = i.size.width.toLong() * i.size.height; if (n > grenze) { val f = Math.sqrt(grenze.toDouble() / n); d.setTargetSize((i.size.width * f).toInt(), (i.size.height * f).toInt()) } }
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; d.isMutableRequired = r.flecke.isNotEmpty(); val n = i.size.width.toLong() * i.size.height; if (n > grenze) { val f = Math.sqrt(grenze.toDouble() / n); d.setTargetSize((i.size.width * f).toInt(), (i.size.height * f).toInt()) } }
         fun rechnen(grenze: Long): Bitmap {
-            val b = Faerber.anwenden(lies(grenze), r.farbe, true); val (w, h) = r.rahmen(b.width, b.height); val s = r.schnitt; val l = s.left * w; val t = s.top * h
+            val b = Faerber.anwenden(lies(grenze).also { r.fuellen(it) }, r.farbe, true); val (w, h) = r.rahmen(b.width, b.height); val s = r.schnitt; val l = s.left * w; val t = s.top * h
             val aus = Bitmap.createBitmap(maxOf(1, Math.round(s.width() * w)), maxOf(1, Math.round(s.height() * h)), Bitmap.Config.ARGB_8888); val c = Canvas(aus); c.translate(-l, -t); r.malen(c, b); b.recycle(); return aus
         }
         val aus = try { rechnen(52_000_000) } catch (_: OutOfMemoryError) { rechnen(16_000_000) }

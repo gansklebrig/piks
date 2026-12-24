@@ -73,6 +73,11 @@ def erlauben():
 
 def schritt(name):
     def deco(f):
+        nur = re.search(r"\[nur: (.+?)\]", os.environ.get("NUR", ""))   # Schnelltest auf dem Zweig probe
+        if nur and nur.group(1) not in name and not name.startswith("Erster Start"): return f
+        if nur and nur.group(1) in name:
+            neu(); tipp("Personen & Dinge", True); ende = time.time() + 240
+            while time.time() < ende and da("schaut sich deine Bilder an", 1): time.sleep(5)
         run("adb logcat -b crash -c"); t0 = time.time()
         try: h, s = f() or "", "OK"
         except Exception as e: h, s = str(e) or repr(e), "FEHLER"
@@ -137,6 +142,46 @@ def bild():
     k = next((x for x in knoten() if re.match(r"Bild \d+,", x[1])), None)
     if not k: raise RuntimeError("kein Foto im Raster")
     tippen(k[2]); time.sleep(1)
+def lied(datei, bpm, erster, dauer):
+    """Bassdrum auf jedem Schlag, tiefer Ton auf jeder Eins – als MP3 mit wechselnder Bitrate, wie echte Musik"""
+    import array, math, wave
+    R = 44100; p = [0.0] * int(R * dauer); i = 0
+    while erster + i * 60 / bpm < dauer - .5:
+        a = int((erster + i * 60 / bpm) * R)
+        for k in range(int(.2 * R)): t = k / R; p[a + k] += .7 * math.sin(2 * math.pi * (55 * t + 5 * (1 - math.exp(-t * 35)))) * math.exp(-t * 22)
+        if i % 4 == 0:
+            for k in range(int(.18 * R)): p[a + k] += .25 * math.sin(2 * math.pi * 82 * k / R) * math.exp(-k / R * 14)
+        i += 1
+    with wave.open("/tmp/lied.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes(array.array("h", [max(-32000, min(32000, int(x * 30000))) for x in p]).tobytes())
+    run(f"ffmpeg -y -loglevel error -i /tmp/lied.wav -c:a libmp3lame -q:a 5 '{datei}'", 60)
+def schnitte(f):
+    """Zeiten der Farbwechsel und der Bassdrum-Einsätze im fertigen Film"""
+    import array
+    z = [float(x.strip(",")) for x in run(f"ffprobe -v error -select_streams v -show_entries frame=best_effort_timestamp_time -of csv=p=0 {f}").split()]
+    b = subprocess.run(f"ffmpeg -loglevel error -i {f} -map 0:v -vf scale=1:1 -vsync passthrough -f rawvideo -pix_fmt rgb24 -", shell=True, capture_output=True).stdout
+    c = [tuple(b[i:i+3]) for i in range(0, len(b), 3)]; w = [z[i] for i in range(1, min(len(c), len(z))) if sum(abs(x - y) for x, y in zip(c[i], c[i-1])) > 90]
+    a = array.array("h", subprocess.run(f"ffmpeg -loglevel error -i {f} -map 0:a -ac 1 -ar 16000 -f s16le -", shell=True, capture_output=True).stdout); g = max(abs(x) for x in a) * .12; o = []; still = 9999
+    for i, x in enumerate(a):
+        if abs(x) > g:
+            if still > 1200: o.append(i / 16000)
+            still = 0
+        else: still += 1
+    return w, o, z
+def farbvideo(name, farbe, sek, minuten): run(f"ffmpeg -y -loglevel error -f lavfi -i color={farbe}:size=640x360:rate=30:duration={sek} -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(minuten)} /tmp/{name}.mp4; adb push /tmp/{name}.mp4 /sdcard/DCIM/Camera/{name}.mp4", 60)
+def videos_waehlen(n):
+    neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt")
+    for i in range(2, n + 1): tipp(f"Video {i},")
+    braucht(f"{n} ausgewählt"); tipp("Mehr", True); tipp("Film schneiden"); time.sleep(4)
+def film_holen(ziel):
+    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); ende = time.time() + 300; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
+    while not f and time.time() < ende: time.sleep(2); f = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x.startswith("Film_") and x not in alt]
+    if not f: raise RuntimeError("Film nicht gespeichert")
+    time.sleep(1); run(f"adb pull '/sdcard/Movies/Piks/{f[0]}' {ziel}", 120)
+def roter_punkt(bild):
+    """Mitte des roten Flecks auf einem Bildschirmfoto, in Bildschirmpunkten"""
+    b = subprocess.run(f"convert '{bild}' -resize 200x -depth 8 rgb:-", shell=True, capture_output=True).stdout; p = [(i % 200, i // 200) for i in range(len(b) // 3) if b[i*3] > 170 and b[i*3+1] < 75 and b[i*3+2] < 75]
+    if len(p) < 6: raise RuntimeError("roter Punkt nicht zu sehen")
+    W, _ = groesse(); return sum(a for a, _ in p) / len(p) * W / 200, sum(c for _, c in p) / len(p) * W / 200
 def scan(): adb("content call --method scan_volume --uri content://media --arg external_primary", 120); time.sleep(3)
 def vor(minuten): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - minuten * 60))
 def hell(f): return float(run(f"convert '{f}' -resize 100x100! -colorspace Gray -format '%[fx:mean]' info:") or 0)
@@ -286,7 +331,7 @@ def main():
         o = []
         for w, soll, n in (("½×", 6, "Zeitlupe"), ("4×", .75, "Zeitraffer")):
             neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1," if not o else "Video 2,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Bearbeiten", True, 20); time.sleep(3)
-            tipp("Tempo", True); tipp(w, True); time.sleep(1); foto("tempo_" + n); tipp("Speichern", True); braucht("neues Video", 120); time.sleep(1); f = adb(f"ls /sdcard/DCIM/Camera/*{n}*").split(); run(f"adb pull '{f[0]}' /tmp/t.mp4"); p = run("ffprobe -v error -show_entries stream=codec_type,duration,nb_frames -of csv=p=0 /tmp/t.mp4").split()
+            tipp("Bewegung", True); tipp(w, True); time.sleep(1); foto("tempo_" + n); tipp("Speichern", True); braucht("neues Video", 120); time.sleep(1); f = adb(f"ls /sdcard/DCIM/Camera/*{n}*").split(); run(f"adb pull '{f[0]}' /tmp/t.mp4"); p = run("ffprobe -v error -show_entries stream=codec_type,duration,nb_frames -of csv=p=0 /tmp/t.mp4").split()
             l = float(p[0].split(",")[1]); o.append(f"{n}: {p}")
             if "audio" in str(p) or abs(l - soll) > .25 * soll + .1: raise RuntimeError(f"{n}: erwartet {soll} s stumm, ist {p}")
         return " ".join(o)
@@ -343,7 +388,7 @@ def main():
         tipp("Mehr", True); foto("film_menue"); tipp("Film schneiden"); time.sleep(4); foto("film"); braucht("Stück 1 von 2")
         k = finde("Anfang und Ende des Stücks")[2]; y = (k[1]+k[3])//2; adb(f"input swipe {k[2]-14} {y} {(k[0]+k[2])//2} {y} 800"); time.sleep(1.5); t = finde("Stück 1 von 2")[0]; foto("film_gekuerzt")
         if "Länge 3,0" in t: raise RuntimeError("Kürzen wirkt nicht: " + t)
-        tipp("Hinzufügen", True); time.sleep(1.5); tipp("Bild 1,"); time.sleep(2); braucht("von 3"); foto("film_foto"); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2.5); foto("musikwahl"); tipp("Testlied"); time.sleep(2); braucht("Musik beginnt bei"); foto("film_musik")
+        tipp("Stück hinzufügen", True); time.sleep(1.5); tipp("Bild 1,"); time.sleep(2); braucht("von 3"); foto("film_foto"); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2.5); foto("musikwahl"); tipp("Testlied"); time.sleep(2); braucht("Musik beginnt bei"); foto("film_musik")
         tipp("Format", True); tipp("Hoch 9:16"); time.sleep(1); foto("film_hoch"); tipp("Quer 16:9"); time.sleep(1); tipp("Schnitt", True); tipp("Film-Vorschau"); time.sleep(3); foto("film_vorschau"); tipp("Film-Vorschau"); time.sleep(1)
         tipp("Speichern", True); time.sleep(1.5); erlauben(); foto("film_rechnet"); braucht("Film gespeichert", 300); foto("film_fertig"); f = adb("ls -t /sdcard/Movies/Piks/Film_*.mp4").split(); run(f"adb pull '{f[0]}' /tmp/film.mp4", 120)
         p = run("ffprobe -v error -show_entries stream=codec_type,duration,width,height -of csv=p=0 /tmp/film.mp4").split(); d = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/film.mp4") or 0)
@@ -356,6 +401,53 @@ def main():
         if not laut or float(laut.group(1)) < -45: raise RuntimeError("Film ist stumm: " + h)
         if abs(a) < .3 or abs(b) < .3 or a * b < 0: raise RuntimeError("Hochkant-Video falsch gedreht: " + h)
         return h
+    @schritt("Film im Takt: Schnitte auf dem Schlag, ein Takt ausgesetzt")
+    def _():
+        for i, f in enumerate(("0xD02020", "0x20A020", "0xD0D0D0")): farbvideo(f"takt{i}", f, 8, -20 - i)
+        lied("/tmp/Taktlied.mp3", 124, .37, 60); run("adb push /tmp/Taktlied.mp3 /sdcard/Music/Taktlied.mp3"); scan(); videos_waehlen(3); tipp("Takt", True); foto("takt_leer"); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Taktlied"); braucht("Mit Klick anhören", 90); time.sleep(1); foto("takt")
+        runter("Schläge pro Minute"); t = finde("Schläge pro Minute")[0]; m = float(re.search(r"([\d,]+) Schläge", t).group(1).replace(",", "."))
+        if min(abs(m - 124), abs(m - 62)) > .05: raise RuntimeError("falsches Tempo: " + t)
+        if m < 100: tipp("Einstellen"); runter("Doppeltes Tempo"); tipp("Doppeltes Tempo")
+        wisch(.5, .66, .5, .82, 400); tipp("Takt aussetzen"); braucht("2 Takte,"); foto("takt_ausgesetzt"); tipp("Mit Klick anhören"); time.sleep(4); foto("takt_klick"); tipp("Stopp", muss=False, t=2); runter("Passt der Klick"); tipp("Passt der Klick"); time.sleep(1); wisch(.5, .82, .5, .66, 500); foto("takt_fein"); tipp("Film-Vorschau"); time.sleep(3); foto("takt_vorschau"); tipp("Film-Vorschau"); tipp("Format", True); tipp("Harter Schnitt"); film_holen("/tmp/takt.mp4")
+        run(f"cp /tmp/takt.mp4 '{OUT}/takt.mp4'"); w, o, z = schnitte("/tmp/takt.mp4"); p = 60 / 124; soll = [8 * p, 12 * p]; d = [min(abs(x - y) for y in o) * 1000 for x in w]; h = f"{t}; Schnitte {[round(x, 3) for x in w]}, erwartet {[round(x, 3) for x in soll]}, Abstand zum Schlag {[round(x, 1) for x in d]} ms, erster Schlag {o[0] * 1000:.0f} ms, Länge {z[-1]:.2f}"
+        if len(w) != 2 or max(abs(a - b) for a, b in zip(w, soll)) > .012: raise RuntimeError("Schnitte sitzen falsch: " + h)
+        if o[0] > .03: raise RuntimeError("erster Anschlag fehlt: " + h)
+        if max(d) > 8: raise RuntimeError("Ton und Bild liegen auseinander: " + h)
+        return h
+    @schritt("Film: Text, Titelkarte, Zeitlupe, Entwurf wieder öffnen")
+    def _():
+        videos_waehlen(2); tipp("Text", True); time.sleep(1); adb("input text Feuerinsel"); time.sleep(.5); foto("text_tastatur"); adb("input keyevent 4"); time.sleep(1); foto("text_blatt"); tipp("Ganzes Stück"); tipp("Übernehmen", True); time.sleep(1); foto("film_text"); tipp("Tempo", True); foto("film_tempo"); tipp("½×", True); time.sleep(1); braucht("½×")
+        tipp("Stück 2,"); time.sleep(1); tipp("Text", True); time.sleep(1); adb("input text Ende"); time.sleep(.5); adb("input keyevent 4"); time.sleep(1); tipp("Als eigene Titelkarte davor"); time.sleep(1.5); braucht("Stück 2 von 3"); foto("titelkarte"); time.sleep(2); tipp("Schließen", True); foto("film_behalten"); tipp("Als Entwurf behalten"); time.sleep(1.5); neu(); tipp("Alben", True); time.sleep(2); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); foto("entwuerfe"); l = [k for k in knoten() if "3 Stücke" in k[0] + k[1]]; tippen(l[0][2]); time.sleep(4)
+        braucht("Stück 1 von 3"); foto("entwurf_offen"); braucht("½×"); film_holen("/tmp/titel.mp4")
+        d = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/titel.mp4") or 0)
+        for i, t in enumerate((3, 17.5)): run(f"ffmpeg -y -loglevel error -ss {t} -i /tmp/titel.mp4 -frames:v 1 -vf scale=640:-1 '{OUT}/titel{i+1}.jpg'")
+        if abs(d - 27.5) > .4: raise RuntimeError(f"Länge {d}, erwartet 27,5 (16 + 3,5 + 8)")
+        return f"{d:.2f} s"
+    @schritt("Video beruhigen")
+    def _():
+        run(f"convert {HIER}/testbilder/berge.jpg -resize '1600x1200^' -gravity center -extent 1600x1200 /tmp/berg.png; ffmpeg -y -loglevel error -loop 1 -i /tmp/berg.png -t 3 -r 30 -vf \"crop=960:540:x='300+n*2+14*sin(n*1.9)+9*sin(n*0.83)':y='300+12*sin(n*2.3)+8*cos(n*1.1)'\" -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(-40)} /tmp/wackel.mp4; adb push /tmp/wackel.mp4 /sdcard/DCIM/Camera/wackel.mp4", 120); scan(); video1(); tipp("Bewegung", True); tipp("Sanft beruhigen"); foto("beruhigen"); tipp("Speichern", True); braucht("neues Video", 200); f = adb("ls /sdcard/DCIM/Camera/*ruhig*").split(); run(f"adb pull '{f[0]}' '{OUT}/ruhig.mp4'; cp /tmp/wackel.mp4 '{OUT}/wackel.mp4'"); l = re.findall(r"Ruck ([\d.E-]+) -> ([\d.E-]+)", adb("logcat -d -s piks:I"))
+        if not l or float(l[-1][1]) > float(l[-1][0]) * .15: raise RuntimeError(f"nicht ruhiger: {l}")
+        return f"Ruck {l[-1][0]} → {l[-1][1]}, " + run(f"ffprobe -v error -show_entries stream=duration,width,height -of csv=p=0 '{OUT}/ruhig.mp4'").strip()
+    @schritt("Störendes entfernen")
+    def _():
+        run(f"convert {HIER}/testbilder/see.jpg -resize 1500x -fill '#d02020' -draw 'circle 700,500 760,500' -quality 95 /tmp/fleck.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2012:06:06 12:00:00' /tmp/fleck.jpg"); adb("mkdir -p /sdcard/Pictures/Fleck"); run("adb push /tmp/fleck.jpg /sdcard/Pictures/Fleck/fleck.jpg"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Fleck"); tipp("Ordner Fleck"); time.sleep(1.5); tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Bearbeiten", True); time.sleep(3); tipp("Zeichnen", True); tipp("Entfernen", True); tipp("Dick", True); time.sleep(4); run("adb exec-out screencap -p > /tmp/punkt.png"); foto("entfernen_vorher"); x, y = roter_punkt("/tmp/punkt.png")
+        adb(f"input swipe {int(x-45)} {int(y)} {int(x+45)} {int(y)} 500"); braucht("Entfernt.", 60); foto("entfernen_nachher"); tipp("Rückgängig", True); time.sleep(5); run("adb exec-out screencap -p > /tmp/punkt.png"); roter_punkt("/tmp/punkt.png"); adb(f"input swipe {int(x-45)} {int(y)} {int(x+45)} {int(y)} 500"); time.sleep(1); braucht("Entfernt.", 60); time.sleep(4); tipp("Speichern", True); braucht("Teilen", 25); f = [q for q in adb("ls /sdcard/Pictures/Fleck").split() if "bearbeitet" in q]; run(f"adb pull /sdcard/Pictures/Fleck/{f[0]} '{OUT}/fleck.jpg'")
+        q = run(f"convert '{OUT}/fleck.jpg' -crop 110x110+645+445 +repage -resize 1x1! -format '%[fx:r-(g+b)/2]' info:"); m = run(f"identify -format '%w %h' '{OUT}/fleck.jpg'")
+        if float(q) > .45 or not m.startswith("1500"): raise RuntimeError(f"Fleck noch da: Rot {q}, {m}")
+        return f"Rot {q}, {m}"
+    @schritt("Drehen ohne Verlust: Foto mit und ohne Vermerk, Video")
+    def _():
+        run(f"rm -rf /tmp/dr; mkdir /tmp/dr; convert {HIER}/testbilder/berge.jpg -strip /tmp/dr/ohne.jpg; cp {HIER}/testbilder/see.jpg /tmp/dr/mit.jpg; exiftool -q -n -overwrite_original '-DateTimeOriginal=2012:07:07 12:00:00' -Orientation=6 -Make=Sony -GPSLatitude=48.1 -GPSLatitudeRef=N -GPSLongitude=11.5 -GPSLongitudeRef=E /tmp/dr/mit.jpg; ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=320x180:duration=2 -pix_fmt yuv420p -metadata creation_time=2012-07-07T10:00:00Z /tmp/dr/film.mp4"); adb("mkdir -p /sdcard/Pictures/Dreh"); run("adb push /tmp/dr/. /sdcard/Pictures/Dreh/"); scan()
+        def pix(f): return run(f"jpegtran -copy none {f} | md5sum") if f.endswith("jpg") else run(f"ffmpeg -loglevel error -i {f} -c copy -f md5 -")
+        neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Dreh"); tipp("Ordner Dreh"); time.sleep(1.5); foto("drehen_vorher"); k = next(x for x in knoten() if re.match(r"(Bild|Video) 1,", x[1])); b = k[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Alle", True); braucht("3 ausgewählt"); tipp("Mehr", True); time.sleep(.5); foto("mehr_blatt")
+        if not finde("Drehen ohne Verlust", t=2): wisch(.5, .85, .5, .6, 400)
+        tipp("Drehen ohne Verlust"); foto("drehen_blatt"); tipp("Nach rechts"); time.sleep(1.5); erlauben(); braucht("3 gedreht, ohne Verlust", 20); time.sleep(2); foto("drehen_nachher"); run("rm -rf /tmp/dn; adb pull /sdcard/Pictures/Dreh /tmp/dn"); o = {n: run(f"exiftool -s3 -n -Orientation /tmp/dn/{n}.jpg").strip() for n in ("mit", "ohne")}; v = run("ffprobe -v error -show_entries stream_side_data=rotation -of csv=p=0 /tmp/dn/film.mp4").strip(); g = run("exiftool -s3 -n -GPSLatitude /tmp/dn/mit.jpg").strip()
+        for n in ("mit.jpg", "ohne.jpg", "film.mp4"):
+            if pix(f"/tmp/dr/{n}") != pix(f"/tmp/dn/{n}"): raise RuntimeError("Bilddaten verändert: " + n)
+        if o != {"mit": "3", "ohne": "6"} or v not in ("-90", "270") or not g.startswith("48.1"): raise RuntimeError(f"Vermerk falsch: {o}, Video {v}, Ort {g}")
+        w = [z for z in adb("content query --uri content://media/external/images/media --projection _display_name:orientation").splitlines() if "=ohne.jpg" in z]
+        if not w or "orientation=90" not in w[0]: raise RuntimeError(f"Android kennt die neue Lage nicht: {w}")
+        return f"{o}, Video {v}, Bilddaten gleich"
     @schritt("Album als Paket weitergeben")
     def _():
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)

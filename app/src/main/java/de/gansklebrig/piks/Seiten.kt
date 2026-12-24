@@ -145,6 +145,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
                     if (Wolke.darfHochladen(c) && l.any { Wolke.stand(it) != true }) b.zeile(R.drawable.ic_hoch, "Nach OneDrive hochladen") { Wolke.hochladenStart(a, l.filter { Wolke.stand(it) != true }, Einst.an(c, "hoch_wlan", true)); ende() }
                     if (l.size in 2..CollageSeite.MAX) b.zeile(R.drawable.ic_bild, "Collage im goldenen Rahmen") { a.schichtAuf(CollageSeite(c, l, ende)) }
                     if (l.any { it.art == BILD }) b.zeile(R.drawable.ic_filter, "Look anwenden", "Eigener Look oder Filter, Originale bleiben") { Looks.anwenden(a, l, ende) }
+                    b.zeile(R.drawable.ic_drehen, "Drehen ohne Verlust") { Drehen.fragen(a, l, ende) }
                     b.zeile(R.drawable.ic_stift, "Umbenennen", if (l.size > 1) "Gemeinsamer Name mit Nummer" else "") { Aktionen.umbenennen(a, l, ende) }
                     b.zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, l, ende) }; b.dazu(c.zeile(R.drawable.ic_info, "Zusammen " + bytes(l.sumOf { it.groesse }))); b.zeigen() }
             }
@@ -233,11 +234,11 @@ abstract class Sammelseite(c: Context, private val ueber: String) : FrameLayout(
 class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
     init { kopf.addView(c.symbol(R.drawable.ic_plus, "Neues Album", Stil.GOLD) { neuesAlbum(c.act) }) }
     override fun sammeln(): Pair<String, () -> Unit> {
-        val fav = Lager.favoriten(); val al = Lager.alben.map { it to Lager.albumBilder(it) }; val or = Ordner.baum(Lager.alle); val tr = Lager.db.rawQuery("SELECT COUNT(*) FROM tresor", null).use { it.moveToFirst(); it.getInt(0) }
-        val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$tr"
-        return k to { bauen(fav, al, or, tr) }
+        val fav = Lager.favoriten(); val al = Lager.alben.map { it to Lager.albumBilder(it) }; val or = Ordner.baum(Lager.alle); val tr = Lager.db.rawQuery("SELECT COUNT(*) FROM tresor", null).use { it.moveToFirst(); it.getInt(0) }; val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
+        val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$tr|$fi"
+        return k to { bauen(fav, al, or, tr, fi) }
     }
-    private fun bauen(fav: List<Medium>, al: List<Pair<Album, List<Medium>>>, or: List<Ordner>, tr: Int) {
+    private fun bauen(fav: List<Medium>, al: List<Pair<Album, List<Medium>>>, or: List<Ordner>, tr: Int, fi: Int) {
         val c = context; val a = c.act; fun n(i: Int) = if (Stil.b) (if (i == 1) "1 Bild" else "${zahl(i)} Bilder") else zahl(i)
         val favTun = { a.schichtAuf(RasterSeite(c, "Favoriten", { Lager.favoriten() })) }
         if (Stil.b) inhalt.addView(Wand(c).apply { addView(Kachel(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }); al.forEach { (x, l) -> addView(Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }) } })
@@ -246,6 +247,7 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
             if (al.isNotEmpty()) inhalt.addView(gitter(2, al.map { (x, l) -> Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }.apply { verhaeltnis = 1.5f } }))
         }
         if (al.isEmpty()) inhalt.addView(c.zeile(R.drawable.ic_plus, "Erstes Album anlegen", "Bilder bleiben, wo sie sind; ein Album sammelt sie nur") { neuesAlbum(a) })
+        if (fi > 0) inhalt.addView(c.zeile(R.drawable.ic_film, "Angefangene Filme", "Weiter schneiden, wo du aufgehört hast", zahl(fi)) { a.schichtAuf(EntwurfSeite(c)) })
         inhalt.addView(c.bereich("Ordner"))
         or.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { a.schichtAuf(OrdnerSeite(c, o)) }) }
         inhalt.addView(c.bereich("Platz schaffen"))
