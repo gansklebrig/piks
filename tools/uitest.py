@@ -529,7 +529,7 @@ def main():
         return h
     @schritt("Bedienung: Rückgängig, Wiederholen, Umordnen, Ansehen")
     def _():
-        for i, (f, d) in enumerate((("0xD02020", 3), ("0x20A020", 4), ("0xD0D0D0", 5))): farbvideo(f"takt9{i}", f, d, -100 - i)
+        for i, (f, d) in enumerate((("0xD02020", 3), ("0x20A020", 4), ("0xD0D0D0", 16))): farbvideo(f"takt9{i}", f, d, -100 - i)
         scan(); videos_waehlen(3); foto("film_pfeile"); braucht("Länge 3,0 s"); tipp("Entfernen", True); braucht("von 2:"); tipp("Rückgängig", True); braucht("von 3:"); tipp("Wiederholen", True); braucht("von 2:"); tipp("Rückgängig", True); braucht("Stück 1 von 3:"); braucht("Länge 3,0 s")
         a = finde("Stück 1,")[2]; b = finde("Stück 3,")[2]; y = (a[1] + a[3]) // 2; x = [(k[0] + k[2]) // 2 for k in (a, b)]
         adb(f"input draganddrop {x[0]} {y} {x[1] + 20} {y} 1500"); time.sleep(1.5); foto("film_umgeordnet"); braucht("Stück 3 von 3:"); braucht("Länge 3,0 s"); tipp("Stück 1,"); braucht("Länge 4,0 s"); tipp("Rückgängig", True); braucht("Länge 3,0 s"); tipp("Schließen", True); time.sleep(1); tipp("Verwerfen", muss=False, t=3)
@@ -547,7 +547,7 @@ def main():
         adb("mkdir -p /sdcard/Pictures/Halte"); run(f"for n in 1 2; do convert {HIER}/testbilder/$([ $n = 1 ] && echo see || echo berge).jpg -resize 900x /tmp/halte$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2012:03:0'$n' 12:00:00' /tmp/halte$n.jpg; adb push /tmp/halte$n.jpg /sdcard/Pictures/Halte/halte$n.jpg; done"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Halte"); halte("Ordner Halte"); foto("halten_ordner"); tipp("Umbenennen", True); time.sleep(1); adb("input text Gipfel"); tipp("Umbenennen", True); time.sleep(1.5); erlauben(); time.sleep(3); l = adb("ls /sdcard/Pictures/Gipfel").split()
         if sorted(l) != ["halte1.jpg", "halte2.jpg"]: raise RuntimeError(f"Ordner nicht umbenannt: {l}")
         braucht("Ordner Gipfel"); halte("Ordner Gipfel"); tipp("Titelbild wählen"); time.sleep(1.5); tipp("Bild 2,"); time.sleep(2); foto("titelbild"); halte("Ordner Gipfel"); braucht("wieder automatisch"); zurueck()
-        tipp("Personen & Dinge", True); time.sleep(2.5); runter("See,"); halte("See,"); foto("halten_ding"); tipp("Als Album behalten"); time.sleep(1); adb("input text Seen"); tipp("Anlegen", True); time.sleep(2); tipp("Alben", True); time.sleep(2); halte("Seen,"); foto("halten_album"); tipp("Umbenennen", True); time.sleep(1); adb("input text Wasser"); tipp("Umbenennen", True); time.sleep(1.5); braucht("Wasser,"); return "Ordner, Titelbild, Ding, Album"
+        tipp("Personen & Dinge", True); time.sleep(2.5); runter("See,"); halte("See,"); foto("halten_ding"); tipp("Als Album behalten"); time.sleep(1); adb("input text Seen"); tipp("Anlegen", True); time.sleep(2); tipp("Alben", True); time.sleep(2); wisch(.5, .3, .5, .85, 300); wisch(.5, .3, .5, .85, 300); runter("Seen,"); halte("Seen,"); foto("halten_album"); tipp("Umbenennen", True); time.sleep(1); adb("input text Wasser"); tipp("Umbenennen", True); time.sleep(2); wisch(.5, .3, .5, .85, 300); runter("Wasser,"); return "Ordner, Titelbild, Ding, Album"
     @schritt("Album als Paket weitergeben")
     def _():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
