@@ -37,10 +37,13 @@ class Blaetterer(c: Context) : ViewGroup(c) {
     private fun setze(v: Float) { lage = v.coerceIn(0f, childCount - 1f); for (i in 0 until childCount) { val k = getChildAt(i); k.translationX = (i - lage) * width; k.visibility = if (Math.abs(i - lage) < 1f) VISIBLE else INVISIBLE }; bewegt?.invoke(lage) }
     fun gehe(s: Int, sofort: Boolean = false) { val n = s.coerceIn(0, childCount - 1); seite = n; gelandet?.invoke(n); if (sofort || width == 0) { setze(n.toFloat()); return }; val a = (lage * 1000).toInt(); roller.startScroll(a, 0, n * 1000 - a, 0, 300); postInvalidateOnAnimation() }
     override fun computeScroll() { if (!zieht && roller.computeScrollOffset()) { setze(roller.currX / 1000f); postInvalidateOnAnimation() } }
+    /** Liegt der Finger auf einer Leiste, die selbst quer rollt (Personen, Rückblick …)? Dann gehört das Wischen ihr, nicht dem Seitenwechsel. */
+    private fun aufLeiste(v: View?, x: Float, y: Float): Boolean { if (v !is ViewGroup || v.visibility != VISIBLE) return false; if (v is HorizontalScrollView) return v.canScrollHorizontally(1) || v.canScrollHorizontally(-1)
+        for (i in v.childCount - 1 downTo 0) { val k = v.getChildAt(i); val a = x + v.scrollX - k.left; val b = y + v.scrollY - k.top; if (k.visibility == VISIBLE && a >= 0 && b >= 0 && a < k.width && b < k.height && aufLeiste(k, a, b)) return true }; return false }
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         if (gesperrt) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; zieht = !roller.isFinished && Math.abs(lage - seite) > .02f; nie = false; roller.forceFinished(true); l0 = lage; vt?.recycle(); vt = VelocityTracker.obtain(); vt!!.addMovement(e); return zieht }
+            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; zieht = !roller.isFinished && Math.abs(lage - seite) > .02f; nie = !zieht && aufLeiste(getChildAt(seite), e.x, e.y); roller.forceFinished(true); l0 = lage; vt?.recycle(); vt = VelocityTracker.obtain(); vt!!.addMovement(e); return zieht }
             MotionEvent.ACTION_POINTER_DOWN -> nie = true
             MotionEvent.ACTION_MOVE -> { vt?.addMovement(e); val dx = e.x - x0; val dy = e.y - y0; if (!zieht && !nie) { if (Math.abs(dy) > slop) nie = true else if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) { zieht = true; x0 += if (dx > 0) slop else -slop; l0 = lage; setze(l0 - (e.x - x0) / width); return true } } }
         }
@@ -61,7 +64,7 @@ class Fussleiste(c: Context, private val worte: List<String>, private val tun: (
     var lage = 0f; set(v) { field = v; for (i in 0 until childCount) (getChildAt(i) as TextView).setTextColor(misch(Stil.GOLD, Stil.MATT, Math.abs(i - v).coerceIn(0f, 1f))); invalidate() }
     private val p = Paint()
     init { setBackgroundColor(Stil.grund); isClickable = true; setWillNotDraw(false); setPadding(0, 0, 0, Rand.unten)
-        worte.forEachIndexed { i, w -> addView(c.text(w, 15.5f, Stil.MATT, 500).apply { gravity = Gravity.CENTER; background = welle(); setOnClickListener { tun(i) } }, lin(0, c.dp(60), ANTEIL[i])) }; lage = 0f }
+        worte.forEachIndexed { i, w -> addView(c.text(w.replace(' ', '\u00A0'), 15.5f, Stil.MATT, 500).apply { contentDescription = w; gravity = Gravity.CENTER; background = welle(); setPadding(dp(2), 0, dp(2), 0); maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(9, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP); setOnClickListener { tun(i) } }, lin(0, c.dp(60), ANTEIL[i])) }; lage = 0f }
     override fun onDraw(cv: Canvas) { p.color = Stil.LINIE; cv.drawRect(0f, 0f, width.toFloat(), 1f, p); if (childCount < 2 || width == 0) return
         val i = lage.toInt().coerceIn(0, childCount - 2); val t = lage - i; val a = getChildAt(i); val b = getChildAt(i + 1); val m = (a.left + a.right) / 2f * (1 - t) + (b.left + b.right) / 2f * t; val h = dpf(22f); p.color = Stil.GOLD; cv.drawRect(m - h, 0f, m + h, dpf(2f), p) }
     private companion object { val ANTEIL = floatArrayOf(1f, .95f, 1.75f, 1.2f) }
@@ -252,8 +255,7 @@ abstract class Sammelseite(c: Context, private val ueber: String) : FrameLayout(
     /** Waagrechte Leisten nach ihrer Überschrift */
     private fun leisten(): Map<String, HorizontalScrollView> { val m = HashMap<String, HorizontalScrollView>(); var n = ""; for (i in 0 until inhalt.childCount) { val v = inhalt.getChildAt(i); if (v is HorizontalScrollView) m[n] = v else ((v as? LinearLayout)?.getChildAt(0) as? android.widget.TextView)?.let { n = it.text.toString() } }; return m }
     protected fun gitter(n: Int, k: List<View>, luecke: Int = 12): LinearLayout = context.spalte().apply { setPadding(dp(20), dp(4), dp(20) - dp(luecke), 0); k.chunked(n).forEach { z -> addView(LinearLayout(context).apply { z.forEach { addView(it, lin(0, INHALT, 1f).apply { marginEnd = dp(luecke); bottomMargin = dp(8) }) }; repeat(n - z.size) { addView(View(context), lin(0, 1, 1f).apply { marginEnd = dp(luecke) }) } }) } }
-    protected fun quer(k: List<View>, b: Int): View = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(context).apply { setPadding(dp(16), dp(4), dp(16), 0); k.forEach { addView(it, LinearLayout.LayoutParams(dp(b), INHALT).apply { setMargins(dp(4), 0, dp(6), 0) }) } })
-        setOnTouchListener { v, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN && (v as HorizontalScrollView).getChildAt(0).width > v.width) v.parent.requestDisallowInterceptTouchEvent(true); false } }
+    protected fun quer(k: List<View>, b: Int): View = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(context).apply { setPadding(dp(16), dp(4), dp(16), 0); k.forEach { addView(it, LinearLayout.LayoutParams(dp(b), INHALT).apply { setMargins(dp(4), 0, dp(6), 0) }) } }) }
 }
 
 class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {

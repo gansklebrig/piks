@@ -239,8 +239,8 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
 
     // ---------- Werkzeuge ----------
     private fun zeigeTeil(t: Int) {
-        merkenBald(); teil = t; val c = context; reiter.removeAllViews(); unten.removeAllViews(); info = null; taktBild = null
-        fun r(n: Int, res: Int, w: String) = reiter.addView(c.symbolText(res, w, if (teil == n) Stil.GOLD else Stil.TEXT) { if (n != 3) klickAus(); zeigeTeil(n) }, lin(0, INHALT, 1f))
+        merkenBald(); val gleich = teil == t && reiter.childCount > 0; teil = t; val c = context; if (!gleich) reiter.removeAllViews(); unten.removeAllViews(); info = null; taktBild = null
+        fun r(n: Int, res: Int, w: String) { if (!gleich) reiter.addView(c.symbolText(res, w, if (teil == n) Stil.GOLD else Stil.TEXT) { if (n != 3) klickAus(); zeigeTeil(n) }, lin(0, INHALT, 1f)) }   // gleicher Reiter: Tasten stehen lassen, sonst geht ein Tipp genau beim Stückwechsel verloren
         r(0, R.drawable.ic_schere, "Schnitt"); r(1, R.drawable.ic_ton, "Musik"); r(3, R.drawable.ic_takt, "Takt"); r(2, R.drawable.ic_schneiden, "Format")
         when (t) { 0 -> schnitt(); 1 -> musik(); 2 -> format(); 3 -> taktTeil() }
     }
