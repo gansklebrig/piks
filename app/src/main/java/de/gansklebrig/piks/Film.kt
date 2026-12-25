@@ -286,7 +286,13 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         val c = context; val a = c.act; val mu = plan.musik
         unten.addView(c.zeile(R.drawable.ic_ton, mu?.name?.substringBeforeLast('.') ?: "Musik wählen", if (mu == null) "Aus der Musik auf dem Handy" else "Antippen wählt ein anderes Stück", if (mu == null) "" else dauer(mu.dauer)) { musikWaehlen() })
         if (mu != null) {
-            unten.addView(c.schieber("Musik beginnt bei ${zehntel(plan.musikAbUs / 1000)}", plan.musikAb.toFloat() / maxOf(1, mu.dauer), "Anfang der Musik") { v, los, t -> plan.dropWeg(); anfangSetzen((v * maxOf(0, mu.dauer - 2000)).toLong()); t.text = "Musik beginnt bei ${zehntel(plan.musikAbUs / 1000)}" + if (plan.getaktet) ", auf dem Schlag" else ""; if (los) { reinhoeren(); hinweis() } })
+            fun wo() = "Musik beginnt bei ${zehntel(plan.musikAbUs / 1000)}" + if (plan.getaktet) ", auf dem Schlag" else ""
+            val t = c.text(wo(), 14.5f, Stil.MATT).apply { setPadding(dp(20), dp(4), dp(20), dp(4)) }
+            fun stelle() = Stelle(mu.dauer, plan.dauer, plan.musikAbUs / 1000, 0, 0, 0, 0, false)
+            val band = LiedBand(c, { Musik(mu, plan.musikAbUs / 1000) }, { stelle() }, { ms, los -> plan.dropWeg(); anfangSetzen(ms.coerceAtMost(maxOf(0, mu.dauer - 2000))); t.text = wo(); if (los) { reinhoeren(); hinweis() } }, null)
+            unten.addView(band, lin(VOLL, dp(104)).apply { setMargins(dp(20), dp(2), dp(20), 0) }); unten.addView(t)
+            unten.addView(c.chips(listOf("Von vorn", "Stärkste Stelle", "Schluss des Lieds"), -1) { val h = Wellen.da(mu); if (it == 1 && h == null) { Meldung.zeigen(a, if (Wellen.zuLang(mu)) "Für diese Suche ist das Lied zu lang. Schieb es von Hand an die richtige Stelle." else "Piks hört sich das Lied noch an. Einen Moment."); return@chips }
+                plan.dropWeg(); anfangSetzen(when (it) { 0 -> 0L; 1 -> Stelle.staerkste(h!!.voll, h.alles, h.takt, minOf(plan.dauer, mu.dauer)); else -> maxOf(0, mu.dauer - plan.dauer) }.coerceAtMost(maxOf(0, mu.dauer - 2000))); t.text = wo(); band.invalidate(); reinhoeren(); hinweis() })
             if (!plan.getaktet) { unten.addView(LinearLayout(c).apply { setPadding(dp(10), 0, dp(10), 0); for ((w, d) in listOf("−1 s" to -1000L, "−0,1 s" to -100L, "+0,1 s" to 100L, "+1 s" to 1000L)) addView(c.text(w, 14f, Stil.GOLD, 500).apply { gravity = Gravity.CENTER; minHeight = dp(44); background = welle(); setOnClickListener { plan.dropWeg(); anfangSetzen((plan.musikAb + d).coerceIn(0, maxOf(0, mu.dauer - 2000))); zeigeTeil(1); reinhoeren() } }, lin(0, INHALT, 1f)) })
                 unten.addView(c.text("Die Musik läuft frei unter deinen Schnitten. Im Takt schneiden kannst du unter „Takt“.", 13.5f, Stil.MATT).apply { setPadding(dp(20), dp(2), dp(20), dp(4)) }) }
             unten.addView(c.schieber("Lautstärke der Musik", plan.musikLaut, "Lautstärke der Musik") { v, _, _ -> plan.musikLaut = v; runCatching { mp?.setVolume(v, v) } })
@@ -414,11 +420,11 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     /** Niemand wartet mehr auf dieses Lied – auch der Autoschnitt nicht */
     private fun autoAus() { wartet.clear(); autoLaeuft = false; sichern.alpha = 1f }
     private fun hoeren(danach: () -> Unit) {
-        val m = plan.musik ?: return; if (huelle != null) { danach(); return }; wartet += danach; if (hoertZu) return; hoertZu = true; val app = context.applicationContext
+        val m = plan.musik ?: return; if (huelle == null) huelle = Wellen.da(m); if (huelle != null) { danach(); return }; wartet += danach; if (hoertZu) return; hoertZu = true; val app = context.applicationContext
         Thread { val e = runCatching { Rechnet.mit("Piks hört sich das Lied an") { l -> val t = FilmTon.mono(app, m, { l.stand(it * .9f) }) { weg || plan.musik !== m }; Takt.huelle(t) } }; e.exceptionOrNull()?.let { android.util.Log.w("piks", "Takt", it) }
             haupt.post { hoertZu = false; if (weg) return@post; val w = ArrayList(wartet); wartet.clear()
                 if (plan.musik !== m) { w.forEach { hoeren(it) }; return@post }
-                huelle = e.getOrNull(); if (huelle != null) { w.forEach { it() }; return@post }
+                huelle = e.getOrNull(); huelle?.let { Wellen.merken(m, it) }; if (huelle != null) { w.forEach { it() }; return@post }
                 autoAus(); if (plan.roh == null) plan.imTakt = false; markieren(); zeigeTeil(teil); Meldung.zeigen(context.act, "Dieses Lied ließ sich nicht untersuchen. Ohne Takt kannst du es trotzdem benutzen.", ms = 7000) } }.start()
     }
     private fun taktAn() {

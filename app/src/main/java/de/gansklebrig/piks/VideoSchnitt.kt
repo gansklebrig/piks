@@ -26,7 +26,8 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private val flaeche = TextureView(c); private val band = Band(c)
     private var sp: MediaPlayer? = null; private var bereit = false; private var schirm: Surface? = null; private var schau: VideoSchau? = null
     private val farbe = Farbe(); private val tafel = FarbTafel(c, farbe) { los -> schau?.faerben(farbe); if (los) merken() }; private val unten = c.spalte(); private val reiter = LinearLayout(c); private var teil = 0
-    private var dreh = 0; private var von = 0f; private var bis = 1f; private var laeuft = false; private var tempo = 1f; private var ruhig = 0; private var musik: Musik? = null; private var mp: MediaPlayer? = null; private var mpFuer = 0L
+    private var dreh = 0; private var von = 0f; private var bis = 1f; private var laeuft = false; private var tempo = 1f; private var ruhig = 0; private var musik: Musik? = null; private val begleiter = Begleiter(c.applicationContext); private var frischGestellt = false
+    private val lauf = Bildlauf({ sp }, { bereit }, { s -> s.start(); if (tempo != 1f || stumm || musik != null) { stumm = true; tempoSetzen() } }) { sp?.release(); sp = null; bereit = false; if (schirm != null) start() }
     private class Stand(val f: Farbe, val dreh: Int, val von: Float, val bis: Float, val tempo: Float, val ruhig: Int, val musik: Musik?)
     private val verlauf = Verlauf({ "$dreh/$von/$bis/$tempo/$ruhig/${musik?.schluessel}/" + farbe.schluessel() }, { Stand(farbe.kopie(), dreh, von, bis, tempo, ruhig, musik) }, { !schreibt }) { s -> stellen(s) }
     private val info = c.text("", 15f, Stil.MATT); private val sichern = c.text("Speichern", 16f, Stil.GOLD, 600)
@@ -86,10 +87,8 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private fun tempoSetzen() { val s = sp ?: return; runCatching { s.playbackParams = android.media.PlaybackParams().setSpeed(tempo).setAudioFallbackMode(android.media.PlaybackParams.AUDIO_FALLBACK_MODE_MUTE) }; val v = if (tempo == 1f) musik?.ton ?: 1f else 0f; s.setVolume(v, v) }
     /** Ein Lied frei darunterlegen: keine Takt-Automatik, die Stelle bestimmt der Nutzer. Gerechnet wird erst beim Speichern. */
     private fun musikDazu() { if (schreibt) return; if (laeuft) wechseln(); val a = context.act
-        a.schichtAuf(MusikSeite(context, m, musik, (von * m.dauer).toLong(), (bis * m.dauer).toLong()) { u -> musik = u; mp?.release(); mp = null; merken(); zeigeTeil(teil) }) }
-    private fun musikMit(hart: Boolean) { val u = musik ?: return; val s = sp ?: return; val im = ((s.currentPosition - von * m.dauer) / tempo).toLong(); val z = u.ab + im - u.ein; if (!laeuft || im < u.ein || z >= u.m.dauer - 200) { runCatching { if (mp?.isPlaying == true) mp?.pause() }; return }
-        if (mp == null || mpFuer != u.m.id) { mp?.release(); mp = runCatching { MediaPlayer().apply { setDataSource(context, u.m.uri); prepare(); setVolume(u.laut, u.laut) } }.getOrNull(); mpFuer = u.m.id }
-        val p = mp ?: return; if (!p.isPlaying) { p.seekTo(z, MediaPlayer.SEEK_CLOSEST); p.start() } else if (hart || Math.abs(p.currentPosition - z) > 400) p.seekTo(z, MediaPlayer.SEEK_CLOSEST) }
+        a.schichtAuf(MusikSeite(context, m, musik, (von * m.dauer).toLong(), (bis * m.dauer).toLong()) { u -> musik = u; begleiter.weg(); merken(); zeigeTeil(teil) }) }
+    private fun musikMit() { val u = musik ?: return; val s = sp ?: return; begleiter.mit(u, ((s.currentPosition - von * m.dauer) / tempo).toLong(), ((bis - von) * m.dauer / tempo).toLong(), frischGestellt); frischGestellt = false }
     /** Das Video in Schnipsel zerlegen; weiter geht es im Film mit Musik und Takt */
     private fun cuts() { if (schreibt) return; if (laeuft) wechseln(); val a = context.act; val geaendert = !farbe.leer || tempo != 1f || ruhig > 0 || dreh != 0 || musik != null
         a.schichtAuf(CutSeite(context, m, (von * m.dauer).toLong(), (bis * m.dauer).toLong()) { l -> if (!geaendert) a.schichtAb(this, false); a.schichtAuf(FilmSeite(a, emptyList(), stuecke = l.map { t -> Clip(m).also { it.von = t.von; it.bis = t.bis } })); if (geaendert) Meldung.zeigen(a, "Licht, Farbe, Drehung und Musik kommen nicht mit in den Film. Speichere das Video dafür erst und schneide dann.", ms = 8000) }) }
@@ -99,8 +98,8 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
         if (b - v > 20_000_000) Blatt(context).titel("Wie lang soll die Spur sein?", "Bei langen Ausschnitten legt sich oft zu viel übereinander. Die goldenen Griffe unter „Kürzen“ legen fest, wo sie beginnt.").zeile(R.drawable.ic_spur, "3 Sekunden ab dem linken Griff") { los(v + 3_000_000) }.zeile(R.drawable.ic_spur, "10 Sekunden ab dem linken Griff") { los(v + 10_000_000) }.zeile(R.drawable.ic_spur, "Ganzer Ausschnitt", dauer((b - v) / 1000)) { los(b) }.zeigen() else los(b)
     }
     private fun start() {
-        sp = MediaPlayer().apply { setSurface(schirm); setOnPreparedListener { bereit = true; it.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST) }
-            setVolume(1f, 1f); setOnErrorListener { _, _, _ -> Meldung.zeigen(context.act, "Dieses Video lässt sich nicht öffnen."); true }; runCatching { setDataSource(context, m.uri); prepareAsync() } }
+        sp = MediaPlayer().apply { setSurface(schirm); setOnPreparedListener { bereit = true; if (!lauf.bereit()) it.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { if (laeuft) lauf.angekommen() }; setOnCompletionListener { lauf.durch() }
+            setVolume(1f, 1f); setOnErrorListener { _, w, x -> bereit = false; if (!lauf.fehler(w, x)) { laufen(false); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht öffnen.") }; true }; runCatching { setDataSource(context, m.uri); prepareAsync() } }
     }
     private fun passen() {
         val k = flaeche.parent as? View ?: return; if (k.width == 0 || m.breite == 0 || m.hoehe == 0) return
@@ -109,16 +108,16 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
         flaeche.rotation = dreh.toFloat()
     }
     private fun zeiten() { info.text = "${dauer((von * m.dauer).toLong())} bis ${dauer((bis * m.dauer).toLong())}, Länge ${dauer(((bis - von) * m.dauer).toLong())}" }
-    private val takt = object : Runnable { override fun run() { val s = sp ?: return; if (!laeuft || !bereit) return; val p = s.currentPosition.toFloat() / maxOf(1, m.dauer); band.stelle = p; band.invalidate(); musikMit(false); if (p >= bis - .001f || !s.isPlaying) { s.pause(); s.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST); band.stelle = von; band.invalidate(); laufen(false) } else haupt.postDelayed(this, 40) } }
-    private fun laufen(an: Boolean) { laeuft = an; if (!an) runCatching { mp?.pause() }; (spiel.getChildAt(0) as android.widget.ImageView).setImageResource(if (an) R.drawable.ic_pause else R.drawable.ic_play); (spiel.getChildAt(1) as android.widget.TextView).text = if (an) "Pause" else "Abspielen" }
-    private fun wechseln() { val s = sp ?: return; if (!bereit) return; if (laeuft) { s.pause(); laufen(false) } else { if (band.stelle < von || band.stelle >= bis - .01f) s.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST); s.start(); if (tempo != 1f || stumm || musik != null) { stumm = true; tempoSetzen() }; laufen(true); haupt.postDelayed(takt, 80) } }
+    private val takt = object : Runnable { override fun run() { if (!laeuft) return; val s = sp; if (s == null || !bereit || !lauf.laeuft()) { begleiter.still(); haupt.postDelayed(this, 40); return }; val p = s.currentPosition.toFloat() / maxOf(1, m.dauer); val zuEnde = p >= bis - .001f || lauf.ende; if (!zuEnde) { band.stelle = p; band.invalidate(); musikMit() }; if (zuEnde) { s.pause(); s.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST); band.stelle = von; band.invalidate(); laufen(false) } else haupt.postDelayed(this, 40) } }
+    private fun laufen(an: Boolean) { laeuft = an; if (!an) { lauf.halt(); begleiter.still() }; (spiel.getChildAt(0) as android.widget.ImageView).setImageResource(if (an) R.drawable.ic_pause else R.drawable.ic_play); (spiel.getChildAt(1) as android.widget.TextView).text = if (an) "Pause" else "Abspielen" }
+    private fun wechseln() { if (laeuft) { runCatching { sp?.pause() }; laufen(false) } else { laufen(true); frischGestellt = true; lauf.los(((if (band.stelle < von || band.stelle >= bis - .01f) von else band.stelle) * m.dauer).toLong()); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 80) } }
     private var ab = false; private var stumm = false
     override fun zurueck(): Boolean {
         if (schreibt) { Blatt(context).titel("Speichern abbrechen?", "Das Original ist unverändert.").knoepfe("Abbrechen", "Weiter speichern") { ab = true }.zeigen(); return true }
         if (!farbe.leer || tempo != 1f || ruhig > 0 || musik != null) Blatt(context).titel("Änderungen verwerfen?").knoepfe("Verwerfen", "Weiter bearbeiten") { zu() }.zeigen() else zu(); return true
     }
     private fun zu() = context.act.schichtAb(this, true)
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null; mp?.release(); mp = null; bereit = false; schau?.ende(); schau = null }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null; begleiter.weg(); bereit = false; schau?.ende(); schau = null }
 
     private fun einzelbild() {
         val us = (band.stelle * m.dauer * 1000).toLong(); val a = context.act; val f0 = farbe.kopie()

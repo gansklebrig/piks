@@ -189,7 +189,7 @@ def hart():
     """harte Schnitte, kein Auf- und Abblenden: dann lässt sich der Film auf das Bild genau messen"""
     tipp("Effekte", True); tipp("Hart", True); runter("Film weich beginnen"); tipp("Film weich beginnen")
 def film_holen(ziel):
-    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); ende = time.time() + 300; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
+    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); erlauben(); ende = time.time() + 300; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
     while not f and time.time() < ende: time.sleep(2); f = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x.startswith("Film_") and x not in alt]
     if not f: raise RuntimeError("Film nicht gespeichert")
     time.sleep(1); run(f"adb pull '/sdcard/Movies/Piks/{f[0]}' {ziel}", 120)
@@ -532,10 +532,11 @@ def main():
     def _():
         run("ffmpeg -y -loglevel error -f lavfi -i anoisesrc=color=pink:duration=40:seed=5:amplitude=0.5 -c:a libmp3lame -b:a 192k -metadata title=Freilied /tmp/Freilied.mp3; adb push /tmp/Freilied.mp3 /sdcard/Music/Freilied.mp3"); farbvideo("freivideo", "gold", 8, -300); scan(); hier = "/sdcard/DCIM/Camera"
         def bis_mehr(): neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte()
-        bis_mehr(); tipp("Mehr", True); time.sleep(1); foto("mehr_video"); tipp("Musik dazu"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Freilied"); braucht("Das Lied beginnt bei 0:00,0"); time.sleep(2); foto("musik_seite")
-        for w, n in (("Lied ab +1 s", 3), ("Lied ab +0,1 s", 2), ("Einsatz +1 s", 2)):
+        bis_mehr(); tipp("Mehr", True); time.sleep(1); foto("mehr_video"); tipp("Musik dazu"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Freilied"); braucht("Zu hören: 0:00,0 bis 0:08,0"); time.sleep(9); foto("musik_seite")
+        for ziel, w, n in (("Anfang im Lied", "+1 s", 3), ("Anfang im Lied", "+0,1 s", 2), ("Einsatz im Video", "+1 s", 2)):
+            tipp(ziel, True)
             for _ in range(n): tipp(w, True)
-        braucht("beginnt bei 0:03,2"); braucht("Video ein bei 0:02,0"); foto("musik_gelegt"); tipp("Rückgängig", True); braucht("Video ein bei 0:01,0"); tipp("Wiederholen", True); braucht("Video ein bei 0:02,0")
+        braucht("Zu hören: 0:03,2 bis 0:09,2"); braucht("Video bei 0:02,0 ein"); foto("musik_gelegt"); tipp("Rückgängig", True); braucht("Video bei 0:01,0 ein"); tipp("Wiederholen", True); braucht("Video bei 0:02,0 ein")
         tipp("Speichern", True); time.sleep(1.5); erlauben(); time.sleep(12); foto("musik_fertig"); f = [x for x in adb(f"ls {hier}").split() if x.startswith("freivideo_Musik")]
         if not f: raise RuntimeError("kein Video mit Musik gespeichert")
         run(f"adb pull {hier}/{f[0]} /tmp/mitmusik.mp4"); a = mono("/tmp/mitmusik.mp4"); l = mono("/tmp/Freilied.mp3"); import numpy as np
@@ -544,7 +545,7 @@ def main():
         if abs(wo - 3.4) > .06 or gut < .8: raise RuntimeError(f"falsche Stelle im Lied: {wo:.3f} s statt 3.4, Ähnlichkeit {gut:.2f}")
         if bild_("/tmp/mitmusik.mp4") != bild_("/tmp/freivideo.mp4"): raise RuntimeError("Bildspur wurde verändert")
         # Im Videoschnitt: Musik plus neu berechnetes Bild, währenddessen steht der Balken da
-        run("ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30:duration=25 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=" + vor(-330) + " /tmp/balken.mp4; adb push /tmp/balken.mp4 /sdcard/DCIM/Camera/balken.mp4"); scan(); bis_mehr(); tipp("Bearbeiten", True); time.sleep(3); foto("schnitt_musik"); tipp("Musik", True); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Freilied"); braucht("Das Lied beginnt bei"); tipp("Übernehmen", True); time.sleep(1); filterwahl("Schwarzweiß"); tipp("Speichern", True); time.sleep(1.5); foto("balken")
+        run("ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30:duration=25 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=" + vor(-330) + " /tmp/balken.mp4; adb push /tmp/balken.mp4 /sdcard/DCIM/Camera/balken.mp4"); scan(); bis_mehr(); tipp("Bearbeiten", True); time.sleep(3); foto("schnitt_musik"); tipp("Musik", True); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Freilied"); braucht("Zu hören: 0:00,0"); tipp("Übernehmen", True); time.sleep(1); filterwahl("Schwarzweiß"); tipp("Speichern", True); time.sleep(1.5); foto("balken")
         if not schild(): raise RuntimeError("kein Fortschrittsbalken")
         time.sleep(3); foto("balken2"); ende = time.time() + 200; f = []
         while time.time() < ende and not f: time.sleep(3); f = [x for x in adb(f"ls {hier}").split() if x.startswith("balken_")]
@@ -555,6 +556,46 @@ def main():
         foto("balken_weg")
         if schild(): raise RuntimeError("Balken bleibt stehen")
         adb(f"rm -f {hier}/balken*.mp4 {hier}/freivideo*.mp4"); scan(); return f"Einsatz genau, Stelle im Lied {wo:.3f}"
+    @schritt("Musik von Hand: Ausschnitt, Länge, Wiederholen, Vorschau nach dem Ende")
+    def _():
+        import numpy as np
+        hier = "/sdcard/DCIM/Camera"; adb(f"rm -f {hier}/balken*.mp4 {hier}/freivideo*.mp4"); farbvideo("legvideo", "gold", 8, -400)
+        # mit Originalton, der etwas kürzer ist als das Bild: so sehen echte Handyvideos aus
+        run(f"ffmpeg -y -loglevel error -i /tmp/legvideo.mp4 -f lavfi -t 7.9 -i sine=frequency=500 -c:v copy -c:a aac -metadata creation_time={vor(-400)} /tmp/legvideo2.mp4; adb shell rm {hier}/legvideo.mp4; adb push /tmp/legvideo2.mp4 {hier}/legvideo2.mp4; ffmpeg -y -loglevel error -f lavfi -i anoisesrc=color=pink:duration=40:seed=5:amplitude=0.5 -c:a libmp3lame -q:a 5 /tmp/Leglied.mp3; adb push /tmp/Leglied.mp3 /sdcard/Music/Leglied.mp3"); scan()
+        neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte(); tipp("Mehr", True); time.sleep(1); tipp("Musik dazu"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Leglied"); braucht("Zu hören: 0:00,0 bis 0:08,0"); time.sleep(6); foto("leg_seite")
+        def stellen(): return [int(x) for x in re.findall(r"Vorschau (\d+)$", run("adb logcat -d -s piks:I", 30), re.M)]
+        def warten():
+            """bis die Vorschau durchgelaufen ist (der Emulator ist langsam, das Handy nicht)"""
+            ende = time.time() + 45
+            while time.time() < ende:
+                if "Vorschau zu Ende" in run("adb logcat -d -s piks:I", 30): return True
+                time.sleep(1)
+            return False
+        def haengt():
+            """wo steht der Hauptfaden?"""
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); t = run(f"adb shell 'debuggerd -b $(pidof {PKG})'", 40); run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30); open(f"{OUT}/stapel.txt", "w").write(t); return "\nHAUPTFADEN " + t[:1500]
+        def abspielen(name):
+            e0 = warten(); vor0 = run("adb logcat -d -v time -s piks:V", 30)[-1800:]; run("adb logcat -c"); k = finde("Video mit Musik", t=4); tippen(k[2]); time.sleep(1); e = warten() and e0; v = stellen(); foto("leg_" + re.sub(r"\W+", "", name)); st = run("adb logcat -d -s piks:W", 30).count("Bild steht")
+            if len(v) < 12 or v != sorted(v) or max(v) < 7000 or not e: raise RuntimeError(f"{name}: Vorschau läuft nicht sauber durch: {v}, Ende {e}, hängen geblieben {st}\nerstes Ende {e0}, getippt auf {k}\nVORHER {vor0}\nNACHHER " + run("adb logcat -d -v time -s piks:V", 30)[-1500:] + haengt())
+            return st
+        steht = [abspielen(f"Durchlauf {i + 1}") for i in range(4)]; an = run("adb logcat -d -s piks:I", 30); an = re.findall(r"läuft nach (\d+) ms", an)   # nach jedem Ende von vorn
+        b = finde("Verlauf: oben das Video")[2]; run("adb logcat -c"); tipp("Video mit Musik"); time.sleep(3); foto("leg_spielt"); adb(f"input tap {b[0] + int((b[2] - b[0]) * .75)} {b[1] + 12}"); warten(); v = stellen()
+        if max(v) < 7000: raise RuntimeError(f"Springen beim Abspielen: {v}")
+        k = finde("Lied als Wellenform")[2]; y = k[1] + (k[3] - k[1]) // 3; W = k[2] - k[0]; adb(f"input swipe {k[0] + int(W*.6)} {y} {k[0] + int(W*.35)} {y} 900"); time.sleep(1.5); t1 = finde("Zu hören")[0]
+        adb(f"input swipe {k[0] + int(W*.78) + 14} {y} {k[0] + int(W*.5)} {y} 900"); time.sleep(1.5); t2 = finde("Zu hören")[0]; foto("leg_kurz")
+        z = lambda t: [int(a) * 60 + float(c.replace(",", ".")) for a, c in re.findall(r"(\d+):(\d\d,\d)", t)]; a1, e1, l1 = z(t1)[:3]; a2, e2, l2 = z(t2)[:3]
+        if a1 < 1.5 or l1 < 7.8 or abs(a2 - a1) > .05 or not 2 < l2 < 6: raise RuntimeError(f"Schieben oder Griff wirkt nicht: {t1} | {t2}")
+        tipp("Blenden", True); foto("leg_blenden"); tipp("Harter Schnitt", True); tipp("Lautstärke", True); foto("leg_klang"); tipp("Nur Musik", True); tipp("Ausschnitt", True); braucht("vor dem Schluss"); tipp("Video mit Musik", muss=False); time.sleep(1); wisch(.5, .8, .5, .45, 400); foto("leg_unten"); tipp("Wiederholen, wenn"); time.sleep(4); wisch(.5, .66, .5, .82, 400); braucht("wiederholt sich"); foto("leg_wieder")
+        tipp("Speichern", True); time.sleep(1.5); erlauben(); time.sleep(12); f = [x for x in adb(f"ls {hier}").split() if x.startswith("legvideo2_Musik")]
+        if not f: raise RuntimeError("nicht gespeichert")
+        run(f"adb pull {hier}/{f[0]} /tmp/leg.mp4"); a = mono("/tmp/leg.mp4"); l = mono("/tmp/Leglied.mp3"); s = lambda x: int(x * 48000); eins = lage(a[s(.3):s(l2 - .3)], l); zwei = lage(a[s(l2 + .3):s(min(2 * l2, 8) - .3)], l); h = f"{t2.splitlines()[0]}; Teil liegt bei {eins[0] - .3:.3f}, Wiederholung bei {zwei[0] - .3:.3f}, Vorschau nach dem Ende viermal sauber, eingegriffen {steht}, Anlauf {an} ms"
+        if abs(eins[0] - .3 - a2) > .08 or eins[1] < .8 or abs(zwei[0] - .3 - a2) > .12 or zwei[1] < .8: raise RuntimeError("falscher Teil zu hören: " + h)
+        # dieselbe Prüfung im Videoschnitt
+        video1(); tipp("Musik", True); time.sleep(2); tipp("Leglied"); braucht("Zu hören"); tipp("Übernehmen", True); time.sleep(1)
+        for i in range(3):
+            tipp("Abspielen", True); time.sleep(16)
+            if not finde("Abspielen", True, 6): raise RuntimeError("Videoschnitt bleibt nach dem Ende hängen")
+        foto("leg_schnitt"); adb(f"rm -f {hier}/legvideo*.mp4"); scan(); return h
     @schritt("Lied wechseln, während Piks noch zuhört")
     def _():
         adb("rm -f /sdcard/DCIM/Camera/balken*.mp4 /sdcard/DCIM/Camera/freivideo*.mp4")   # falls der Schritt davor abgebrochen ist
@@ -737,7 +778,7 @@ def main():
     ok = sum(e[1] == "OK" for e in erg)
     with open(f"{OUT}/BERICHT.md", "w") as f:
         f.write(f"# Piks – Testbericht\n\n**{ok} von {len(erg)} Schritten in Ordnung**\n\n| Schritt | Ergebnis | Hinweis |\n|---|---|---|\n")
-        for n, s, h in erg: f.write(f"| {n} | {s} | {h.replace(chr(10), '<br>').replace('|', '/')[:700]} |\n")
+        for n, s, h in erg: f.write(f"| {n} | {s} | {h.replace(chr(10), '<br>').replace('|', '/')[:6000]} |\n")
         for n, p in fotos: f.write(f"\n**{n}**\n\n![{n}]({p})\n")
     open(f"{OUT}/log.txt", "w").write(run("adb logcat -d -v brief piks:V AndroidRuntime:E '*:S'", 60)[-40000:])
     for n, s, h in erg:

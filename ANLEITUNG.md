@@ -71,7 +71,15 @@ Drehregler: ziehen = drehen, antippen = Grundwert, halten und drehen = anderer R
 Das Original bleibt immer erhalten: im Vollbild „Mehr“ → „Zurück zum Original“.
 
 ## Musik von Hand unter ein Video legen
-Im Vollbild „Mehr“ → **Musik dazu**, oder beim Bearbeiten eines Videos unter „Kürzen“ → **Musik**. Du wählst ein Lied, bestimmst, ab welcher Stelle es läuft und wann es im Video einsetzt (auf eine Zehntelsekunde genau), und wie laut Musik und Originalton sind. Piks richtet dabei nichts nach dem Takt aus. Auch im Film liegt die Musik frei darunter, solange „Im Takt schneiden“ aus ist; nach den Cuts kannst du zwischen „Im Takt“ und „Frei“ wählen.
+Im Vollbild „Mehr“ → **Musik dazu**, oder beim Bearbeiten eines Videos unter „Kürzen“ → **Musik**. Piks richtet dabei nichts nach dem Takt aus.
+- **Welcher Teil?** Der goldene Rahmen zeigt, was zu hören ist. Schieb die Wellenform darunter an die richtige Stelle; darunter siehst du das ganze Lied, ein Tipp springt dorthin.
+- **Wie lang?** Zieh den rechten goldenen Griff. Ganz nach außen heißt: so lang wie das Video.
+- **Wann im Video?** Oben den goldenen Block schieben.
+- **Auf die Zehntelsekunde:** „Anfang im Lied“, „Länge“ oder „Einsatz im Video“ antippen, dann die vier Tasten darunter.
+- **Schnell gewählt:** Von vorn, Stärkste Stelle, Schluss des Lieds (Lied und Video enden zusammen), Bis zum Videoende.
+- **Wiederholen** füllt den Rest des Videos, wenn die Musik zu kurz ist.
+- **Lautstärke** und **Blenden** (weich beginnen und enden, bis 8 Sekunden) liegen in eigenen Reitern.
+Nach jeder Änderung spielt Piks genau die Stelle vor, die sich geändert hat. Im Film wählst du den Teil des Lieds genauso unter „Musik“.
 
 ## Wenn Piks rechnet
 Oben erscheint ein kleines Schild mit Balken. Bei Arbeiten im Hintergrund kannst du es antippen, um es auszublenden oder die Arbeit abzubrechen.
