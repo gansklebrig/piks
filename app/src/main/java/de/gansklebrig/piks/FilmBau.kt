@@ -208,9 +208,9 @@ object FilmTon {
     fun stille(n: Long, aus: OutputStream) { val z = ByteArray(1 shl 14); var rest = n * 4; while (rest > 0) { val k = minOf(rest, z.size.toLong()).toInt(); aus.write(z, 0, k); rest -= k } }
 
     /** Mono mit [Takt.RATE] fürs Taktfinden */
-    fun mono(c: Context, m: Medium, abbruch: () -> Boolean): FloatArray {
+    fun mono(c: Context, m: Medium, fort: (Float) -> Unit = {}, abbruch: () -> Boolean): FloatArray {
         val n = m.dauer * RATE / 1000; val o = FloatArray((n * Takt.RATE / RATE).toInt() + 1); var k = 0
-        lesen(c, m.uri, 0, n, Mono { p, l -> val q = minOf(l, o.size - k); System.arraycopy(p, 0, o, k, q); k += q }, true, abbruch = abbruch); return o
+        lesen(c, m.uri, 0, n, Mono { p, l -> val q = minOf(l, o.size - k); System.arraycopy(p, 0, o, k, q); k += q; fort(k.toFloat() / o.size) }, true, abbruch = abbruch); return o
     }
     /** Nimmt 48 kHz Stereo an und gibt Mono mit 12 kHz in Häppchen weiter */
     class Mono(val tun: (FloatArray, Int) -> Unit) : OutputStream() { private val t = RATE / Takt.RATE; private var s = 0; private var z = 0; private val o = FloatArray((1 shl 15) / 4)

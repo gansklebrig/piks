@@ -133,12 +133,13 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
     private fun suchen(au: Medium) {
         val n = ++lauf; val halt = { weg || lauf != n }; medium = au; still(); aus?.weg(); aus = null; funde = emptyList(); schub = 0f; status = "Piks hört sich die Aufnahme an …"; neu(); val app = context.applicationContext
         arbeiter.execute { auf?.weg(); auf = null; var zul = 0L
-            val e = runCatching { val a = GuterTon.anhoeren(app, au, halt) { p -> val z = System.currentTimeMillis(); if (z - zul > 300) { zul = z; haupt.post { if (!halt()) sagen("Piks hört sich die Aufnahme an … ${(p * 100).toInt()} %") } } }; auf = a; haupt.post { if (!halt()) sagen("Piks sucht die Stelle …") }; GuterTon.finden(app, m, a, halt) }
+            val lf = Rechnet.an("Piks hört sich die Aufnahme an")
+            val e = runCatching { val a = GuterTon.anhoeren(app, au, halt) { p -> lf.stand(p); val z = System.currentTimeMillis(); if (z - zul > 300) { zul = z; haupt.post { if (!halt()) sagen("Piks hört sich die Aufnahme an … ${(p * 100).toInt()} %") } } }; auf = a; lf.text = "Die passende Stelle wird gesucht"; lf.stand(-1f); haupt.post { if (!halt()) sagen("Piks sucht die Stelle …") }; GuterTon.finden(app, m, a, halt) }; lf.ende()
             haupt.post { if (halt()) return@post; val l = e.getOrNull(); if (l.isNullOrEmpty()) { e.exceptionOrNull()?.let { android.util.Log.w("piks", "Guter Ton", it) }; status = (e.exceptionOrNull() as? Arbeit.Grund)?.message ?: "Diese Aufnahme passt nicht zum Video."; neu() } else { funde = l; stelleNehmen(0) } } }
     }
     private fun stelleNehmen(i: Int) {
         val n = ++lauf; val halt = { weg || lauf != n }; nr = i; val f = funde[i]; val au = medium ?: return; still(); aus?.weg(); aus = null; status = "Piks holt die Stelle bei ${zeit(f.stelle)} …"; neu(); val app = context.applicationContext
-        arbeiter.execute { val e = runCatching { GuterTon.holen(app, m, au, f, halt) }
+        arbeiter.execute { val e = runCatching { Rechnet.mit("Der Ton wird geholt") { GuterTon.holen(app, m, au, f, halt) } }
             haupt.post { if (halt()) { e.getOrNull()?.weg(); return@post }; val s = e.getOrNull(); if (s == null) { status = (e.exceptionOrNull() as? Arbeit.Grund)?.message ?: "Die Aufnahme ließ sich nicht lesen."; neu(); return@post }
                 aus = s; stelle = 0; status = if (f.sicher) "Gefunden: Das Video beginnt bei ${zeit(f.stelle)} der Aufnahme." else "Vielleicht bei ${zeit(f.stelle)} der Aufnahme. Piks ist sich nicht sicher, hör kurz rein."; neu(); spielen() } }
     }
@@ -146,7 +147,7 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
     private fun spielen() {
         val s = aus ?: return; if (speichert) return; val n = ++lauf; val halt = { weg || lauf != n }; still(); spielKnopf.visibility = GONE; val app = context.applicationContext; val v = stelle * 1000; val h = handy; val ver = schub
         if (!neuerTon) { arbeiter.execute { val z = runCatching { Exif.schnittstelle(app, m, v) }.getOrDefault(v); haupt.post { if (!halt()) { probeAb = z / 1000; los(null, z / 1000) } } }; return }
-        arbeiter.execute { val e = runCatching { GuterTon.schreiben(app, m, s, probe, v, v + lang * 1000, h, ver, halt) {} }; e.exceptionOrNull()?.let { if (it !is InterruptedException) android.util.Log.w("piks", "Tonprobe", it) }
+        arbeiter.execute { val e = runCatching { Rechnet.mit("Hörprobe wird gebaut") { l -> GuterTon.schreiben(app, m, s, probe, v, v + lang * 1000, h, ver, halt) { l.stand(it) } } }; e.exceptionOrNull()?.let { if (it !is InterruptedException) android.util.Log.w("piks", "Tonprobe", it) }
             haupt.post { if (!halt()) { if (e.isSuccess) los(probe, 0) else Meldung.zeigen(context.act, "Die Vorschau ließ sich nicht bauen.") } } }
     }
     private fun los(f: File?, ab: Long) { val fl = schirm ?: return; still()

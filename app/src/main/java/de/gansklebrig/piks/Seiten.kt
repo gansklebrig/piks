@@ -64,21 +64,23 @@ class Fussleiste(c: Context, private val worte: List<String>, private val tun: (
         worte.forEachIndexed { i, w -> addView(c.text(w, 15.5f, Stil.MATT, 500).apply { gravity = Gravity.CENTER; background = welle(); setOnClickListener { tun(i) } }, lin(0, c.dp(60), ANTEIL[i])) }; lage = 0f }
     override fun onDraw(cv: Canvas) { p.color = Stil.LINIE; cv.drawRect(0f, 0f, width.toFloat(), 1f, p); if (childCount < 2 || width == 0) return
         val i = lage.toInt().coerceIn(0, childCount - 2); val t = lage - i; val a = getChildAt(i); val b = getChildAt(i + 1); val m = (a.left + a.right) / 2f * (1 - t) + (b.left + b.right) / 2f * t; val h = dpf(22f); p.color = Stil.GOLD; cv.drawRect(m - h, 0f, m + h, dpf(2f), p) }
-    private companion object { val ANTEIL = floatArrayOf(1f, 1f, 1.35f) }
+    private companion object { val ANTEIL = floatArrayOf(1f, .95f, 1.75f, 1.2f) }
 }
 
 /** Bilderliste mit Kopfzeile, Raster und Auswahl – für Galerie, Alben, Ordner, Personen, Suche, Papierkorb und Tresor. */
 class RasterSeite(c: Context, private var name: String, private val quelle: () -> List<Medium>, val art: Int = LISTE, private val album: Album? = null, private val person: Person? = null, merke: String = "liste") : FrameLayout(c), Schicht {
-    companion object { const val LISTE = 0; const val GALERIE = 1; const val PAPIERKORB = 2; const val TRESOR = 3; const val WAHL = 4 }
+    companion object { const val LISTE = 0; const val GALERIE = 1; const val PAPIERKORB = 2; const val TRESOR = 3; const val WAHL = 4; const val ONLINE = 5 }
     override val leisten get() = true
+    /** eine der Hauptseiten: großer Titel, keine Zurück-Taste */
+    private val haupt1 = art == GALERIE || art == ONLINE; private val leiste = if (art == ONLINE) OnlineLeiste(c) { neuLesen() } else null
     val raster = Raster(c, merke); private val spalte = c.spalte(); private val kopf = LinearLayout(c); private val wahlKopf = LinearLayout(c); private val wahlFuss = LinearLayout(c)
-    private val titel = c.titel(name, if (art == GALERIE) 28f else 23f); private val wahlText = c.text("", 18f, Stil.TEXT, 500); val zusatz = FrameLayout(c)
+    private val titel = c.titel(name, if (haupt1) 28f else 23f); private val wahlText = c.text("", 18f, Stil.TEXT, 500); val zusatz = FrameLayout(c)
     var auswahl: ((Boolean) -> Unit)? = null; var gewaehlt: ((Medium) -> Unit)? = null
 
     init {
         setBackgroundColor(Stil.grund); isClickable = true; addView(spalte, rahmen())
         val kf = FrameLayout(c); spalte.addView(kf, lin(VOLL, INHALT).apply { topMargin = Rand.oben })
-        kopf.apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(if (art == GALERIE) (if (Stil.b) dp(4) else dp(20)) else dp(4), dp(4), dp(4), dp(4)); knoepfe() }
+        kopf.apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(if (haupt1) (if (Stil.b) dp(4) else dp(20)) else dp(4), dp(4), dp(4), dp(4)); knoepfe() }
         kf.addView(kopf, rahmen(VOLL, INHALT))
         wahlKopf.apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), dp(4), dp(4), dp(4)); setBackgroundColor(Stil.grund); isClickable = true; visibility = GONE
             addView(c.symbol(R.drawable.ic_zu, "Auswahl beenden") { raster.auswahlEnde() }); addView(wahlText, lin(0, INHALT, 1f).apply { marginStart = dp(8) }); addView(c.text("Alle", 16f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), 0, dp(16), 0); setOnClickListener { raster.alleWaehlen() } }) }
@@ -86,21 +88,23 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         spalte.addView(zusatz, lin()); spalte.addView(raster, lin(VOLL, 0, 1f))
         wahlFuss.apply { setBackgroundColor(Stil.grund); setPadding(dp(4), dp(8), dp(4), dp(8) + Rand.unten); isClickable = true; visibility = GONE; wahlKnoepfe() }
         addView(wahlFuss, rahmen(VOLL, INHALT, Gravity.BOTTOM))
-        raster.unten = Rand.unten + dp(if (art == GALERIE) 72 else 16); raster.faden = art == GALERIE && !Stil.b
-        raster.oeffnen = { i, r -> val a = c.act; val m = raster.liste[i]; val b = Betrachter(c, { raster.liste }, m, raster, art == TRESOR, album?.takeIf { it.regel == null }?.id, if (art == GALERIE) "" else name)
+        leiste?.let { zusatz.addView(it, rahmen(VOLL, INHALT)) }
+        raster.unten = Rand.unten + dp(if (haupt1) 72 else 16); raster.faden = haupt1 && !Stil.b
+        raster.oeffnen = { i, r -> val a = c.act; val m = raster.liste[i]; val b = Betrachter(c, { raster.liste }, m, raster, art == TRESOR, album?.takeIf { it.regel == null }?.id, if (art == GALERIE) "" else name, online = art == ONLINE)
             if (art == PAPIERKORB) Blatt(c).titel(m.name, "Wird ${if (m.ablauf > 0) "am " + Tag.tagLang(m.ablauf) else "nach 30 Tagen"} endgültig gelöscht.").zeile(R.drawable.ic_undo, "Wiederherstellen") { Aktionen.zurueckholen(a, listOf(m.uri)) { neuLesen() } }.zeile(R.drawable.ic_muell, "Endgültig löschen", farbe = Stil.WARN) { Aktionen.endgueltig(a, listOf(m)) { neuLesen() } }.zeigen()
             else { a.schichtAuf(b); b.auf(r); if (!Einst.an(c, "tipp1", false)) { Einst.setze(c, "tipp1", true); haupt.postDelayed({ Meldung.zeigen(a, "Tippe auf das Bild für die Knöpfe. Wischen blättert, nach unten schließt.", ms = 6000) }, 700) } } }
         raster.auswahlNeu = { wahlStand() }
         if (art == WAHL) raster.nurWaehlen = { gewaehlt?.invoke(it) }
-        if (art == GALERIE) raster.monat = { ms -> titel.text = Tag.monatsname(ms) }
-        raster.leerText = when (art) { PAPIERKORB -> "Der Papierkorb ist leer."; TRESOR -> "Der Tresor ist leer.\nLege Bilder über „Mehr“ hinein."; GALERIE -> "Noch keine Bilder auf dem Handy."; else -> if (album != null && album.regel == null) "Noch nichts in diesem Album.\nWähle in der Galerie Bilder aus\nund tippe auf „Album“." else "Hier ist noch nichts." }
+        if (art == GALERIE) raster.monat = { ms -> titel.text = Tag.monatsname(ms) } else if (art == ONLINE) raster.monat = { ms -> leiste?.monat(Tag.monatsname(ms)) }
+        raster.leerText = when (art) { PAPIERKORB -> "Der Papierkorb ist leer."; TRESOR -> "Der Tresor ist leer.\nLege Bilder über „Mehr“ hinein."; GALERIE -> "Noch keine Bilder auf dem Handy."; ONLINE -> ""; else -> if (album != null && album.regel == null) "Noch nichts in diesem Album.\nWähle in der Galerie Bilder aus\nund tippe auf „Album“." else "Hier ist noch nichts." }
         neuLesen()
     }
     private fun LinearLayout.knoepfe() {
         val c = context; removeAllViews()
-        if (art != GALERIE) addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { c.act.zurueckKnopf() })
+        if (!haupt1) addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { c.act.zurueckKnopf() })
         if (art == GALERIE && Stil.b) { addView(c.symbol(R.drawable.ic_suche, "Suchen") { c.act.sucheOeffnen("") }); titel.gravity = Gravity.CENTER }
-        addView(titel, lin(0, INHALT, 1f).apply { marginStart = if (art == GALERIE) 0 else dp(4) })
+        if (art == ONLINE && Stil.b) { addView(android.view.View(c), lin(dp(48), 1)); titel.gravity = Gravity.CENTER }
+        addView(titel, lin(0, INHALT, 1f).apply { marginStart = if (haupt1) 0 else dp(4) })
         when (art) {
             GALERIE -> { if (!Stil.b) addView(c.symbol(R.drawable.ic_suche, "Suchen") { c.act.sucheOeffnen("") }); addView(c.symbol(R.drawable.ic_mehr, "Menü") { menue() }) }
             PAPIERKORB -> addView(c.text("Leeren", 16f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), 0, dp(16), 0); setOnClickListener { if (raster.liste.isNotEmpty()) Aktionen.endgueltig(c.act, raster.liste) { neuLesen() } } })
@@ -110,6 +114,13 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
     }
     private fun menue() {
         val c = context; val a = c.act; val b = Blatt(c)
+        if (art == ONLINE) {
+            if (raster.liste.isNotEmpty()) { b.zeile(R.drawable.ic_haken, "Auswählen", "Zum Teilen oder aufs Handy holen") { raster.auswahlStart() }; b.zeile(R.drawable.ic_raster, "Größe der Bilder ändern", "Oder mit zwei Fingern im Raster ziehen") { raster.spaltenWechsel() } }
+            b.zeile(R.drawable.ic_wolke, "Stand, Hochladen und Konto", if (Wolke.angemeldet(c)) Wolke.status else "Noch nicht verbunden") { a.schichtAuf(WolkeSeite(c)) }
+            if (Wolke.angemeldet(c)) { b.zeile(R.drawable.ic_drehen, "Jetzt nachsehen, ob es Neues gibt") { if (!Wolke.laeuft) Wolke.abgleichen(c, {}) { f -> if (f != null && !a.isDestroyed) Meldung.zeigen(a, f) }; leiste?.stand() }
+                b.dazu(c.schalter("Videos und Großes auch über mobile Daten", "Aus: Piks fragt vorher", Online.darfFunk(c)) { Einst.setze(c, "online_funk", it) }) }
+            b.zeigen(); return
+        }
         b.zeile(R.drawable.ic_haken, "Auswählen", "Oder ein Bild lange drücken und weiterziehen") { raster.auswahlStart() }
         b.zeile(R.drawable.ic_raster, "Größe der Bilder ändern", "Oder mit zwei Fingern im Raster ziehen") { raster.spaltenWechsel() }
         if (raster.liste.isNotEmpty() && art != TRESOR) b.zeile(R.drawable.ic_dia, "Diashow") { val s = Betrachter(c, { raster.liste }, raster.liste[0], null); a.schichtAuf(s); s.auf(null); s.diashow() }
@@ -133,6 +144,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         val c = context; val a = c.act; val w = { raster.gewaehlt.toList() }; val ende = { raster.auswahlEnde() }
         fun k(r: Int, t: String, f: (List<Medium>) -> Unit) = addView(c.symbolText(r, t) { val l = w(); if (l.isNotEmpty()) f(l) }, lin(0, INHALT, 1f))
         when (art) {
+            ONLINE -> { k(R.drawable.ic_teilen, "Teilen") { Online.teilen(a, it) }; k(R.drawable.ic_holen, "Aufs Handy") { Online.holen(a, it); ende() }; k(R.drawable.ic_info, "Größe") { l -> Meldung.zeigen(a, "${zahl(l.size)} ausgewählt, zusammen " + bytes(l.sumOf { it.groesse })) } }
             PAPIERKORB -> { k(R.drawable.ic_undo, "Wiederherstellen") { l -> Aktionen.zurueckholen(a, l.map { it.uri }) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Endgültig löschen") { l -> Aktionen.endgueltig(a, l) { ende(); neuLesen() } } }
             TRESOR -> { k(R.drawable.ic_teilen, "Teilen") { Aktionen.teilen(a, it) }; k(R.drawable.ic_schloss, "Herausholen") { Tresor.heraus(a, it) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Löschen") { Tresor.loeschen(a, it) { ende(); neuLesen() } } }
             else -> {
@@ -161,11 +173,13 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
     private var laeuft = false; private var nochmal = false
     fun neuLesen() {
         if (art == GALERIE) { raster.setze(quelle()); Rueckblick.leiste(context, zusatz); return }
+        if (art == ONLINE) leiste?.stand()
         if (laeuft) { nochmal = true; return }; laeuft = true
-        Lager.io.execute { val l = runCatching(quelle).getOrDefault(emptyList()); haupt.post { laeuft = false; raster.setze(l, art != PAPIERKORB); if (nochmal) { nochmal = false; neuLesen() } } }
+        Lager.io.execute { val l = runCatching(quelle).getOrDefault(emptyList()); haupt.post { laeuft = false; raster.setze(l, art != PAPIERKORB); if (art == ONLINE) onlineLeer(); if (nochmal) { nochmal = false; neuLesen() } } }
     }
+    private fun onlineLeer() { val c = context; raster.leerText = when { !Wolke.angemeldet(c) -> ""; !Wolke.gelesen(c) -> if (Wolke.laeuft) "OneDrive wird zum ersten Mal gelesen.\nDas kann ein paar Minuten dauern." else "OneDrive wurde noch nicht gelesen."; Online.alle.isEmpty() -> "In OneDrive liegen keine Bilder."; else -> "Alle Bilder aus OneDrive\nliegen auch auf dem Handy." }; if (raster.liste.isEmpty()) { raster.invalidate(); leiste?.monat("") } }
     override fun datenNeu() = neuLesen()
-    override fun zurueck(): Boolean { if (raster.auswahlAn) { raster.auswahlEnde(); return true }; if (art == GALERIE) return false; context.act.schichtAb(this, true); return true }
+    override fun zurueck(): Boolean { if (raster.auswahlAn) { raster.auswahlEnde(); return true }; if (haupt1) return false; context.act.schichtAb(this, true); return true }
 }
 const val UNBENANNT = "Wer ist das?"
 

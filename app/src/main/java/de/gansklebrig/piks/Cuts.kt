@@ -105,11 +105,11 @@ class CutSeite(c: Context, private val m: Medium, von: Long, bis: Long, private 
         if (lang < 2000) { Meldung.zeigen(context.act, "Dafür ist das Video zu kurz."); return }; b.zeigen() }
     private var sucht = false
     private fun zerlegen(n: Int) { if (sucht) return; sucht = true; val von = s.von; val bis = s.bis; val app = context.applicationContext; info.text = "Piks sieht sich das Video an …"
-        Thread { val e = runCatching { val anz = ((bis - von) / 400).coerceIn(12, 110).toInt(); val z = LongArray(anz) { von + (bis - von) * it / anz }; val w = FloatArray(anz); var alt: IntArray? = null; val r = MediaMetadataRetriever()
-                try { r.setDataSource(app, m.uri); for (i in 0 until anz) { if (weg) return@Thread; val bild = r.getScaledFrameAtTime(z[i] * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 48, 48) ?: continue; val q = if (bild.config == Bitmap.Config.HARDWARE) bild.copy(Bitmap.Config.ARGB_8888, false) else bild; val px = IntArray(q.width * q.height); q.getPixels(px, 0, q.width, 0, 0, q.width, q.height); val a = alt
+        Thread { val lf = Rechnet.an("Piks sieht sich das Video an"); val e = runCatching { val anz = ((bis - von) / 400).coerceIn(12, 110).toInt(); val z = LongArray(anz) { von + (bis - von) * it / anz }; val w = FloatArray(anz); var alt: IntArray? = null; val r = MediaMetadataRetriever()
+                try { r.setDataSource(app, m.uri); for (i in 0 until anz) { if (weg) { lf.ende(); return@Thread }; lf.stand(i.toFloat() / anz); val bild = r.getScaledFrameAtTime(z[i] * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 48, 48) ?: continue; val q = if (bild.config == Bitmap.Config.HARDWARE) bild.copy(Bitmap.Config.ARGB_8888, false) else bild; val px = IntArray(q.width * q.height); q.getPixels(px, 0, q.width, 0, 0, q.width, q.height); val a = alt
                     if (a != null && a.size == px.size) { var d = 0L; for (k in px.indices) { d += Math.abs((px[k] shr 8 and 255) - (a[k] shr 8 and 255)) + Math.abs((px[k] and 255) - (a[k] and 255)) }; w[i] = d.toFloat() / px.size }; alt = px
                     if (i % 4 == 0) haupt.post { if (!weg && sucht) info.text = "Piks sieht sich das Video an … ${i * 100 / anz} %" } } } finally { r.release() }
-                Schnipsel.auto(von, bis, n, 2000, z, w).teile }
+                Schnipsel.auto(von, bis, n, 2000, z, w).teile }; lf.ende()
             haupt.post { sucht = false; if (weg) return@post; val t = e.getOrNull(); if (t == null) Meldung.zeigen(context.act, "Das hat bei diesem Video nicht geklappt.") else { s.teile = t; verlauf.merken(); hin(s.an.first().von, true) }; stand() } }.start() }
 
     private fun ende() { val l = s.an; if (l.isEmpty()) { Meldung.zeigen(context.act, "Ein Schnipsel muss bleiben."); return }; if (laeuft) anhalten(); context.act.schichtAb(this, true); fertig(l) }

@@ -38,7 +38,7 @@ import java.util.concurrent.Executors
  * Links/rechts wischen blättert, nach unten schließt, nach oben zeigt Einzelheiten, Doppeltipp oder zwei Finger vergrößern.
  */
 class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Medium, private val raster: Raster? = null,
-                 private val tresor: Boolean = false, private val albumId: Long? = null, private val herkunft: String = "") : FrameLayout(c), Schicht {
+                 private val tresor: Boolean = false, private val albumId: Long? = null, private val herkunft: String = "", private val online: Boolean = false) : FrameLayout(c), Schicht {
     private var liste = holen().ifEmpty { listOf(start) }
     private var idx = liste.indexOfFirst { it.id == start.id }.coerceAtLeast(0)
     val jetzt: Medium? get() = liste.getOrNull(idx)
@@ -111,7 +111,13 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         leiste.apply {
             setPadding(dp(6), dp(6), dp(6), dp(6) + Rand.unten)
             fun k(r: Int, w: String, f: () -> Unit) = addView(c.symbolText(r, w) { f() }, lin(0, INHALT, 1f))
-            if (!tresor) {
+            if (online) {
+                k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Online.teilen(c.act, listOf(it)) } }
+                k(R.drawable.ic_holen, "Aufs Handy") { jetzt?.let { Online.holen(c.act, listOf(it)) } }
+                k(R.drawable.ic_stift, "Bearbeiten") { bearbeiten() }
+                k(R.drawable.ic_info, "Details") { details() }
+                herz.visibility = INVISIBLE
+            } else if (!tresor) {
                 k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Aktionen.teilen(c.act, listOf(it)) } }
                 k(R.drawable.ic_stift, "Bearbeiten") { bearbeiten() }
                 k(R.drawable.ic_info, "Details") { details() }
@@ -155,7 +161,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             schildT.text = Tag.titel(m.datum, false)
             schildU.text = Tag.voll(m.datum) + "\n" + (if (herkunft.isEmpty()) "Bild " else "$herkunft, Bild ") + zahl(idx + 1) + " von " + zahl(liste.size)
             val id = m.id
-            if (!tresor) Lager.io.execute { val o = Analyse.ort(id); if (!o.isNullOrEmpty()) haupt.post { if (jetzt?.id == id) schildT.text = o } }
+            if (!tresor && !online) Lager.io.execute { val o = Analyse.ort(id); if (!o.isNullOrEmpty()) haupt.post { if (jetzt?.id == id) schildT.text = o } }
         }
         videoZeile.visibility = if (m.art == VIDEO) VISIBLE else GONE
     }
@@ -187,6 +193,8 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     }
     private fun abspielen() {
         val m = jetzt ?: return
+        // Aus OneDrive läuft das Video direkt aus dem Netz; über mobile Daten nur mit Erlaubnis
+        if (m.online != null && !(spieler != null && fuer == m.id) && adresse?.first != m.id) { Online.mitFunk(context.act, if (Online.schonDa(m)) 0 else maxOf(m.groesse, 1), "Das Video", 1) { stromHolen(m) }; return }
         spielKnopf.visibility = GONE; pause.setImageResource(R.drawable.ic_pause); pause.contentDescription = "Pause"
         context.act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val s = spieler
@@ -199,8 +207,15 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             setOnCompletionListener { anhalten(); it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
             setOnErrorListener { _, _, _ -> stopp(); spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
             if (schirm != null) setSurface(schirm) else if (video.isAvailable) { schirm = Surface(video.surfaceTexture); setSurface(schirm) }
-            runCatching { if (m.datei != null) setDataSource(m.datei.path) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
+            runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(m.datei.path) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
+    }
+    /** Kurzzeit-Adresse des Videos aus OneDrive, gilt für genau ein Abspielen */
+    private var adresse: Pair<Long, Wolke.Ziel>? = null; private var holt = 0L
+    private fun stromHolen(m: Medium) {
+        if (holt == m.id) return; holt = m.id; spielKnopf.alpha = .45f
+        Thread { val e = runCatching { Online.strom(m) }
+            haupt.post { holt = 0; spielKnopf.alpha = 1f; if (zu || jetzt?.id != m.id) return@post; val u = e.getOrNull(); if (u == null) Meldung.zeigen(context.act, (e.exceptionOrNull() as? Wolke.Fehler)?.message ?: "Das Video lässt sich gerade nicht laden.") else { adresse = m.id to u; abspielen() } } }.start()
     }
     /** spielt gerade oder lädt noch */
     private fun videoLaeuft() = spieler != null && fuer == jetzt?.id && (!bereit || spieler!!.isPlaying)
@@ -223,6 +238,8 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     // ---------- Aktionen ----------
     private fun bearbeiten() {
         val m = jetzt ?: return
+        if (online) { if (m.gif) { Meldung.zeigen(context.act, "Bewegte Bilder lassen sich nicht bearbeiten."); return }   // erst holen, dann die Datei auf dem Handy bearbeiten
+            val a = context.act; stopp(); neuesBild(); Online.holen(a, listOf(m)) { h -> if (!zu) a.schichtAuf(if (h.art == VIDEO) VideoSchnitt(a, h) else Bearbeiter(a, h) { neu -> Lager.laden { Lager.nachId[neu]?.let { x -> val v = Betrachter(a, { Lager.alle }, x); a.schichtAuf(v); v.auf(null) } } }) }; return }
         if (m.art == VIDEO) { stopp(); neuesBild(); context.act.schichtAuf(VideoSchnitt(context, m)) }
         else if (m.gif) Meldung.zeigen(context.act, "Bewegte Bilder lassen sich nicht bearbeiten.")
         else context.act.schichtAuf(Bearbeiter(context, m) { neu -> Lager.laden { zeige(neu) } })
@@ -239,6 +256,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         if (albumId != null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(albumId, listOf(m.id)) }
         b.zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
         b.zeile(R.drawable.ic_drehen, "Drehen ohne Verlust", "Liegt falsch herum? Ohne neu zu speichern richten") { Drehen.fragen(a, listOf(m)) { zeige(m.id) } }
+        if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Musik dazu", "Ein Lied frei darunterlegen, ganz ohne Takt") { stopp(); neuesBild(); a.schichtAuf(MusikSeite(context, m)) }
         if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Guter Ton", "Handyton durch eine saubere Aufnahme ersetzen") { stopp(); neuesBild(); a.schichtAuf(TonSeite(context, m)) }
         b.zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }
         b.zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, listOf(m)) }
@@ -250,7 +268,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         b.zeile(R.drawable.ic_dia, "Diashow ab hier") { diashow() }
         b.zeigen()
     }
-    private fun details() { jetzt?.let { Einzelheiten.zeigen(context.act, it) } }
+    private fun details() { jetzt?.let { if (online) Online.details(context.act, it) else Einzelheiten.zeigen(context.act, it) } }
 
     // ---------- Schicht ----------
     override fun zurueck(): Boolean { if (dia) { diaEnde(); return true }; schliessen(); return true }
@@ -266,6 +284,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     override fun datenNeu() {
         val id = jetzt?.id ?: return
         val n = mitGast(holen())
+        if (online && n.none { it.id == id }) { beschriften(); return }   // eben aufs Handy geholt: im Raster „Nur online“ fehlt es jetzt, hier bleibt es stehen
         if (n.isEmpty()) { schliessen(); return }
         val alt = idx
         liste = n; val i = n.indexOfFirst { it.id == id }
@@ -278,7 +297,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
 
     private val lader = Executors.newFixedThreadPool(2)
 
-    private inner class Seite(val m: Medium) { @Volatile var d: Drawable? = null; @Volatile var stufe = 0; @Volatile var laedt = false; @Volatile var fehler = false }
+    private inner class Seite(val m: Medium) { @Volatile var d: Drawable? = null; @Volatile var stufe = 0; @Volatile var laedt = false; @Volatile var fehler = false; @Volatile var weg = false }
 
     /** Zeichnet das Bild samt Nachbarn und versteht die Gesten. */
     private inner class Flaeche(c: Context) : View(c) {
@@ -294,7 +313,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         private val r = RectF(); private val src = Rect()
 
         fun verwerfen() { seiten.clear(); zoomWeg(); invalidate() }
-        fun aufraeumen() { val g = HashSet<Long>(); for (i in idx - 1..idx + 1) liste.getOrNull(i)?.let { g += it.id }; seiten.keys.retainAll(g) }
+        fun aufraeumen() { val g = HashSet<Long>(); for (i in idx - 1..idx + 1) liste.getOrNull(i)?.let { g += it.id }; seiten.values.forEach { if (it.m.id !in g) it.weg = true }; seiten.keys.retainAll(g) }
         fun zoomWeg() { zoom = 1f; px = 0f; py = 0f; versatz = 0f }
 
         // ---- Laden ----
@@ -304,7 +323,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             s.laedt = true
             val gr = if (stufe == 1) maxOf(width, height).coerceIn(800, 3000) else 4096
             runCatching { lader.execute {
-                val d = runCatching { lies(s.m, gr) }.getOrNull()
+                val d = if (s.weg) null else runCatching { lies(s.m, gr) { s.weg || zu } }.getOrNull()
                 post { s.laedt = false; if (d != null) { s.d = d; s.stufe = stufe; if (d is AnimatedImageDrawable) { d.callback = halter; d.start() } } else s.fehler = true; invalidate() }
             } }
         }
@@ -313,13 +332,16 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             override fun scheduleDrawable(w: Drawable, r: Runnable, t: Long) { postDelayed(r, t - android.os.SystemClock.uptimeMillis()) }
             override fun unscheduleDrawable(w: Drawable, r: Runnable) { removeCallbacks(r) }
         }
-        private fun lies(m: Medium, gr: Int): Drawable? {
+        private fun lies(m: Medium, gr: Int, ab: () -> Boolean): Drawable? {
+            if (m.online != null && m.art == BILD) { val f = Online.voll(m, ab) { postInvalidate() }
+                return runCatching { aus(ImageDecoder.createSource(f), gr) }.getOrNull() ?: Online.vorschau(m, 1600)?.let { BitmapDrawable(resources, it) } }   // Formate, die Android nicht kennt (RAW): wenigstens die Vorschau von OneDrive
             if (m.art != BILD) return Vorschau.lesen(m, minOf(gr, 1600))?.let { BitmapDrawable(resources, it) }
             val q = if (m.datei != null) ImageDecoder.createSource(m.datei) else ImageDecoder.createSource(context.contentResolver, m.uri)
-            return ImageDecoder.decodeDrawable(q) { d, i, _ ->
-                val f = gr.toFloat() / maxOf(i.size.width, i.size.height)
-                if (f < 1f) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt()))
-            }
+            return aus(q, gr)
+        }
+        private fun aus(q: ImageDecoder.Source, gr: Int): Drawable = ImageDecoder.decodeDrawable(q) { d, i, _ ->
+            val f = gr.toFloat() / maxOf(i.size.width, i.size.height)
+            if (f < 1f) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt()))
         }
 
         // ---- Lage ----
@@ -373,7 +395,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             if (video.visibility == VISIBLE && video.width > 0) { video.pivotX = 0f; video.pivotY = 0f; video.translationX = r.left; video.translationY = r.top; video.scaleX = r.width() / video.width; video.scaleY = r.height() / video.height }
             // Nachbarn und höhere Auflösung vorbereiten
             lade(seite(m), 1); if (zoom > 1.5f && m.art == BILD && !m.gif) lade(seite(m), 2)
-            if (seite(m).stufe > 0) for (k in intArrayOf(1, -1)) liste.getOrNull(idx + k)?.let { lade(seite(it), 1) }
+            if (seite(m).stufe > 0 && !(online && Wolke.gemessen(context))) for (k in intArrayOf(1, -1)) liste.getOrNull(idx + k)?.let { lade(seite(it), 1) }
         }
         private fun male(c: Canvas, m: Medium, z: RectF, alpha: Float) {
             if (rahmenT > 0.01f) {
@@ -385,7 +407,8 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             else {
                 val e = Vorschau.irgendeine(m)
                 if (e != null) { src.set(0, 0, e.bild.width, e.bild.height); farbe.color = -1; farbe.alpha = al; c.drawBitmap(e.bild, src, z, farbe) }
-                if (s?.fehler == true) { linie.style = Paint.Style.FILL; linie.color = Stil.MATT; linie.textSize = dpf(16f); linie.textAlign = Paint.Align.CENTER; c.drawText("Dieses Bild lässt sich nicht öffnen.", width / 2f + versatz, height / 2f, linie) }
+                if (m.online != null && s?.laedt == true) { val an = Online.fort[m.id] ?: 0f; val y = height - Rand.unten - dpf(3f); linie.style = Paint.Style.FILL; linie.color = Stil.GOLD_DUNKEL; linie.alpha = 120; c.drawRect(z.left, y, z.right, y + dpf(2f), linie); linie.color = Stil.GOLD; linie.alpha = 255; c.drawRect(z.left, y, z.left + z.width() * an, y + dpf(2f), linie) }
+                if (s?.fehler == true) { linie.style = Paint.Style.FILL; linie.color = Stil.MATT; linie.textSize = dpf(16f); linie.textAlign = Paint.Align.CENTER; c.drawText(if (m.online != null) "Lässt sich gerade nicht aus OneDrive laden." else "Dieses Bild lässt sich nicht öffnen.", width / 2f + versatz, height / 2f, linie) }
             }
         }
 

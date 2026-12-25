@@ -18,10 +18,10 @@ import java.util.concurrent.Executors
 
 const val BILD = 0; const val VIDEO = 1; const val AUDIO = 2
 
-/** Ein Bild, Video oder eine Tondatei. [datei] ist nur im Tresor gesetzt. */
+/** Ein Bild, Video oder eine Tondatei. [datei] ist nur im Tresor gesetzt, [online] nur bei Bildern, die in OneDrive liegen ([uri] ist dann leer). */
 class Medium(val id: Long, val art: Int, val uri: Uri, val name: String, val pfad: String, val datum: Long,
              val breite: Int, val hoehe: Int, val groesse: Long, val dauer: Long, val mime: String, val geaendert: Long,
-             val datei: File? = null, val ablauf: Long = 0, val datumUnsicher: Boolean = false) {
+             val datei: File? = null, val ablauf: Long = 0, val datumUnsicher: Boolean = false, val online: Online.Teil? = null) {
     val gif get() = mime == "image/gif"
     override fun equals(other: Any?) = other is Medium && other.id == id && other.geaendert == geaendert && other.datei == datei
     override fun hashCode() = id.hashCode()
@@ -31,7 +31,7 @@ class Album(val id: Long, val name: String, val regel: String?)
 class Person(val id: Long, val name: String, val anzahl: Int, val gesicht: Gesicht?)
 class Gesicht(val id: Long, val medium: Long, val x: Float, val y: Float, val w: Float, val h: Float)
 
-class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 4) {
+class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 5) {
     override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging() }
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE fav(id INTEGER PRIMARY KEY)")
@@ -44,11 +44,13 @@ class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 4) {
         d.execSQL("CREATE INDEX g1 ON gesicht(medium)"); d.execSQL("CREATE INDEX g2 ON gesicht(person)")
         d.execSQL("CREATE TABLE tresor(id INTEGER PRIMARY KEY AUTOINCREMENT, datei TEXT, name TEXT, pfad TEXT, datum INTEGER, mime TEXT, art INTEGER, b INTEGER, h INTEGER, groesse INTEGER, dauer INTEGER)")
         d.execSQL("CREATE TABLE wolke(id INTEGER PRIMARY KEY, groesse INTEGER, geaendert INTEGER, hash TEXT)")
-        zwei(d); drei(d); vier(d)
+        zwei(d); drei(d); vier(d); fuenf(d)
         d.execSQL("CREATE TABLE datum(id INTEGER PRIMARY KEY, ms INTEGER)")
         d.execSQL("CREATE TABLE suche(wort TEXT PRIMARY KEY, zeit INTEGER)")
     }
-    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) zwei(d); if (alt < 3) drei(d); if (alt < 4) vier(d) }
+    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) zwei(d); if (alt < 3) drei(d); if (alt < 4) vier(d); if (alt < 5) fuenf(d) }
+    /** Bilder und Videos, die in OneDrive liegen (nur die Angaben, nicht die Bilder) */
+    private fun fuenf(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS online(nr INTEGER PRIMARY KEY AUTOINCREMENT, ding TEXT UNIQUE, art INTEGER, name TEXT, ordner TEXT, datum INTEGER, b INTEGER, h INTEGER, groesse INTEGER, dauer INTEGER, mime TEXT, hash TEXT)") }
     /** selbst gewählte Titelbilder */
     private fun vier(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS titel(art TEXT PRIMARY KEY, medium INTEGER)") }
     /** seit 1.0.17: angefangene Filme */

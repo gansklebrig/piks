@@ -522,6 +522,37 @@ def main():
         tipp("Mehr", True); time.sleep(.5); tipp("Guter Ton"); time.sleep(1.5); foto("ton_leer"); tipp("Aufnahme wählen"); time.sleep(1.5); erlauben(); time.sleep(1.5); tipp("Konzert"); braucht("Gefunden", 120); t = finde("Gefunden")[0]; time.sleep(3); foto("ton_gefunden"); tipp("Handyton", True); time.sleep(2); foto("ton_handy"); tipp("Gute Aufnahme", True); time.sleep(3); tipp("Passt es nicht"); time.sleep(1); wisch(.8, .66, .8, .5, 400); foto("ton_fein"); tipp("Speichern", True); ende = time.time() + 120
         while time.time() < ende and "handy1_Ton.mp4" not in adb("ls /sdcard/DCIM/Camera/").split(): time.sleep(2)
         time.sleep(3); erlauben(); e = pruefe(1); videos_waehlen(2, "Guter Ton"); foto("ton_viele"); tipp("Konzert"); braucht("Videos haben jetzt", 180); foto("ton_viele_fertig"); return f"{t} {e}; " + pruefe(2)
+    @schritt("Musik von Hand und Fortschrittsbalken")
+    def _():
+        run("ffmpeg -y -loglevel error -f lavfi -i anoisesrc=color=pink:duration=40:seed=5:amplitude=0.5 -c:a libmp3lame -b:a 192k -metadata title=Freilied /tmp/Freilied.mp3; adb push /tmp/Freilied.mp3 /sdcard/Music/Freilied.mp3"); farbvideo("freivideo", "gold", 8, -300); scan(); hier = "/sdcard/DCIM/Camera"
+        def bis_mehr(): neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(1); mitte()
+        bis_mehr(); tipp("Mehr", True); time.sleep(1); foto("mehr_video"); tipp("Musik dazu"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Freilied"); braucht("Das Lied beginnt bei 0:00,0"); time.sleep(2); foto("musik_seite")
+        for w, n in (("Lied ab +1 s", 3), ("Lied ab +0,1 s", 2), ("Einsatz +1 s", 2)):
+            for _ in range(n): tipp(w, True)
+        braucht("beginnt bei 0:03,2"); braucht("Video ein bei 0:02,0"); foto("musik_gelegt"); tipp("Rückgängig", True); braucht("Video ein bei 0:01,0"); tipp("Wiederholen", True); braucht("Video ein bei 0:02,0")
+        tipp("Speichern", True); time.sleep(1.5); erlauben(); time.sleep(12); foto("musik_fertig"); f = [x for x in adb(f"ls {hier}").split() if x.startswith("freivideo_Musik")]
+        if not f: raise RuntimeError("kein Video mit Musik gespeichert")
+        run(f"adb pull {hier}/{f[0]} /tmp/mitmusik.mp4"); a = mono("/tmp/mitmusik.mp4"); l = mono("/tmp/Freilied.mp3"); import numpy as np
+        still = float(np.sqrt((a[:int(1.9 * 48000)] ** 2).mean())); laut = float(np.sqrt((a[int(2.2 * 48000):int(5 * 48000)] ** 2).mean())); wo, gut = lage(a[int(2.2 * 48000):int(5 * 48000)], l); bild_ = lambda p: run(f"ffmpeg -loglevel error -i {p} -map 0:v -c copy -f framemd5 - | awk -F, '!/^#/{{print $6}}' | md5sum")
+        if still > 20 or laut < 300: raise RuntimeError(f"Einsatz stimmt nicht: vorher {still:.0f}, nachher {laut:.0f}")
+        if abs(wo - 3.4) > .06 or gut < .8: raise RuntimeError(f"falsche Stelle im Lied: {wo:.3f} s statt 3.4, Ähnlichkeit {gut:.2f}")
+        if bild_("/tmp/mitmusik.mp4") != bild_("/tmp/freivideo.mp4"): raise RuntimeError("Bildspur wurde verändert")
+        # Im Videoschnitt: Musik plus neu berechnetes Bild, währenddessen steht der Balken da
+        run("ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30:duration=25 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=" + vor(-330) + " /tmp/balken.mp4; adb push /tmp/balken.mp4 /sdcard/DCIM/Camera/balken.mp4"); scan(); bis_mehr(); tipp("Bearbeiten", True); time.sleep(3); foto("schnitt_musik"); tipp("Musik", True); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Freilied"); braucht("Das Lied beginnt bei"); tipp("Übernehmen", True); time.sleep(1); filterwahl("Schwarzweiß"); tipp("Speichern", True); time.sleep(1.5); foto("balken")
+        if not da("Video wird gerechnet", 10): raise RuntimeError("kein Fortschrittsbalken")
+        foto("balken2"); ende = time.time() + 200; f = []
+        while time.time() < ende and not f: time.sleep(3); f = [x for x in adb(f"ls {hier}").split() if x.startswith("balken_")]
+        time.sleep(4); 
+        if not f: raise RuntimeError("Video mit Farbe und Musik nicht gespeichert")
+        run(f"adb pull {hier}/{f[0]} /tmp/balkenfertig.mp4"); wo, gut = lage(mono("/tmp/balkenfertig.mp4")[48000:4 * 48000], l)
+        if abs(wo - 1) > .08 or gut < .8: raise RuntimeError(f"Musik fehlt im neu berechneten Video: {wo:.3f}, {gut:.2f}")
+        if da("Video wird gerechnet", 1): raise RuntimeError("Balken bleibt stehen")
+        adb(f"rm -f {hier}/balken*.mp4 {hier}/freivideo*.mp4"); scan(); return f"Einsatz genau, Stelle im Lied {wo:.3f}"
+    @schritt("Lied wechseln, während Piks noch zuhört")
+    def _():
+        lied("/tmp/Wechsellied.mp3", 124, .37, 30); run("ffmpeg -y -loglevel error -stream_loop 20 -i /tmp/Freilied.mp3 -c copy /tmp/Langlied.mp3" if os.path.exists("/tmp/Freilied.mp3") else "ffmpeg -y -loglevel error -f lavfi -i anoisesrc=duration=800 /tmp/Langlied.mp3"); run("adb push /tmp/Wechsellied.mp3 /sdcard/Music/Wechsellied.mp3; adb push /tmp/Langlied.mp3 /sdcard/Music/Langlied.mp3", 120); scan()
+        videos_waehlen(2); tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Langlied"); time.sleep(1); foto("lied_hoert"); tipp("Musik", True); time.sleep(.5); tipp("Antippen wählt"); time.sleep(1.5); tipp("Wechsellied"); time.sleep(1); tipp("Takt", True); braucht("Mit Klick anhören", 45); foto("lied_gewechselt"); tipp("Schließen", True); time.sleep(1); tipp("Verwerfen", muss=False, t=3)
+        adb("rm -f /sdcard/Music/Langlied.mp3 /sdcard/Music/Wechsellied.mp3"); scan()
     @schritt("Cuts: ein Video in Schnipsel, mit Musik und Beat")
     def _():
         import numpy as np
@@ -529,7 +560,7 @@ def main():
         def zieh(von, nach): b = finde("Zeitleiste mit Cuts")[2]; W, H = groesse(); y = (b[1] + b[3]) // 2; adb(f"input swipe {int(W*von)} {y} {int(W*nach)} {y} 700"); time.sleep(1.2)
         tipp("Automatisch zerlegen"); time.sleep(.7); foto("cuts_wieviele"); tipp("4 Schnipsel", True); braucht("Zusammen", 60); foto("cuts_auto"); tipp("Rückgängig", True); time.sleep(1)
         zieh(.75, .4); tipp("Cut hier", True); zieh(.75, .4); tipp("Cut hier", True); zieh(.4, .55); tipp("Weglassen", True); time.sleep(.5); t = finde("bleibt weg")[0]; foto("cuts"); a, b = [int(x) * 60 + float(y.replace(",", ".")) for x, y in re.findall(r"(\d+):(\d\d,\d)", t)][:2]
-        tipp("Abspielen", True); time.sleep(2.5); foto("cuts_spielt"); tipp("Weiter", True); braucht("Stück 1 von 2", 15); time.sleep(1); foto("cuts_film"); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(1.5); tipp("Cutlied"); braucht("Mit Klick anhören", 90); time.sleep(1); foto("cuts_takt"); runter("Wie geschnitten"); tipp("Format", True); tipp("Harter Schnitt"); film_holen("/tmp/cutfilm.mp4")
+        tipp("Abspielen", True); time.sleep(2.5); foto("cuts_spielt"); tipp("Weiter", True); braucht("Stück 1 von 2", 15); time.sleep(1); foto("cuts_film"); tipp("Im Takt", True); time.sleep(1.5); erlauben(); time.sleep(1.5); tipp("Cutlied"); braucht("Mit Klick anhören", 90); time.sleep(1); foto("cuts_takt"); runter("Wie geschnitten"); tipp("Format", True); tipp("Harter Schnitt"); film_holen("/tmp/cutfilm.mp4")
         w, o, z = schnitte("/tmp/cutfilm.mp4"); p = 60 / 124; n1 = max(1, round(a / p)); n2 = max(1, round((12 - b) / p)); y = np.frombuffer(subprocess.run("ffmpeg -loglevel error -i /tmp/cutfilm.mp4 -map 0:v -vsync passthrough -vf scale=64:36,format=gray -f rawvideo -", shell=True, capture_output=True).stdout, np.uint8).reshape(-1, 36 * 64).mean(1); z = np.array(z[:len(y)]); e = (z > .3) & (z < n1 * p - .1); k = np.polyfit(z[e], y[e], 1); q = (y - k[1]) / k[0]; soll = min(b, 12 - n2 * p); i = int(np.argmin(abs(z - n1 * p)))
         h = f"{t}; Film: Schnitt {[round(x, 3) for x in w]}, erwartet {n1 * p:.3f} ({n1} Schläge), danach beginnt das Video bei {q[i + 2] - .067:.2f} s, erwartet {soll:.2f}, Länge {z[-1]:.2f} statt {(n1 + n2) * p:.2f}"
         if not w or min(abs(x - n1 * p) for x in w) > .012 or abs(q[i + 2] - .067 - soll) > .12 or abs(z[-1] - (n1 + n2) * p) > .08: raise RuntimeError(h)
@@ -562,16 +593,71 @@ def main():
         if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
     @schritt("OneDrive: Anzeige mit erfundenem Stand (nur im Testbau)")
     def _():
-        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); tipp("Menü", True); foto("menue"); tipp("OneDrive", True); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
+        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); tipp("Menü", True); time.sleep(1); foto("menue"); tipp("in OneDrive gesichert"); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
         tipp("Noch nicht gesichert", True); time.sleep(1.5); foto("wolke_offen"); braucht("Bild "); zurueck(); tipp("In OneDrive gesichert", True); time.sleep(1.5); foto("wolke_sicher"); braucht("Bild "); zurueck(); tipp("Im Raster markieren"); zurueck(); time.sleep(1); foto("wolke_ohne_marke")
         if da("nicht in OneDrive", 1): raise RuntimeError("Marke lässt sich nicht abschalten")
-        tipp("Menü", True); tipp("OneDrive", True); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
+        tipp("Menü", True); time.sleep(1); tipp("in OneDrive gesichert"); time.sleep(1); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
         tipp("Schon in OneDrive"); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); time.sleep(1.5); braucht("Ziel in OneDrive"); foto("hochladen_frage"); tipp("Alles Fehlende"); braucht("Es fehlt nichts", 120); foto("hochgeladen"); braucht("Alles ist in OneDrive")
         runter("Von OneDrive abmelden"); tipp("Von OneDrive abmelden"); time.sleep(1); foto("wolke_abgemeldet"); braucht("Mit OneDrive verbinden"); neu()
         if da("nicht in OneDrive", 1): raise RuntimeError("Probe-Stand überlebt den Neustart")
+    offen = []
+    def dienst_an():
+        while offen: offen.pop().zu()
+        sys.path.insert(0, HIER); sys.dont_write_bytecode = True; import onedrive_nachbau as od
+        T = f"{HIER}/testbilder/"; d = od.fuellen(od.Dienst("/tmp/od"), [T + x + ".jpg" for x in ("see", "berge", "wald", "nebel", "sterne", "herbst")], [f"/tmp/m/kam/{x}.jpg" for x in ("mond", "konzert")]); offen.append(d)
+        run("adb reverse tcp:8099 tcp:8099"); return d
+    def mit_dienst(): adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --es wolke_dienst http://127.0.0.1:8099"); time.sleep(4); tipp("OneDrive", True)
+    def dienst_aus(d):
+        if d.fehler: raise RuntimeError("OneDrive-Dienst beanstandet: " + "; ".join(sorted(set(d.fehler)))[:400])
+        tipp("Menü", True); tipp("Stand, Hochladen und Konto"); runter("Von OneDrive abmelden"); tipp("Von OneDrive abmelden"); time.sleep(1); zurueck(); time.sleep(1); braucht("Mit OneDrive verbinden")
+    @schritt("OneDrive-Reiter: Bilder zeigen, ansehen, holen, teilen")
+    def _():
+        neu(); tipp("OneDrive", True); time.sleep(1); foto("A_online_leer"); braucht("Mit OneDrive verbinden")
+        d = dienst_an(); mit_dienst(); braucht("Bild 2,", 90); time.sleep(4); foto("A_online"); braucht("Nur online, gewählt"); k = finde("Video 1,", t=3) or finde("Bild 1,")
+        if "21. November 2026" not in k[1]: raise RuntimeError("falsche Reihenfolge: " + k[1])
+        tipp("Alles", True); time.sleep(2); foto("A_online_alles"); k = next(x for x in knoten() if re.match(r"Bild 1,", x[1]))
+        if "19. Dezember 2026" not in k[1]: raise RuntimeError("„Alles“ zeigt nicht, was auch am Handy liegt: " + k[1])
+        tippen(k[2]); time.sleep(3); mitte(); tipp("Details", True); braucht("Liegt auch auf dem Handy"); zurueck(2); time.sleep(1); tipp("Nur online"); time.sleep(2)
+        # Bild: groß, Einzelheiten, aufs Handy holen – Byte für Byte gleich
+        tipp("Bild 2,"); time.sleep(3); braucht("Bild im Vollbild"); foto("A_online_voll"); mitte(); foto("A_online_knoepfe"); braucht("Aufs Handy"); tipp("Details", True); braucht("Ordner in OneDrive"); foto("online_details"); braucht("Album ä"); braucht("Nicht auf dem Handy"); zurueck()
+        tipp("Aufs Handy", True); braucht("unverändert in voller Qualität", 30); foto("online_geholt"); time.sleep(3); f = adb("ls /sdcard/Pictures/OneDrive/").split()
+        if len(f) != 1: raise RuntimeError("nicht gespeichert: " + str(f))
+        hier = next(p for x, p in d.dinge if x["name"] == f[0]); run(f"adb pull /sdcard/Pictures/OneDrive/{f[0]} /tmp/geholt.jpg")
+        if open("/tmp/geholt.jpg", "rb").read() != open(hier, "rb").read(): raise RuntimeError("Kopie ist nicht gleich")
+        if not da("Bild im Vollbild", 3): raise RuntimeError("Vollbild ist nach dem Holen weg")
+        if not da("Details", 1): mitte()
+        tipp("Details", True); braucht("Liegt auch auf dem Handy"); zurueck()
+        tipp("Teilen", True); time.sleep(4); foto("online_teilen"); t = adb("dumpsys activity activities"); zurueck()
+        if "hooser" not in t: raise RuntimeError("Teilen öffnet nichts")
+        zurueck(2 if da("im Vollbild", 2) else 0); time.sleep(1)
+    @schritt("OneDrive-Reiter: Video, Bearbeiten, mehrere holen, ohne Netz")
+    def _():
+        d = dienst_an(); mit_dienst(); braucht("Bild 2,", 90); time.sleep(2); n0 = len(adb("ls /sdcard/Pictures/OneDrive/").split())
+        tipp("Video 1,"); time.sleep(2); foto("online_video"); mitte(); 
+        if da("Dieses Mal laden", 3): foto("online_funk"); tipp("Dieses Mal laden")
+        time.sleep(6); foto("online_video_laeuft")
+        if not any(p.startswith("/cdn/voll/") and r for _, p, r in [x for x in d.log if len(x) == 3]): raise RuntimeError("Video wird nicht aus dem Netz gespielt")
+        mitte(); braucht("Aufs Handy"); foto("online_video_knoepfe"); z = [k[0] for k in knoten() if re.fullmatch(r"0:\d\d", k[0])]
+        if not z or z[0] == "0:00": raise RuntimeError("Video läuft nicht: " + str(z))
+        zurueck(); time.sleep(1); tipp("Bild 5,"); time.sleep(3); mitte(); tipp("Bearbeiten", True); braucht("Filter", 30); time.sleep(1); foto("online_bearbeiten"); zurueck(); time.sleep(1)
+        if da("Verwerfen", 1): tipp("Verwerfen")
+        if da("im Vollbild", 2): zurueck()
+        time.sleep(1); n1 = len(adb("ls /sdcard/Pictures/OneDrive/").split())
+        if n1 != n0 + 1: raise RuntimeError(f"Bearbeiten holt das Bild nicht aufs Handy: {n0} → {n1}")
+        waehle(3); foto("online_auswahl"); tipp("Aufs Handy", True); braucht("3 Dateien aufs Handy geholt", 40); time.sleep(2); foto("online_mehrere"); n2 = len(adb("ls /sdcard/Pictures/OneDrive/").split())
+        if n2 != n1 + 3: raise RuntimeError(f"nicht alle geholt: {n1} → {n2}")
+        if d.fehler: raise RuntimeError("Dienst beanstandet: " + "; ".join(d.fehler))
+        # Netz weg: Raster bleibt stehen, ein neues Bild sagt klar, was los ist; danach geht es weiter
+        run("adb reverse --remove-all"); tipp("Bild 8,"); time.sleep(4); foto("online_ohne_netz"); zurueck(); time.sleep(1); wisch(.5, .8, .5, .3); time.sleep(2); foto("online_ohne_netz_raster"); run("adb reverse tcp:8099 tcp:8099"); time.sleep(10); foto("online_wieder_netz")
+        if not lebt(): raise RuntimeError("App beendet")
+        dienst_aus(d)
     @schritt("Design B")
     def _():
         neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); bild(); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge"); braucht("Barack")
+    @schritt("OneDrive-Reiter in Design B")
+    def _():
+        d = dienst_an(); mit_dienst(); braucht("Bild 2,", 90); time.sleep(4); foto("B_online"); tipp("Bild 2,"); time.sleep(3); mitte(); time.sleep(1); foto("B_online_voll"); braucht("Aufs Handy"); zurueck(); time.sleep(1); tipp("Menü", True); foto("B_online_menue"); zurueck(); dienst_aus(d); foto("B_online_leer")
+        adb("rm -rf /sdcard/Pictures/OneDrive"); scan()
     @schritt("Menü: Größe, Diashow, Handgriffe")
     def _():
         neu(); tipp("Menü", True); tipp("Größe der Bilder"); foto("B_drei"); tipp("Menü", True); tipp("Diashow", True); time.sleep(6); foto("diashow"); mitte(); zurueck(); neu(); tipp("Menü", True); tipp("Einstellungen", True); wisch(.5, .8, .5, .3); tipp("Alle Handgriffe"); foto("handgriffe"); zurueck(2)

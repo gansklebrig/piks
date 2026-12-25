@@ -22,7 +22,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object Wolke {
     private const val ID = "fb02b18f-1ec3-45cd-8b11-67953a4e34d4"   // dieselbe Registrierung wie „Doppelt weg“
-    private const val AUTH = "https://login.microsoftonline.com/consumers/oauth2/v2.0"; private const val GRAPH = "https://graph.microsoft.com/v1.0"
+    private var AUTH = "https://login.microsoftonline.com/consumers/oauth2/v2.0"; private var GRAPH = "https://graph.microsoft.com/v1.0"
     private const val RECHT = "Files.Read offline_access"; private const val RECHT_SCHREIB = "Files.Read Files.ReadWrite.AppFolder offline_access"
     private fun recht(c: Context) = if (p(c).getBoolean("schreiben", false)) RECHT_SCHREIB else RECHT
     fun darfHochladen(c: Context) = probe || (p(c).contains("refresh") && p(c).getBoolean("schreiben", false))
@@ -40,6 +40,9 @@ object Wolke {
     @Volatile private var probe = false
     fun probeAn() { probe = true; probeStand() }
     private fun probeStand() { val l = Lager.alle; val g = l.filterIndexed { i, _ -> i % 3 != 0 }.mapTo(HashSet()) { it.id }; geprueft = l.mapTo(HashSet()) { it.id }; gesichert = g; status = "${zahl(g.size)} von ${zahl(l.size)} in OneDrive gesichert" }
+
+    /** Nur im Emulator-Bau: ein nachgebauter OneDrive-Dienst auf dem Testrechner. Gibt es nur für Adressen auf dem Gerät selbst. */
+    fun testDienst(c: Context, u: String) { if (!u.startsWith("http://127.0.0.1:")) return; AUTH = "$u/auth"; GRAPH = "$u/v1.0"; if (p(c).getString("test", "") != u) { abmelden(c); p(c).edit().putString("test", u).putString("refresh", zu("probe")).commit() } }
 
     // ---------- Schlüssel ----------
     private fun schluessel(): SecretKey { val k = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }; (k.getKey("piks_wolke", null) as? SecretKey)?.let { return it }
@@ -64,20 +67,59 @@ object Wolke {
         while (!ab() && System.currentTimeMillis() < g.ablauf) {
             Thread.sleep(t * 1000L); if (ab()) return false
             val a = try { frage("$AUTH/token", mapOf("grant_type" to "urn:ietf:params:oauth:grant-type:device_code", "client_id" to ID, "device_code" to g.geraet)) } catch (_: Fehler) { continue }
-            if (a.code == 200) { p(c).edit().remove("delta").putBoolean("schreiben", schreiben).remove("ordner").apply(); merken(c, a.j); return true }   // neues Konto möglich: OneDrive beim nächsten Abgleich ganz neu lesen
+            if (a.code == 200) { zugang = null; p(c).edit().remove("delta").putBoolean("schreiben", schreiben).remove("ordner").apply(); merken(c, a.j); return true }   // neues Konto möglich: OneDrive beim nächsten Abgleich ganz neu lesen
             when (a.j.optString("error")) { "authorization_pending" -> {}; "slow_down" -> t += 5; else -> throw Fehler("Die Anmeldung hat nicht geklappt. Bitte nochmal versuchen.") }
         }
         return false
     }
+    @Volatile private var zugang: Pair<String, Long>? = null   // spart das Entschlüsseln bei jedem Vorschaubild
+    private fun zugangWeg(c: Context) { zugang = null; p(c).edit().remove("access").apply() }
     private fun merken(c: Context, j: JSONObject) { val e = p(c).edit().putString("access", zu(j.getString("access_token"))).putLong("ablauf", System.currentTimeMillis() + (j.optLong("expires_in", 3600) - 120) * 1000); if (j.has("refresh_token")) e.putString("refresh", zu(j.getString("refresh_token"))); e.apply() }
-    private fun token(c: Context): String {
-        auf(p(c).getString("access", null))?.let { if (System.currentTimeMillis() < p(c).getLong("ablauf", 0)) return it }
+    @Synchronized private fun token(c: Context): String {
+        zugang?.let { if (System.currentTimeMillis() < it.second) return it.first }
+        auf(p(c).getString("access", null))?.let { val bis = p(c).getLong("ablauf", 0); if (System.currentTimeMillis() < bis) { zugang = it to bis; return it } }
         val r = auf(p(c).getString("refresh", null)) ?: throw Fehler("Bitte neu bei OneDrive anmelden.")
         val a = frage("$AUTH/token", mapOf("grant_type" to "refresh_token", "client_id" to ID, "refresh_token" to r, "scope" to recht(c)))
         if (a.code != 200) { if (a.j.optString("error") == "invalid_grant") abmelden(c); throw Fehler("Bitte neu bei OneDrive anmelden.") }
         merken(c, a.j); return a.j.getString("access_token")
     }
-    fun abmelden(c: Context) { probe = false; p(c).edit().clear().apply(); liste(c).delete(); gesichert = null; geprueft = emptySet(); status = "" }
+    fun abmelden(c: Context) { probe = false; zugang = null; p(c).edit().clear().apply(); liste(c).delete(); Online.vergessen(c); gesichert = null; geprueft = emptySet(); status = "" }
+
+    // ---------- Bilder aus OneDrive holen ----------
+    private const val FASSUNG = 2   // welche Angaben die gespeicherte Liste enthält; eine neue Zahl liest OneDrive einmal ganz neu
+    /** Wurde OneDrive schon so gelesen, dass sich die Bilder zeigen lassen? */
+    fun gelesen(c: Context) = p(c).getInt("fassung", 0) == FASSUNG
+    private fun auf(u: String, tok: String?): HttpURLConnection = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 45000; instanceFollowRedirects = false; tok?.let { setRequestProperty("Authorization", "Bearer $it") } }
+    /** Die Kurzzeit-Adresse hinter einem Graph-Pfad. Nie anzeigen, nie ins Protokoll. Wirft [Fehler]; [Fehlt], wenn es das dort nicht (mehr) gibt. */
+    class Fehlt(val code: Int) : Exception("fehlt")
+    /** [schluessel] ist nur gesetzt, wenn Microsoft die Datei direkt von Graph liefert statt weiterzuleiten (geplant ab 2027) */
+    class Ziel(val url: String, val schluessel: String?)
+    fun adresse(c: Context, pfad: String): Ziel {
+        var v = 0
+        while (true) {
+            val tok = token(c); val k = try { val x = auf("$GRAPH$pfad", tok); val code = x.responseCode; val o = x.getHeaderField("Location"); val w = x.getHeaderField("Retry-After")?.toIntOrNull() ?: 0; if (code == 200) x.disconnect() else runCatching { (if (code < 400) x.inputStream else x.errorStream)?.use { it.readBytes() } }; Triple(code, o, w) } catch (e: java.io.IOException) { throw Fehler("Keine Verbindung zu OneDrive.") }
+            when { k.first in 301..308 && k.second != null -> return Ziel(k.second!!, null)
+                k.first == 200 -> return Ziel("$GRAPH$pfad", tok)
+                k.first == 401 && v++ < 1 -> zugangWeg(c)
+                (k.first == 429 || k.first >= 500) && v++ < 3 -> Thread.sleep(k.third.coerceIn(1, 20) * 1000L)
+                k.first in 400..499 && k.first != 401 && k.first != 429 -> throw Fehlt(k.first)
+                else -> throw Fehler("OneDrive antwortet gerade nicht.") }
+        }
+    }
+    /** Lädt die Datei hinter [pfad] nach [ziel]; [ziel] gibt es erst, wenn alles vollständig da ist. */
+    fun laden(c: Context, pfad: String, ziel: java.io.File, ab: () -> Boolean = { false }, fort: (Long) -> Unit = {}) {
+        val u = adresse(c, pfad); val t = java.io.File(ziel.parentFile!!.apply { mkdirs() }, ziel.name + "." + System.nanoTime().toString(36) + ".teil")
+        try {
+            val x = auf(u.url, u.schluessel).apply { instanceFollowRedirects = u.schluessel == null }; if (x.responseCode != 200) { x.disconnect(); throw Fehler("OneDrive meldet Fehler ${x.responseCode}.") }
+            val soll = x.contentLengthLong; var n = 0L
+            x.inputStream.use { i -> t.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { if (ab()) { x.disconnect(); throw InterruptedException("abgebrochen") }; val k = i.read(b); if (k < 0) break; o.write(b, 0, k); n += k; fort(n) } } }
+            if (n == 0L || (soll >= 0 && n != soll)) throw Fehler("Die Verbindung ist abgebrochen.")
+            if (!t.renameTo(ziel)) throw Fehler("Der Speicher ist voll.")
+        } catch (e: java.io.IOException) { throw Fehler("Keine Verbindung zu OneDrive.") } finally { t.delete() }
+    }
+    /** Frisch aus OneDrive geholt und nachgerechnet: zählt sofort als gesichert. */
+    fun geholt(c: Context, m: Medium, hash: String) { Lager.db.execSQL("INSERT OR REPLACE INTO wolke VALUES(?,?,?,?)", arrayOf<Any>(m.id, m.groesse, m.geaendert, hash)); val g = gesichert ?: return
+        val n = HashSet(g); n += m.id; geprueft = geprueft + m.id; gesichert = n; val alle = Lager.alle; status = "${zahl(alle.count { it.id in n })} von ${zahl(alle.size)} in OneDrive gesichert"; p(c).edit().putStringSet("gut", n.mapTo(HashSet()) { it.toString() }).putString("status", status).apply() }
 
     // ---------- Abgleich ----------
     private fun liste(c: Context) = java.io.File(c.filesDir, "wolke.tsv")
@@ -87,29 +129,31 @@ object Wolke {
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             val e = runCatching {
-                val m = HashMap<String, String>(); val alt = p(c).getString("delta", null)
+                val m = HashMap<String, String>(); val alt = if (gelesen(c)) p(c).getString("delta", null) else null; val neues = LinkedHashMap<String, Online.Roh?>(); var ganz = false
                 if (alt != null) runCatching { liste(c).forEachLine { val i = it.indexOf('\t'); if (i > 0) m[it.substring(0, i)] = it.substring(i + 1) } }
-                val neu = "$GRAPH/me/drive/root/delta?\$select=id,name,size,file,deleted"; var u = if (alt != null && m.isNotEmpty()) alt else { m.clear(); neu }; var n = 0; var v = 0
+                val neu = "$GRAPH/me/drive/root/delta?\$select=id,name,size,file,deleted,photo,image,video,fileSystemInfo,parentReference"; var u = if (alt != null && m.isNotEmpty()) alt else { m.clear(); ganz = true; neu }; var n = 0; var v = 0
                 while (true) {
                     val a = frage(u, token = token(c))
-                    if (a.code == 410) { m.clear(); u = neu; continue }
-                    if (a.code == 401) { p(c).edit().remove("access").apply(); if (++v > 2) throw Fehler("Bitte neu bei OneDrive anmelden."); continue }
+                    if (a.code == 410) { m.clear(); neues.clear(); ganz = true; u = neu; continue }
+                    if (a.code == 401) { zugangWeg(c); if (++v > 2) throw Fehler("Bitte neu bei OneDrive anmelden."); continue }
                     if (a.code == 429 || a.code >= 500) { if (++v > 8) throw Fehler("OneDrive antwortet gerade nicht."); Thread.sleep(maxOf(a.warten, 5) * 1000L); continue }
                     if (a.code != 200) throw Fehler("OneDrive meldet Fehler ${a.code}."); v = 0
-                    val l = a.j.optJSONArray("value"); if (l != null) for (i in 0 until l.length()) { val o = l.getJSONObject(i); val id = o.optString("id"); val h = o.optJSONObject("file")?.optJSONObject("hashes")?.optString("quickXorHash", "") ?: ""; if (o.has("deleted") || h.isEmpty()) m.remove(id) else { m[id] = "$h|${o.optLong("size", -1)}"; n++ } }
+                    val l = a.j.optJSONArray("value"); if (l != null) for (i in 0 until l.length()) { val o = l.getJSONObject(i); val id = o.optString("id"); val h = o.optJSONObject("file")?.optJSONObject("hashes")?.optString("quickXorHash", "") ?: ""; if (o.has("deleted") || h.isEmpty()) m.remove(id) else { m[id] = "$h|${o.optLong("size", -1)}"; n++ }
+                        neues[id] = if (o.has("deleted")) null else Online.lesen(o, h) }
                     status = "OneDrive wird gelesen: ${zahl(m.size)} Dateien"; melden()
                     val w = a.j.optString("@odata.nextLink", ""); if (w.isNotEmpty()) { u = w; continue }
-                    val t = java.io.File(c.filesDir, "wolke.neu"); t.bufferedWriter().use { o -> m.forEach { (k, x) -> o.write("$k\t$x\n") } }; if (!t.renameTo(liste(c))) throw Fehler("Speicher voll")
-                    p(c).edit().putString("delta", a.j.optString("@odata.deltaLink").ifEmpty { null }).putLong("stand", System.currentTimeMillis()).apply(); break
+                    Online.uebernehmen(neues, ganz); val t = java.io.File(c.filesDir, "wolke.neu"); t.bufferedWriter().use { o -> m.forEach { (k, x) -> o.write("$k\t$x\n") } }; if (!t.renameTo(liste(c))) throw Fehler("Speicher voll")
+                    p(c).edit().putInt("fassung", FASSUNG).putString("delta", a.j.optString("@odata.deltaLink").ifEmpty { null }).putLong("stand", System.currentTimeMillis()).apply(); break
                 }
                 val da = m.values.toHashSet(); val gr = HashSet<Long>(); da.forEach { gr += it.substringAfterLast('|').toLong() }
                 val hash = HashMap<Long, Triple<Long, Long, String>>(); Lager.db.rawQuery("SELECT id, groesse, geaendert, hash FROM wolke", null).use { while (it.moveToNext()) hash[it.getLong(0)] = Triple(it.getLong(1), it.getLong(2), it.getString(3)) }
-                val gut = HashSet<Long>(); val pr = HashSet<Long>(); val alle = Lager.alle
-                for ((i, x) in alle.withIndex()) {
+                val gut = HashSet<Long>(); val pr = HashSet<Long>(); val alle = Lager.alle; val sicht = alle.mapTo(HashSet()) { it.id }
+                val dazu = Lager.nachId.values.filter { it.art != AUDIO && it.id !in sicht }   // Originale hinter Bearbeitungen: auch sie liegen auf dem Handy
+                for ((i, x) in (alle + dazu).withIndex()) {
                     if (i % 50 == 0) { status = "Vergleiche ${zahl(i)} von ${zahl(alle.size)}"; melden() }
-                    pr += x.id; if (x.groesse !in gr) continue
+                    if (x.id in sicht) pr += x.id; if (x.groesse !in gr) continue
                     val h = hash[x.id]?.takeIf { it.first == x.groesse && it.second == x.geaendert }?.third ?: summe(c, x)?.also { Lager.db.execSQL("INSERT OR REPLACE INTO wolke VALUES(?,?,?,?)", arrayOf<Any>(x.id, x.groesse, x.geaendert, it)) } ?: continue
-                    if ("$h|${x.groesse}" in da) gut += x.id
+                    if ("$h|${x.groesse}" in da && x.id in sicht) gut += x.id
                 }
                 geprueft = pr; gesichert = gut; status = "${zahl(gut.size)} von ${zahl(alle.size)} in OneDrive gesichert"; p(c).edit().putStringSet("gut", gut.mapTo(HashSet()) { it.toString() }).putString("status", status).apply()
             }
@@ -145,7 +189,7 @@ object Wolke {
         val o = (a.j.optJSONObject("parentReference")?.optString("path", "") ?: "").substringAfter("root:", "").trim('/'); val s = listOf(o, a.j.optString("name"), "Piks").filter { it.isNotEmpty() }.joinToString("/")
         p(c).edit().putString("ordner", s).apply(); return s
     }
-    private fun gemessen(c: Context): Boolean { val m = c.getSystemService(android.net.ConnectivityManager::class.java); val n = m.activeNetwork ?: return true; return m.getNetworkCapabilities(n)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true }
+    fun gemessen(c: Context): Boolean { val m = c.getSystemService(android.net.ConnectivityManager::class.java); val n = m.activeNetwork ?: return true; return m.getNetworkCapabilities(n)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true }
 
     /**
      * Lädt in den App-Ordner hoch (Unterordner je Jahr) und prüft jede Datei danach: Größe UND Prüfsumme müssen stimmen, sonst gilt sie nicht als gesichert.
@@ -186,7 +230,7 @@ object Wolke {
             a = senden(u, "POST", token(c), "{\"item\":{\"@microsoft.graph.conflictBehavior\":\"rename\"}}")
             if (a.code == 200) break
             if (abbruch()) throw InterruptedException("abgebrochen")
-            when { a.code == 401 && v++ < 2 -> p(c).edit().remove("access").apply()
+            when { a.code == 401 && v++ < 2 -> zugangWeg(c)
                 a.code == 401 || a.code == 403 -> throw Fehler("OneDrive erlaubt Piks das Hochladen nicht. Bitte „Hochladen erlauben“ noch einmal wählen.", true)
                 a.code == 507 -> throw Fehler("Dein OneDrive ist voll.", true)
                 (a.code == 429 || a.code >= 500 || a.code == -1) && v++ < 6 -> Thread.sleep(maxOf(a.warten, 4) * 1000L)
@@ -270,7 +314,7 @@ class WolkeSeite(c: Context) : android.widget.FrameLayout(c), Schicht {
         s.addView(c.zeile(R.drawable.ic_drehen, "Neu abgleichen", "Piks gleicht auch von selbst einmal am Tag ab") { abgleich() })
         s.addView(c.bereich("Hochladen"))
         val ar = Arbeit.stand
-        if (ar != null && ar.laeuft && Arbeit.art == Arbeit.DATEN) { lauf = c.zeile(R.drawable.ic_hoch, "Hochladen läuft", ar.text, "Abbrechen", Stil.GOLD) { Arbeit.abbrechen() }; s.addView(lauf) }
+        if (ar != null && ar.laeuft && Arbeit.art == Arbeit.DATEN) { lauf = c.zeile(R.drawable.ic_wolke, if (ar.titel.startsWith("Hochladen")) "Hochladen läuft" else ar.titel, ar.text, "Abbrechen", Stil.GOLD) { Arbeit.abbrechen() }; s.addView(lauf) }
         else if (!Wolke.darfHochladen(c)) s.addView(c.zeile(R.drawable.ic_hoch, "Hochladen erlauben", "Dann kann Piks Fehlendes selbst sichern") {
             Blatt(c).titel("Hochladen erlauben?", "Piks bekommt dann einen eigenen Ordner in deinem OneDrive und darf nur dorthin hochladen. Jede Datei wird danach mit Prüfsumme gegengeprüft. Piks ändert und löscht in OneDrive nichts. Du meldest dich dafür noch einmal an.").knoepfe("Erlauben") { Wolke.anmelden(a, true) { if (!weg) { bauen(); abgleich() } } }.zeigen() })
         else s.addView(c.zeile(R.drawable.ic_hoch, "Fehlendes hochladen", if (of.isEmpty()) "Es fehlt nichts" else "${zahl(of.size)} Dateien, " + bytes(of.sumOf { it.groesse })) { if (of.isEmpty()) Meldung.zeigen(a, "Alles ist schon in OneDrive.") else hochFragen(of) })

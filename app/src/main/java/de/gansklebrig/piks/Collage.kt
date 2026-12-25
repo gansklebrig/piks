@@ -30,11 +30,11 @@ class CollageSeite(c: Context, l: List<Medium>, private val fertig: () -> Unit) 
     override fun zurueck(): Boolean { if (!speichert) context.act.schichtAb(this, true); return true }
     private fun speichern() {
         if (speichert) return; speichert = true; sichern.text = "Speichert …"; val a = context.act; val v = FORMATE[format].second; val w = if (v >= 1) 2700 else (2700 * v).toInt(); val h = if (v >= 1) (2700 / v).toInt() else 2700; val orte = felder(w.toFloat(), h.toFloat())
-        Thread { val e = runCatching {
+        Thread { val lf = Rechnet.an("Collage wird gespeichert"); val e = runCatching {
             val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val gross = teile.mapIndexed { i, t -> val g = maxOf(orte[i].width(), orte[i].height()) * t.zoom * 1.4f
                 Teil(t.m).also { n -> n.zoom = t.zoom; n.x = t.x; n.y = t.y; n.b = if (t.m.art != BILD) t.b else runCatching { ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.contentResolver, t.m.uri)) { d, inf, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; val f = g / minOf(inf.size.width, inf.size.height); if (f < 1) d.setTargetSize((inf.size.width * f).toInt(), (inf.size.height * f).toInt()) } }.getOrDefault(t.b).let { if (it?.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it } } }
             male(Canvas(b), w.toFloat(), h.toFloat(), gross, -1); val z = System.currentTimeMillis(); Neu.foto(a, b, "Collage_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(z), z) }
-            haupt.post { speichert = false; sichern.text = "Speichern"; if (e.isSuccess) { a.schichtAb(this, true); fertig(); Lager.laden(); Fertig.zeigen(a, "Collage gespeichert", listOf(e.getOrThrow())) } else { android.util.Log.w("piks", "Collage", e.exceptionOrNull()); Meldung.zeigen(a, "Speichern ging nicht.") } } }.start()
+            lf.ende(); haupt.post { speichert = false; sichern.text = "Speichern"; if (e.isSuccess) { a.schichtAb(this, true); fertig(); Lager.laden(); Fertig.zeigen(a, "Collage gespeichert", listOf(e.getOrThrow())) } else { android.util.Log.w("piks", "Collage", e.exceptionOrNull()); Meldung.zeigen(a, "Speichern ging nicht.") } } }.start()
     }
 
     private fun aussen(e: Float) = when (stil) { 0 -> e * 34; 1 -> e * 52; 2 -> e * 12; else -> 0f }

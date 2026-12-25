@@ -22,14 +22,15 @@ object Aktionen {
         if (weg && (l.size > 3 || l.any { it.art == VIDEO })) Meldung.zeigen(a, "Wird vorbereitet …", ms = 1500)
         Lager.io.execute {
             val ordner = File(a.cacheDir, "teilen"); ordner.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 3600_000L) it.deleteRecursively() }
-            var entfernt = 0; val uris = ArrayList<Uri>(); val fehler = ArrayList<String>()
+            var entfernt = 0; val uris = ArrayList<Uri>(); val fehler = ArrayList<String>(); val lf = Rechnet.an("Wird zum Teilen vorbereitet")
             for ((i, m) in l.withIndex()) {
-                val z = File(ordner, System.currentTimeMillis().toString(36) + i)
+                val z = File(ordner, System.currentTimeMillis().toString(36) + i); if (l.size > 1) lf.stand(i.toFloat() / l.size)
                 val f = if (weg) try { Exif.ohneOrt(a, m, z) } catch (e: Exception) { fehler += m.name; continue } else null
                 uris += when { f != null -> { entfernt++; Teiler.uri(f) }
                     m.datei != null -> { z.mkdirs(); val k = File(z, m.name); m.datei.copyTo(k, true); Teiler.uri(k) }
                     else -> m.uri }
             }
+            lf.ende()
             haupt.post {
                 if (fehler.isNotEmpty()) Meldung.zeigen(a, if (fehler.size == 1) "Bei „${fehler[0]}“ ließ sich der Ort nicht entfernen – nicht geteilt." else "${fehler.size} Dateien nicht geteilt: Ort ließ sich nicht entfernen.")
                 if (uris.isEmpty()) return@post

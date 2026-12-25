@@ -185,9 +185,9 @@ class SpurSeite(c: Context, private val m: Medium, private val von: Long, privat
     private fun rechne(i: Int) {
         stufe = i; val n = ++lauf; stand.visibility = VISIBLE; sichern.alpha = .4f; bild = null; val (a, v) = STUFEN[i]
         Thread {
-            val e = runCatching { val b = Lichtspur.machen(context, m, von, bis, dreh, a, v, { ab || n != lauf }) { p -> haupt.post { if (n == lauf) stand.text = "Lichtspur entsteht … ${(p * 100).toInt()} %" } }
+            val lf = Rechnet.an("Lichtspur entsteht"); val e = runCatching { val b = Lichtspur.machen(context, m, von, bis, dreh, a, v, { ab || n != lauf }) { p -> lf.stand(p); haupt.post { if (n == lauf) stand.text = "Lichtspur entsteht … ${(p * 100).toInt()} %" } }
                 if (farbe.leer) b else { val r = Rezept(); r.farbe.nimm(farbe); val q = Faerber.anwenden(b, farbe, false); Bitmap.createBitmap(q.width, q.height, Bitmap.Config.ARGB_8888).also { r.malen(Canvas(it), q) } } }
-            haupt.post { if (n != lauf || ab) return@post; e.onSuccess { bild = it; schau.setImageBitmap(it); stand.visibility = GONE; sichern.alpha = 1f }.onFailure { android.util.Log.w("piks", "Lichtspur", it); stand.text = "Aus diesem Video lässt sich keine Lichtspur machen." } }
+            lf.ende(); haupt.post { if (n != lauf || ab) return@post; e.onSuccess { bild = it; schau.setImageBitmap(it); stand.visibility = GONE; sichern.alpha = 1f }.onFailure { android.util.Log.w("piks", "Lichtspur", it); stand.text = "Aus diesem Video lässt sich keine Lichtspur machen." } }
         }.start()
     }
     private fun speichern() {
@@ -202,8 +202,8 @@ class SpurSeite(c: Context, private val m: Medium, private val von: Long, privat
     private fun film(schweif: Float) {
         filmt = true; alsVideo.text = "0 %"; val a = context.act; val (g0, g1) = STUFEN[stufe]; a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Thread {
-            val f = File(a.cacheDir, "spur.mp4"); val e = runCatching { Lichtspur.film(a, m, von, bis, dreh, g0, g1, schweif, f, { ab }) { p -> haupt.post { if (filmt) alsVideo.text = "${(p * 100).toInt()} %" } }; Neu.video(a, f, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) }
-            f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Lichtspur-Video", it) }
+            val f = File(a.cacheDir, "spur.mp4"); val lf = Rechnet.an("Lichtspur-Video wird gerechnet"); val e = runCatching { Lichtspur.film(a, m, von, bis, dreh, g0, g1, schweif, f, { ab }) { p -> lf.stand(p); haupt.post { if (filmt) alsVideo.text = "${(p * 100).toInt()} %" } }; Neu.video(a, f, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) }
+            lf.ende(); f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Lichtspur-Video", it) }
             haupt.post { filmt = false; alsVideo.text = "Als Video"; a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (e.isSuccess) { Lager.laden(); Meldung.zeigen(a, "Lichtspur als neues Video gespeichert") } else if (!ab) Meldung.zeigen(a, "Das Video ließ sich nicht rechnen.") }
         }.start()
     }

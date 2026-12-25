@@ -20,7 +20,7 @@ import android.widget.FrameLayout
 class MainActivity : Activity() {
     lateinit var wurzel: FrameLayout; private set
     private val schichten = ArrayList<View>()
-    private var galerie: RasterSeite? = null; private var alben: AlbenSeite? = null; private var dinge: DingeSeite? = null
+    private var galerie: RasterSeite? = null; private var alben: AlbenSeite? = null; private var dinge: DingeSeite? = null; private var online: RasterSeite? = null
     private var blaetter: Blaetterer? = null; private var fuss: Fussleiste? = null
     private var fremd = false; private var auswaehlen = false; private var gebaut = false; private var seite = 0
     private val hoerer = { datenNeu() }
@@ -38,13 +38,13 @@ class MainActivity : Activity() {
             val t = i.getInsets(WindowInsets.Type.ime()).bottom; (schichten.lastOrNull() as? Blatt)?.tastaturRand(t)
             WindowInsets.CONSUMED
         }
-        Lager.hoerer += hoerer; Arbeit.hoerer += arbeitHoerer
+        Lager.hoerer += hoerer; Arbeit.hoerer += arbeitHoerer; Arbeit.hoerer += balkenHoerer
         if (b != null && intent?.action == Rueckblick.AKTION) intent.action = Intent.ACTION_MAIN
         if (b == null) Thread { runCatching { Updater.aufraeumen(this) } }.start()
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("seite", blaetter?.seite ?: 0) }
-    override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; Arbeit.hoerer -= arbeitHoerer; if (isFinishing) Analyse.halt() }
-    override fun onResume() { super.onResume(); vorn = true; wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
+    override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; Arbeit.hoerer -= arbeitHoerer; Arbeit.hoerer -= balkenHoerer; if (Rechnet.hoerer === balkenRuf) Rechnet.hoerer = null; if (isFinishing) Analyse.halt() }
+    override fun onResume() { super.onResume(); vorn = true; Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
     override fun onPause() { super.onPause(); vorn = false; schichten.forEach { (it as? Betrachter)?.pausieren() } }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) tresorZu(); if (rechtDa()) Analyse.nachtsWeiter(this) }
 
@@ -56,15 +56,16 @@ class MainActivity : Activity() {
         if (!rechtDa()) { rechtSeite(); return }
         if (akt == Intent.ACTION_GET_CONTENT || akt == Intent.ACTION_PICK) { auswahlFuerApp(i); return }
         hauptseite()
-        Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; rueckblickOeffnen(); Drehen.aufraeumen(this); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L) Wolke.abgleichen(this, {}, {}) }
+        Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; if (testbau()) intent?.getStringExtra("wolke_dienst")?.let { Wolke.testDienst(this, it); Lager.neu() }; rueckblickOeffnen(); Drehen.aufraeumen(this); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && (System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L || !Wolke.gelesen(this))) Wolke.abgleichen(this, {}, {}) }
     }
     private fun hauptseite() {
         wurzel.removeAllViews(); schichten.clear()
         val g = RasterSeite(this, if (Lager.alle.isEmpty()) "Galerie" else Tag.monatsname(Lager.alle[0].datum), { Lager.alle }, RasterSeite.GALERIE, merke = "galerie"); val a = AlbenSeite(this); val d = DingeSeite(this); galerie = g; alben = a; dinge = d
-        val f = Fussleiste(this, listOf("Galerie", "Alben", "Personen & Dinge")) { n -> if (n == 0 && blaetter!!.seite == 0) g.raster.nachOben() else blaetter!!.gehe(n) }
-        val b = Blaetterer(this).apply { addView(g); addView(a); addView(d); bewegt = { f.lage = it } }; blaetter = b; fuss = f
+        val o = RasterSeite(this, "OneDrive", { Online.zeigen(Einst.an(this, "online_nur", true)) }, RasterSeite.ONLINE, merke = "online"); online = o
+        val f = Fussleiste(this, listOf("Galerie", "Alben", "Personen & Dinge", "OneDrive")) { n -> if (n == 0 && blaetter!!.seite == 0) g.raster.nachOben() else if (n == 3 && blaetter!!.seite == 3) o.raster.nachOben() else blaetter!!.gehe(n) }
+        val b = Blaetterer(this).apply { addView(g); addView(a); addView(d); addView(o); bewegt = { f.lage = it }; gelandet = { if (it == 3) { Online.auffrischen(this@MainActivity); o.datenNeu() } } }; blaetter = b; fuss = f
         wurzel.addView(b, rahmen()); wurzel.addView(f, rahmen(VOLL, INHALT, Gravity.BOTTOM))
-        g.auswahl = { an -> b.gesperrt = an; f.animate().translationY(if (an) f.height.toFloat() else 0f).setDuration(180).start() }
+        for (x in listOf(g, o)) x.auswahl = { an -> b.gesperrt = an; f.animate().translationY(if (an) f.height.toFloat() else 0f).setDuration(180).start() }
         b.gehe(seite, true); a.neu(); d.neu(); leistenNeu()
         if (Einst.an(this, "nach_design", false)) { Einst.setze(this, "nach_design", false); schichtAuf(Einstellungen(this)) }
     }
@@ -74,7 +75,7 @@ class MainActivity : Activity() {
         val j = Rueckblick.jahre().firstOrNull { x -> x.bilder.any { it.id == m.id } }; if (j != null) Rueckblick.oeffnen(this, j) else { val v = Betrachter(this, { Lager.alle }, m); schichtAuf(v); v.auf(null) }
     }
     private fun testbau() = runCatching { packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData?.get("testbau")?.toString() == "1" }.getOrDefault(false)
-    private fun datenNeu() { galerie?.datenNeu(); alben?.neu(); dinge?.neu(); ArrayList(schichten).forEach { (it as Schicht).datenNeu() } }
+    private fun datenNeu() { galerie?.datenNeu(); alben?.neu(); dinge?.neu(); online?.datenNeu(); ArrayList(schichten).forEach { (it as Schicht).datenNeu() } }
 
     private fun willkommen() {
         wurzel.removeAllViews(); val s = spalte().apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(20), Rand.oben + dp(36), dp(20), Rand.unten + dp(20)) }
@@ -128,6 +129,11 @@ class MainActivity : Activity() {
         schichtAuf(s); Lager.laden()
     }
 
+    // ---------- Anzeige, dass Piks rechnet ----------
+    private var balken: RechenBalken? = null; private var balkenAn = false
+    private val balkenRuf: () -> Unit = { balkenZeigen() }; private val balkenHoerer: (Arbeit.Stand) -> Unit = { if (it.laeuft != balkenAn) { balkenAn = it.laeuft; balkenZeigen() } }
+    private fun balkenZeigen() { if (isDestroyed || !gebaut) return; val b = balken; if (b == null || b.parent !== wurzel) { if (!Rechnet.etwas) return; balken = RechenBalken(this).also { it.tag = "meldung"; wurzel.addView(it, rahmen(INHALT, INHALT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Rand.oben + dp(62) }) } } else b.schlag() }
+
     // ---------- Schichten ----------
     fun schichtAuf(v: View) {
         if (v.parent != null) return
@@ -148,7 +154,7 @@ class MainActivity : Activity() {
     @Deprecated("") override fun onBackPressed() {
         val o = schichten.lastOrNull()
         if (o != null) { (o as Schicht).zurueck(); return }
-        if (galerie?.zurueck() == true) return
+        if (galerie?.zurueck() == true || online?.zurueck() == true) return
         val b = blaetter; if (b != null && b.seite != 0) { b.gehe(0); return }
         @Suppress("DEPRECATION") super.onBackPressed()
     }

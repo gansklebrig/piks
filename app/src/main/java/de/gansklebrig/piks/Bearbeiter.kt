@@ -183,11 +183,11 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         }
     }
     private fun neuFuellen() { val b = roh ?: return; val rz = Rezept().also { it.flecke += r.flecke }; bildFlecke = r.flecke.size
-        Lager.io.execute { val q = if (rz.flecke.isEmpty()) b else b.copy(Bitmap.Config.ARGB_8888, true).also { rz.fuellen(it) }; haupt.post { if (rz.flecke.size == r.flecke.size) { bild = q; schau.faerben(); schau.invalidate() } } } }
+        Lager.io.execute { val q = if (rz.flecke.isEmpty()) b else Rechnet.mit("Das Bild wird aufgebaut") { b.copy(Bitmap.Config.ARGB_8888, true).also { rz.fuellen(it) } }; haupt.post { if (rz.flecke.size == r.flecke.size) { bild = q; schau.faerben(); schau.invalidate() } } } }
     /** Übermaltes verschwindet, sobald der Finger loslässt */
     private fun entfernen(s: Rezept.Strich, fertig: () -> Unit) {
         val b = bild ?: return fertig(); val a = context.act; sucht = true; Meldung.zeigen(a, "Wird aufgefüllt …", ms = 30000); val ma = r.maske(s, b.width, b.height)
-        Thread { val e = runCatching { val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); Fuellen.rechnen(px, b.width, b.height, ma) { !isAttachedToWindow } }; e.exceptionOrNull()?.let { android.util.Log.w("piks", "Entfernen", it) }; val f = e.getOrNull()
+        Thread { val e = runCatching { val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); Rechnet.mit("Die Stelle wird aufgefüllt") { Fuellen.rechnen(px, b.width, b.height, ma) { !isAttachedToWindow } } }; e.exceptionOrNull()?.let { android.util.Log.w("piks", "Entfernen", it) }; val f = e.getOrNull()
             val q = f?.let { x -> b.copy(Bitmap.Config.ARGB_8888, true).also { z -> Rezept().also { it.flecke += x }.fuellen(z) } }
             haupt.post { sucht = false; fertig(); if (!isAttachedToWindow) return@post
                 if (f == null || q == null) { Meldung.zeigen(a, "Das ging nicht. Versuch es mit einem kleineren Strich."); return@post }
@@ -242,7 +242,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
     /** Sucht jetzt im Bild nach Gesichtern, unabhängig von „Personen“. Findet nicht garantiert jedes – der Nutzer prüft und malt nach. */
     private fun gesichterVerpixeln() {
         val b = bild ?: return; val a = context.act; Meldung.zeigen(a, "Suche Gesichter …", ms = 15000)
-        Lager.io.execute { val l = runCatching { Analyse.gesichterIn(b) }; haupt.post {
+        Lager.io.execute { val l = runCatching { Rechnet.mit("Gesichter werden gesucht") { Analyse.gesichterIn(b) } }; haupt.post {
             val f = l.getOrNull(); if (f == null) { Meldung.zeigen(a, "Die Gesichtssuche ging nicht. Male einfach über die Gesichter."); return@post }
             if (f.isEmpty()) { Meldung.zeigen(a, "Kein Gesicht gefunden. Male von Hand darüber."); return@post }
             val mx = r.matrix(b.width, b.height); val (w, h) = r.rahmen(b.width, b.height); val k = mx.mapRadius(1f) / maxOf(w, h)
@@ -267,7 +267,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         speichert = true; sichern.text = "Speichert …"; val a = context.act
         if (r.leer) { speichert = false; weg(); if (origId != null) Aktionen.zumOriginal(a, m); return }
         Lager.io.execute {
-            val e = runCatching { Fotos.schreiben(a, m, r) }
+            val e = runCatching { Rechnet.mit("Bild wird gespeichert") { Fotos.schreiben(a, m, r) } }
             haupt.post {
                 speichert = false; sichern.text = "Speichern"
                 e.onSuccess { id -> weg(); fertig(id); Fertig.zeigen(a, "Gespeichert, das Original bleibt erhalten", listOf(id), ansehen = false, ms = 5000) }.onFailure { Meldung.zeigen(a, "Speichern ging nicht: ${it.message ?: "unbekannter Fehler"}") }

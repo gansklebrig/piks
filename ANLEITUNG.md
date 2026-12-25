@@ -64,6 +64,21 @@ Zum Verpixeln: „Alle Gesichter verpixeln“ findet meist alle; bitte kurz nach
 Drehregler: ziehen = drehen, antippen = Grundwert, halten und drehen = anderer Regler.
 Das Original bleibt immer erhalten: im Vollbild „Mehr“ → „Zurück zum Original“.
 
+## Musik von Hand unter ein Video legen
+Im Vollbild „Mehr“ → **Musik dazu**, oder beim Bearbeiten eines Videos unter „Kürzen“ → **Musik**. Du wählst ein Lied, bestimmst, ab welcher Stelle es läuft und wann es im Video einsetzt (auf eine Zehntelsekunde genau), und wie laut Musik und Originalton sind. Piks richtet dabei nichts nach dem Takt aus. Auch im Film liegt die Musik frei darunter, solange „Im Takt schneiden“ aus ist; nach den Cuts kannst du zwischen „Im Takt“ und „Frei“ wählen.
+
+## Wenn Piks rechnet
+Oben erscheint ein kleines Schild mit Balken. Bei Arbeiten im Hintergrund kannst du es antippen, um es auszublenden oder die Arbeit abzubrechen.
+
+## Reiter „OneDrive“
+Ganz rechts unten. Hier siehst du die Bilder und Videos aus deinem OneDrive, nach Tagen sortiert wie in der Galerie. **Nur online** zeigt, was nicht (mehr) auf dem Handy liegt, **Alles** zeigt den ganzen Bestand. Beim ersten Mal liest Piks OneDrive einmal ganz ein; das kann ein paar Minuten dauern. Danach schaut es beim Öffnen des Reiters nur noch nach Neuem.
+
+- Antippen lädt das Bild in voller Qualität. Videos laufen direkt aus dem Netz.
+- Im Vollbild: **Teilen**, **Aufs Handy** (unveränderte Kopie im Ordner „OneDrive“), **Bearbeiten** (holt das Bild vorher aufs Handy) und **Details**.
+- Mehrere auf einmal: ein Bild gedrückt halten, weitere antippen.
+- Videos und Großes lädt Piks über mobile Daten erst, wenn du es erlaubst (Menü des Reiters).
+- In OneDrive wird dabei nichts geändert oder gelöscht. Personen und Dinge erkennt Piks nur bei Bildern auf dem Handy.
+
 ## OneDrive
 Menü (drei Punkte) in der Galerie → **OneDrive**. Einmal verbinden, dann zeigt Piks, was schon gesichert ist und was noch fehlt. Bilder, die noch nicht in OneDrive liegen, tragen im Raster eine kleine durchgestrichene Wolke (abschaltbar). Verglichen wird der Inhalt der Dateien, nicht der Name. Ab Werk liest Piks in OneDrive nur. Unter **Hochladen erlauben** kannst du Piks einen eigenen Ordner in OneDrive geben; dann lädt „Fehlendes hochladen“ alles hoch, was noch nicht dort liegt, und prüft jede Datei mit Prüfsumme. Piks ändert und löscht in OneDrive nie etwas.
 Unter „In OneDrive gesichert“ steht, was am Handy Platz belegt, obwohl es schon gesichert ist. Vor dem Öffnen gleicht Piks frisch ab.
