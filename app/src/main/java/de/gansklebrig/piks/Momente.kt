@@ -76,7 +76,7 @@ class MomentSeite(c: Context, private val videos: List<Medium>, start: Int = 0, 
     }
     private fun aendern(f: (Moment) -> Moment): Moment? { val a = momente.getOrNull(wahl) ?: return null; val n = f(a); if (n.zeit != a.zeit && momente.any { it !== a && it.zeit == n.zeit }) return a; setze(momente.filter { it !== a } + n, n); return n }
     private fun stand() {
-        val c = context; val l = momente; val w = l.getOrNull(wahl); wort.text = "Beste Momente" + if (videos.size > 1) ", Video ${nr + 1} von ${videos.size}" else ""
+        val c = context; val l = momente; val w = l.getOrNull(wahl); wort.text = if (videos.size > 1) "Video ${nr + 1} von ${videos.size}" else "Beste Momente"
         info.text = if (w != null) "Moment ${wahl + 1} von ${l.size} bei ${zehntel(w.zeit)}" + (if (w.drop) ", liegt auf dem Drop" else "") else if (l.isEmpty()) "Spiel das Video ab und tippe, wenn etwas Gutes passiert. Das geht auch, während es läuft." else (if (l.size == 1) "1 Moment markiert" else "${l.size} Momente markiert") + ". Tippe einen goldenen Strich an, um ihn einzustellen."
         unten.removeAllViews(); band.invalidate(); if (w == null) return
         unten.addView(c.chips(listOf("Wie es passt", "Normal", "Zeitlupe", "Kurz abbremsen"), w.art) { a -> aendern { it.copy(art = a) }?.let { vorspielen(it) } })

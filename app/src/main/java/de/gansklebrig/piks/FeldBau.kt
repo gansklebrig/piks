@@ -27,7 +27,7 @@ import java.nio.ByteOrder
 class FeldPlan {
     var art = 5; var format = 0; /** 0 ohne Rand, 1 schwarz, 2 Gold */ var rand = 1; var rund = false; var weich = true
     val felder = arrayOfNulls<FilmPlan>(4)
-    var musik: Medium? = null; var musikAb = 0L; var musikLaut = .8f; /** aus welchem Feld der Originalton kommt, -1 = keiner */ var tonFeld = -1; var tonLaut = 1f
+    var musik: Medium? = null; var musikAb = 0L; var musikLaut = .8f; /** wie laut der Originalton jedes Felds ist, 0 = stumm */ val laut = floatArrayOf(0f, 0f, 0f, 0f)
     /** Länge in ms, solange kein Feld im Takt geschnitten ist */ var lang = 15_000L
     /** Kleines Fenster: Mitte, Größe, Form (0 wie das Video, 1 Quadrat, 2 Kreis), sichtbar von/bis (ms, bis 0 = Ende) */
     var px = .78f; var py = .76f; var pb = .32f; var form = 0; var pAb = 0L; var pBis = 0L
@@ -51,12 +51,12 @@ class FeldPlan {
     /** Musik oder Anfang geändert: Die Schnitte bleiben, wo sie sind, hängen aber nicht mehr am Raster des alten Lieds */
     fun loesen(): Boolean { var war = false; val d = dauer; val ab = musikStart; for (p in felder) if (p != null && p.getaktet) { war = true; val q = p.clips.indices.map { p.quelle(it) to p.laenge(it) }; p.imTakt = false; p.dropWeg(); p.clips.forEachIndexed { i, k -> if (k.video) { k.von = q[i].first.first; k.bis = q[i].first.second } else k.bis = q[i].second } }; if (war) { lang = d; musikAb = ab }; return war }
     fun kopie() = FeldPlan().also { it.nimm(this) }
-    fun nimm(p: FeldPlan) { art = p.art; format = p.format; rand = p.rand; rund = p.rund; weich = p.weich; for (i in 0..3) felder[i] = p.felder[i]?.kopie(); musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonFeld = p.tonFeld; tonLaut = p.tonLaut; lang = p.lang; px = p.px; py = p.py; pb = p.pb; form = p.form; pAb = p.pAb; pBis = p.pBis }
-    fun json(): String = JSONObject().put("felder", 1).put("a", art).put("fo", format).put("ra", rand).put("ru", rund).put("we", weich).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("tf", tonFeld).put("tl", tonLaut.toDouble()).put("l", lang).put("x", px.toDouble()).put("y", py.toDouble()).put("b", pb.toDouble()).put("f", form).put("v", pAb).put("bi", pBis).also { j -> musik?.let { j.put("mu", it.id) } }
+    fun nimm(p: FeldPlan) { art = p.art; format = p.format; rand = p.rand; rund = p.rund; weich = p.weich; for (i in 0..3) felder[i] = p.felder[i]?.kopie(); musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; p.laut.copyInto(laut); lang = p.lang; px = p.px; py = p.py; pb = p.pb; form = p.form; pAb = p.pAb; pBis = p.pBis }
+    fun json(): String = JSONObject().put("felder", 1).put("a", art).put("fo", format).put("ra", rand).put("ru", rund).put("we", weich).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("la", JSONArray(laut.map { it.toDouble() })).put("l", lang).put("x", px.toDouble()).put("y", py.toDouble()).put("b", pb.toDouble()).put("f", form).put("v", pAb).put("bi", pBis).also { j -> musik?.let { j.put("mu", it.id) } }
         .put("p", JSONArray(felder.map { if (it == null) JSONObject.NULL else JSONObject(it.json()) })).toString()
     companion object {
         fun ist(t: String) = t.startsWith("{\"felder\"")
-        fun lies(c: Context, t: String): FeldPlan { val j = JSONObject(t); val p = FeldPlan(); p.art = j.optInt("a", 5).coerceIn(Felder.ARTEN.indices); p.format = j.optInt("fo"); p.rand = j.optInt("ra", 1); p.rund = j.optBoolean("ru"); p.weich = j.optBoolean("we", true); p.musikAb = j.optLong("ma"); p.musikLaut = j.optDouble("ml", .8).toFloat(); p.tonFeld = j.optInt("tf", -1).coerceIn(-1, 3); p.tonLaut = j.optDouble("tl", 1.0).toFloat(); p.lang = j.optLong("l", 15000).coerceAtLeast(1000)
+        fun lies(c: Context, t: String): FeldPlan { val j = JSONObject(t); val p = FeldPlan(); p.art = j.optInt("a", 5).coerceIn(Felder.ARTEN.indices); p.format = j.optInt("fo"); p.rand = j.optInt("ra", 1); p.rund = j.optBoolean("ru"); p.weich = j.optBoolean("we", true); p.musikAb = j.optLong("ma"); p.musikLaut = j.optDouble("ml", .8).toFloat(); j.optJSONArray("la").let { l -> if (l != null) for (i in 0 until minOf(4, l.length())) p.laut[i] = l.optDouble(i, 0.0).toFloat().coerceIn(0f, 2f) else j.optInt("tf", -1).let { if (it in 0..3) p.laut[it] = j.optDouble("tl", 1.0).toFloat() } }; p.lang = j.optLong("l", 15000).coerceAtLeast(1000)
             p.px = j.optDouble("x", .78).toFloat(); p.py = j.optDouble("y", .76).toFloat(); p.pb = j.optDouble("b", .32).toFloat(); p.form = j.optInt("f"); p.pAb = j.optLong("v"); p.pBis = j.optLong("bi"); if (j.has("mu")) p.musik = Lager.audio.firstOrNull { it.id == j.getLong("mu") }
             val a = j.getJSONArray("p"); for (i in 0 until minOf(4, a.length())) if (!a.isNull(i)) p.felder[i] = FilmPlan.lies(c, a.getJSONObject(i).toString()).takeIf { it.clips.isNotEmpty() }; return p }
     }
@@ -71,8 +71,9 @@ object FeldBau {
         throw fehler!!
     }
     private fun ton(c: Context, p: FeldPlan, abbruch: () -> Boolean): FilmTon.Spur? {
-        val da = (0 until p.zahl).firstOrNull { p.felder[it] != null } ?: return null; val f = if (p.tonFeld in 0 until p.zahl && p.felder[p.tonFeld] != null) p.tonFeld else -1; val q = p.film(if (f >= 0) f else da) ?: return null
-        val ab = p.musikStart; if (q.getaktet && p.musik !== q.musik) q.imTakt = false; q.musik = p.musik; if (!q.getaktet) q.musikAb = ab; q.musikLaut = p.musikLaut; q.tonLaut = if (f >= 0) p.tonLaut else 0f; q.ausblenden = true; return FilmBau.ton(c, q, abbruch) { _, _ -> }
+        val filme = (0 until p.zahl).map { p.film(it) }; val q = filme.firstOrNull { it != null }?.kopie() ?: return null; val ab = p.musikStart
+        if (q.getaktet && p.musik !== q.musik) q.imTakt = false; q.musik = p.musik; if (!q.getaktet) q.musikAb = ab; q.musikLaut = p.musikLaut; q.ausblenden = true
+        return FilmBau.ton(c, q, abbruch, filme.mapIndexedNotNull { i, f -> f?.let { it to p.laut[i] * it.tonLaut } }) { _, _ -> }
     }
     private fun einmal(c: Context, p: FeldPlan, ziel: File, kante: Int, hevc: Boolean, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
         val mass = p.mass; val (w, h) = mass.masse(kante); val orte = p.orte(w, h); val gesamt = p.dauer * 1000; val teile = arrayOfNulls<File>(orte.size); val n = orte.size + 1f
@@ -83,7 +84,7 @@ object FeldBau {
         } finally { teile.forEach { it?.delete() } }
     }
 
-    private class Leser(f: File, textur: Int, handler: Handler) {
+    internal class Leser(f: File, textur: Int, handler: Handler) {
         private val x = MediaExtractor(); private val de: MediaCodec; val st = SurfaceTexture(textur); private val fl = Surface(st); val m = FloatArray(16); private val schloss = Object(); private var da = 0; private val info = MediaCodec.BufferInfo(); private var rein = false; private var bereit = -1; private var zeit = 0L; private var ende = false; var gemalt = false; private set
         init { st.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, handler); x.setDataSource(f.path); val s = (0 until x.trackCount).first { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/") }; x.selectTrack(s); val q = x.getTrackFormat(s); de = MediaCodec.createDecoderByType(q.getString(MediaFormat.KEY_MIME)!!); de.configure(q, fl, null, 0); de.start() }
         /** Wann kommt das nächste Bild? (µs) */
@@ -103,7 +104,7 @@ object FeldBau {
         val faden = HandlerThread("felder").apply { start() }; var enc: MediaCodec? = null; var maler: Maler? = null; var mux: MediaMuxer? = null; var ein: Surface? = null; var los = false; val leser = arrayOfNulls<Leser>(orte.size)
         try {
             val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC; val en = MediaCodec.createEncoderByType(mime); enc = en
-            en.configure(MediaFormat.createVideoFormat(mime, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, rate); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1) }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            en.configure(MediaFormat.createVideoFormat(mime, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, rate); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1); FilmBau.farbraum(this) }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val es = en.createInputSurface(); ein = es; en.start(); val g = Maler(es, w, h, orte.size); maler = g; val hd = Handler(faden.looper); for (i in orte.indices) teile[i]?.let { leser[i] = Leser(it, g.tex[i], hd) }
             val mu = MediaMuxer(ziel.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); mux = mu; val info = MediaCodec.BufferInfo(); val ti = MediaCodec.BufferInfo(); var bs = -1; var ts = -1; var tn = 0
             fun tonBis(z: Long) { if (ton == null || ts < 0) return; while (tn < ton.stuecke.size && ton.stuecke[tn].zeit <= z) { val s = ton.stuecke[tn++]; ti.set(0, s.daten.size, s.zeit, MediaCodec.BUFFER_FLAG_KEY_FRAME); mu.writeSampleData(ts, ByteBuffer.wrap(s.daten), ti) } }

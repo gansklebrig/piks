@@ -56,6 +56,7 @@ class MainActivity : Activity() {
         if (!rechtDa()) { rechtSeite(); return }
         if (akt == Intent.ACTION_GET_CONTENT || akt == Intent.ACTION_PICK) { auswahlFuerApp(i); return }
         hauptseite()
+        if (testbau() && intent?.getBooleanExtra("mukke_probe", false) == true) MukkeBib.probe = true
         Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; if (testbau()) intent?.getStringExtra("wolke_dienst")?.let { Wolke.testDienst(this, it); Lager.neu() }; rueckblickOeffnen(); Drehen.aufraeumen(this); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && (System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L || !Wolke.gelesen(this))) Wolke.abgleichen(this, {}, {}) }
     }
     private fun hauptseite() {

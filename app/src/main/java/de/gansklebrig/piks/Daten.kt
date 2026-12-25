@@ -31,7 +31,7 @@ class Album(val id: Long, val name: String, val regel: String?)
 class Person(val id: Long, val name: String, val anzahl: Int, val gesicht: Gesicht?)
 class Gesicht(val id: Long, val medium: Long, val x: Float, val y: Float, val w: Float, val h: Float)
 
-class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 7) {
+class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 8) {
     override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging() }
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE fav(id INTEGER PRIMARY KEY)")
@@ -44,11 +44,13 @@ class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 7) {
         d.execSQL("CREATE INDEX g1 ON gesicht(medium)"); d.execSQL("CREATE INDEX g2 ON gesicht(person)")
         d.execSQL("CREATE TABLE tresor(id INTEGER PRIMARY KEY AUTOINCREMENT, datei TEXT, name TEXT, pfad TEXT, datum INTEGER, mime TEXT, art INTEGER, b INTEGER, h INTEGER, groesse INTEGER, dauer INTEGER)")
         d.execSQL("CREATE TABLE wolke(id INTEGER PRIMARY KEY, groesse INTEGER, geaendert INTEGER, hash TEXT)")
-        zwei(d); drei(d); vier(d); fuenf(d); sechs(d); sieben(d)
+        zwei(d); drei(d); vier(d); fuenf(d); sechs(d); sieben(d); acht(d)
         d.execSQL("CREATE TABLE datum(id INTEGER PRIMARY KEY, ms INTEGER)")
         d.execSQL("CREATE TABLE suche(wort TEXT PRIMARY KEY, zeit INTEGER)")
     }
-    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) zwei(d); if (alt < 3) drei(d); if (alt < 4) vier(d); if (alt < 5) fuenf(d); if (alt < 6) sechs(d); if (alt < 7) sieben(d) }
+    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) zwei(d); if (alt < 3) drei(d); if (alt < 4) vier(d); if (alt < 5) fuenf(d); if (alt < 6) sechs(d); if (alt < 7) sieben(d); if (alt < 8) acht(d) }
+    /** aus Mukke geholte Lieder */
+    private fun acht(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS lied(id INTEGER PRIMARY KEY AUTOINCREMENT, quelle TEXT UNIQUE, datei TEXT, name TEXT, album TEXT, dauer INTEGER)") }
     /** beste Momente in Videos, von Hand markiert */
     private fun sieben(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS moment(medium INTEGER, zeit INTEGER, art INTEGER, aufdrop INTEGER, PRIMARY KEY(medium, zeit))") }
     /** eigene Schnitt-Vorlagen */
@@ -73,6 +75,9 @@ object Lager {
     val io = Executors.newSingleThreadExecutor { Thread(it, "lager") }
     @Volatile var alle: List<Medium> = emptyList(); private set       // Bilder und Videos, neueste zuerst
     @Volatile var audio: List<Medium> = emptyList(); private set
+    private var vomHandy: List<Medium> = emptyList()
+    /** Musik vom Handy und dazu, was aus Mukke geholt wurde */
+    fun liederNeu() { audio = Lieder.alle() + vomHandy }
     @Volatile var nachId: Map<Long, Medium> = emptyMap(); private set // auch versteckte Originale
     @Volatile var geladen = false; private set
     val fav: MutableSet<Long> = java.util.Collections.synchronizedSet(HashSet())
@@ -105,7 +110,7 @@ object Lager {
         original = o.filter { it.key in ids && it.value in ids }
         nachId = ids
         alle = m.filter { it.art != AUDIO && it.id !in versteckt }
-        audio = m.filter { it.art == AUDIO }
+        vomHandy = m.filter { it.art == AUDIO }; liederNeu()
         geladen = true; Analyse.bestandNeu(); Suche.veraltet()
         neu()
         danach?.let { haupt.post(it) }

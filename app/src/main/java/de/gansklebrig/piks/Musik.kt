@@ -59,7 +59,7 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
     override val leisten get() = true
     private val lang = maxOf(1L, bis - von); private val flaeche = TextureView(c); private val standbild = ImageView(c); private val unten = c.spalte(); private val sichern = c.text(if (fertig == null) "Speichern" else "Übernehmen", 16f, Stil.GOLD, 600); private val spielKnopf = ImageView(c)
     private var schirm: Surface? = null; private var sp: MediaPlayer? = null; private var bereit = false; private val begleiter = Begleiter(c.applicationContext); private var frischGestellt = false; private var laeuft = false; private var weg = false; private val start0 = musik; private var bahn: Bahn? = null; private var band: LiedBand? = null; private var worte: TextView? = null; private var teilNr = 0; private var fein = 0
-    private val lauf = Bildlauf({ sp }, { bereit }, { it.start(); lautstaerke() }) { sp?.release(); sp = null; bereit = false; oeffnen() }
+    private val lauf = Bildlauf({ sp }, { bereit }, { it.start(); lautstaerke() }) { Laut.weg(sp); sp?.release(); sp = null; bereit = false; oeffnen() }
     private companion object { val FEIN = listOf("Anfang im Lied", "Länge", "Einsatz im Video") }
     private val verlauf = Verlauf({ musik?.schluessel ?: "" }, { musik }) { s -> musik = s; anhalten(); neu() }
 
@@ -74,11 +74,11 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
         s.addView(Deckel(c, (resources.displayMetrics.heightPixels * .6f).toInt()).apply { addView(unten) }); unten.setPadding(0, dp(6), 0, dp(6) + Rand.unten)
         k.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (k.width > 0 && m.breite > 0 && m.hoehe > 0) { val v = m.breite.toFloat() / m.hoehe; val b = minOf(k.width.toFloat(), k.height * v); val lp = flaeche.layoutParams as LayoutParams; if (lp.width != b.toInt()) { lp.width = b.toInt(); lp.height = (b / v).toInt(); flaeche.post { flaeche.requestLayout() } } } }
         flaeche.surfaceTextureListener = object : TextureView.SurfaceTextureListener { override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { schirm = Surface(t); oeffnen() }; override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {}
-            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { anhalten(); sp?.release(); sp = null; bereit = false; schirm?.release(); schirm = null; return true }; override fun onSurfaceTextureUpdated(t: SurfaceTexture) {} }
+            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { anhalten(); Laut.weg(sp); sp?.release(); sp = null; bereit = false; schirm?.release(); schirm = null; return true }; override fun onSurfaceTextureUpdated(t: SurfaceTexture) {} }
         Lager.io.execute { val b = runCatching { Vorschau.lesen(m, 1000) }.getOrNull(); haupt.post { if (b != null) standbild.setImageBitmap(b) } }
         neu(); verlauf.anfang(); if (musik == null) post { waehlen() }
     }
-    private fun oeffnen() { if (schirm == null) return; sp = MediaPlayer().apply { setSurface(schirm); setOnPreparedListener { bereit = true; if (!lauf.bereit()) it.seekTo(von, MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { standbild.visibility = GONE; if (laeuft) lauf.angekommen() }; setOnCompletionListener { lauf.durch() }; setOnErrorListener { _, w, x -> bereit = false; if (!lauf.fehler(w, x)) { anhalten(); sp?.release(); sp = null; Meldung.zeigen(context.act, "Die Vorschau lässt sich gerade nicht abspielen.") }; true }; runCatching { setDataSource(context, m.uri); prepareAsync() } } }
+    private fun oeffnen() { if (schirm == null) return; sp = MediaPlayer().apply { setSurface(schirm); setOnPreparedListener { bereit = true; if (!lauf.bereit()) it.seekTo(von, MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { standbild.visibility = GONE; if (laeuft) lauf.angekommen() }; setOnCompletionListener { lauf.durch() }; setOnErrorListener { _, w, x -> bereit = false; if (!lauf.fehler(w, x)) { anhalten(); Laut.weg(sp); sp?.release(); sp = null; Meldung.zeigen(context.act, "Die Vorschau lässt sich gerade nicht abspielen.") }; true }; runCatching { setDataSource(context, m.uri); prepareAsync() } } }
 
     // ---------- Bedienung ----------
     /** Jede Änderung geht hier durch. [los] = Finger weg: merken und die Stelle [hoer] (ms im Video) vorspielen, -1 = nichts vorspielen */
@@ -105,8 +105,8 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
         unten.addView(c.schalter("Wiederholen, wenn die Musik zu kurz ist", "Der gewählte Teil fängt dann von vorn an", musik!!.nochmal) { val n = musik!!.copy(nochmal = it); setze(n, true, if (it && n.stelle(lang).wieder) n.ein + n.stelle(lang).teil - 2000 else -1) })
     }
     private fun klang() { val c = context; val u = musik!!
-        unten.addView(c.schieber("Lautstärke der Musik", u.laut, "Lautstärke der Musik") { v, los, _ -> musik = musik!!.copy(laut = v); if (los) { verlauf.merken(); if (!laeuft) spielen(musik!!.ein) } })
-        unten.addView(c.schieber("Originalton des Videos", u.ton, "Originalton des Videos") { v, los, _ -> musik = musik!!.copy(ton = v); lautstaerke(); if (los) { verlauf.merken(); if (!laeuft) spielen(musik!!.ein) } })
+        unten.addView(Pegel(c, "Musik", u.laut) { v, los -> musik = musik!!.copy(laut = v); if (los) { verlauf.merken(); if (!laeuft) spielen(musik!!.ein) } })
+        unten.addView(Pegel(c, "Originalton", u.ton, 2f) { v, los -> musik = musik!!.copy(ton = v); lautstaerke(); if (los) { verlauf.merken(); if (!laeuft) spielen(musik!!.ein) } })
         unten.addView(c.chips(listOf("Nur Musik", "Musik im Hintergrund", "Beides gleich"), -1) { musik = musik!!.copy(laut = floatArrayOf(1f, .25f, .8f)[it], ton = floatArrayOf(0f, 1f, .8f)[it]); lautstaerke(); verlauf.merken(); neu(); if (!laeuft) spielen(musik!!.ein) })
     }
     private fun blenden() { val c = context; val u = musik!!; fun w(s: String, ms: Long) = s + if (ms < 100) ": aus" else ": ${String.format(java.util.Locale.GERMAN, "%.1f", ms / 1000f)} s"
@@ -126,7 +126,7 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
     private fun waehlen() { anhalten(); val a = context.act; a.mitAudio { a.schichtAuf(MusikWahl(context) { l -> val u = musik; musik = if (u == null) Musik(l) else u.copy(m = l, ab = 0, lang = 0); begleiter.weg(); verlauf.merken(); neu(); haupt.postDelayed({ if (!weg && !laeuft) spielen() }, 400) }) } }
 
     // ---------- Vorschau ----------
-    private fun lautstaerke() { val u = musik ?: return; runCatching { sp?.setVolume(u.ton, u.ton) } }
+    private fun lautstaerke() { val u = musik ?: return; sp?.let { Laut.setzen(it, u.ton) } }
     private fun spielen(ab: Long = -1) { if (weg) return; val jetzt = if (bereit) runCatching { sp?.currentPosition?.toLong() }.getOrNull() ?: von else von; val z = if (ab >= 0) von + ab else if (jetzt >= bis - 150 || jetzt < von) von else jetzt
         laeuft = true; frischGestellt = true; spielKnopf.visibility = GONE; begleiter.still(); lauf.los(z); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 40); context.act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     private fun anhalten() { laeuft = false; lauf.halt(); haupt.removeCallbacks(takt); runCatching { if (bereit) sp?.pause() }; begleiter.still(); spielKnopf.visibility = VISIBLE; context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
@@ -165,5 +165,5 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
             try { Musik.schreiben(app, m, f, von * 1000, if (bis >= m.dauer) Long.MAX_VALUE else bis * 1000, u, ab) { melde("Video wird gespeichert", it) }; Arbeit.ergebnis = listOf(Neu.video(app, f, m.name.substringBeforeLast('.') + "_Musik", m.datum, if (m.pfad.substringBefore('/') in listOf("DCIM", "Movies")) m.pfad else "Movies/Piks")); "Video mit Musik gespeichert, das Original ist noch da" }
             catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Musik", e); throw Arbeit.Grund("Die Musik ließ sich nicht unterlegen.") } finally { f.delete() } }) a.schichtAb(this, true) }
     override fun zurueck(): Boolean { val a = context.act; if ((musik?.schluessel ?: "") == (start0?.schluessel ?: "")) a.schichtAb(this, true) else Blatt(context).titel("Musik verwerfen?", "Das Video bleibt unverändert.").knoepfe("Verwerfen", "Weiter bearbeiten") { a.schichtAb(this, true) }.zeigen(); return true }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); sp?.release(); sp = null; begleiter.weg(); context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); Laut.weg(sp); sp?.release(); sp = null; begleiter.weg(); context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 }

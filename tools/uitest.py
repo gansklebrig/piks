@@ -721,20 +721,53 @@ def main():
         v = farbe("/tmp/pip.mp4", .8, .22, .24); n = farbe("/tmp/pip.mp4", 4, .22, .24); g = farbe("/tmp/pip.mp4", 4, .7, .7); h = f"{t}; Stelle des Fensters vorher {v}, nachher {n}, großes Bild {g}"
         if not nah(v, g) or nah(n, g): raise RuntimeError("Fenster falsch: " + h)
         tipp("Schließen", True); time.sleep(1); tipp("Verwerfen", True); time.sleep(1); return h
+    @schritt("Ränder: andere Aufnahmen neben einem Hochkant-Video")
+    def _():
+        rgb = ((160, 24, 24), (24, 120, 24), (170, 140, 20))
+        for i, (f, g) in enumerate(zip(rgb, ("360x640", "640x360", "360x640"))): run(f"ffmpeg -y -loglevel error -f lavfi -i color=0x{f[0]:02X}{f[1]:02X}{f[2]:02X}:size={g}:rate=30:duration=4 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(-230 - i)} /tmp/balk{i}.mp4; adb push /tmp/balk{i}.mp4 /sdcard/DCIM/Camera/balk{i}.mp4", 60)
+        scan(); videos_waehlen(3); tipp("Format", True); tipp("Quer 16:9", True); time.sleep(.7); foto("rand_weich"); tipp("Andere Aufnahmen", True); time.sleep(1.5); foto("rand_andere"); hart(); film_holen("/tmp/rand.mp4"); run(f"cp /tmp/rand.mp4 '{OUT}/rand.mp4'")
+        q = {z: [farbe("/tmp/rand.mp4", z, x, .5) for x in (.15, .5, .85)] for z in (2, 6, 10)}; h = str(q)
+        # Stück 1 rot hochkant, Stück 2 grün im Breitbild ohne Ränder, Stück 3 gelb hochkant
+        if not nah(q[2][1], rgb[0], 30) or not nah(q[10][1], rgb[2], 30) or not all(nah(x, rgb[1], 30) for x in q[6]): raise RuntimeError("Hauptbild falsch: " + h)
+        for z, eigen in ((2, rgb[0]), (10, rgb[2])):
+            for x in (q[z][0], q[z][2]):
+                if nah(x, eigen, 30) or not any(nah(x, a, 30) for a in rgb): raise RuntimeError("Ränder falsch: " + h)
+        return h
+    @schritt("Lied aus der Bandcamp-Sammlung, Originalton im Autoschnitt")
+    def _():
+        run(f"ffmpeg -y -loglevel error -f lavfi -i color=0xA01818:size=640x360:rate=30:duration=9 -f lavfi -i sine=frequency=3000:duration=9 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-250)} /tmp/ton0.mp4; adb push /tmp/ton0.mp4 /sdcard/DCIM/Camera/ton0.mp4"); farbvideo("ton1", "0x187818", 9, -251); lied("/tmp/Tonlied.mp3", 124, .37, 40, 16); adb("rm -f /sdcard/Music/*"); run("adb push /tmp/Tonlied.mp3 /sdcard/Music/Tonlied.mp3"); scan()
+        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez mukke_probe true"); time.sleep(3); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Video 2,"); tipp("Mehr", True); tipp("Autoschnitt"); time.sleep(4); erlauben(); time.sleep(1)
+        tipp("Bandcamp", True); time.sleep(1.5); braucht("Drachenstab"); foto("bandcamp"); wisch(.5, .8, .5, .3); time.sleep(.5); v = [k[0] for k in knoten() if k[0].startswith("Probelied")][:1]; tipp("Auf dem Handy", True); time.sleep(.7); foto("handy_musik"); tipp("Bandcamp", True); time.sleep(1); w = [k[0] for k in knoten() if k[0].startswith("Probelied")][:1]
+        if v != w: raise RuntimeError(f"Liste ist gesprungen: {v} → {w}")
+        tipp("Suchen"); adb("input text glut"); time.sleep(1.2); foto("bandcamp_suche"); tipp("Feuerkreis", True); braucht("Drop einbauen", 60); tipp("Originalton wieder an", True); time.sleep(.6); braucht("Originalton: 100 %"); foto("ton_blatt"); tipp("Los", True); braucht("Andere Version", 240); foto("ton_fertig"); tipp("Musik", True); time.sleep(8); braucht("Glutnest - Feuerkreis"); foto("ton_musik"); runter("Einzelne Videos"); foto("ton_mixer"); tipp("Einzelne Videos", True); time.sleep(1); foto("ton_einzeln"); zurueck(); time.sleep(.8); film_holen("/tmp/ton.mp4")
+        import numpy as np
+        a = mono("/tmp/ton.mp4"); s = np.abs(np.fft.rfft(a)); f = np.fft.rfftfreq(len(a), 1 / 48000); hoch = s[(f > 2950) & (f < 3050)].max(); drum = np.median(s[(f > 2500) & (f < 3500)]); h = f"3000 Hz aus dem Video ragt {hoch / max(drum, 1e-9):.0f}-fach heraus"
+        if hoch < 30 * drum: raise RuntimeError("Originalton fehlt: " + h)
+        tipp("Schließen", True); time.sleep(1); tipp("Als Entwurf behalten"); time.sleep(1.5); neu(); tipp("Alben", True); time.sleep(1.5); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); foto("ton_entwurf"); k = next(k for k in knoten() if k[0].startswith("Film vom")); tippen(k[2]); time.sleep(3); tipp("Musik", True); time.sleep(1.5); foto("ton_wieder"); braucht("Glutnest - Feuerkreis"); return h
+    @schritt("Mixer: ein Stück stumm, das andere doppelt so laut")
+    def _():
+        weg("ton"); adb("rm -f /sdcard/DCIM/Camera/laut*")
+        for i, (f, h) in enumerate((("A01818", 3000), ("187818", 1000))): run(f"ffmpeg -y -loglevel error -f lavfi -i color=0x{f}:size=640x360:rate=30:duration=4 -f lavfi -i sine=frequency={h}:duration=4 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-260 - i)} /tmp/laut{i}.mp4; adb push /tmp/laut{i}.mp4 /sdcard/DCIM/Camera/laut{i}.mp4")
+        scan(); videos_waehlen(2); runter("Ton dieses Stücks"); foto("mix_schnitt"); tipp("Ton dieses Stücks", True); time.sleep(1); tipp("Dieses Stück stumm schalten", True); time.sleep(.5); braucht("Dieses Stück: stumm"); foto("mix_blatt"); zurueck(); time.sleep(.8); braucht("Stumm"); foto("mix_stumm")
+        tipp("Stück 2,"); time.sleep(1.2); runter("Ton dieses Stücks"); tipp("Ton dieses Stücks", True); time.sleep(1); b = finde("Dieses Stück", True)[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe {(b[0]+b[2])//2} {y} {b[2]-6} {y} 500"); time.sleep(.6); braucht("Dieses Stück: 200 %"); foto("mix_laut"); zurueck(); time.sleep(.8); film_holen("/tmp/laut.mp4")
+        import numpy as np
+        a = mono("/tmp/laut.mp4"); m = len(a) // 2; x = [float(np.sqrt(np.mean(t[9600:-9600] ** 2))) for t in (a[:m], a[m:])]; o = float(np.sqrt(np.mean(mono("/tmp/laut1.mp4")[9600:-9600] ** 2))); h = f"Stück 1 {x[0]:.4f}, Stück 2 {x[1]:.4f}, aufgenommen {o:.4f}"
+        if x[0] > .02 * o or not 1.8 < x[1] / o < 2.2: raise RuntimeError("Mixer wirkt nicht: " + h)
+        return h
     @schritt("Datenbank der Vorfassung wird übernommen")
     def _():
         q = f"/data/data/{PKG}/databases/galerie.db"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout; eigen = lambda: geraet(f"chown $(stat -c %u:%g {q}) /data/data/{PKG}/databases/*; restorecon -R /data/data/{PKG}/databases"); run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); adb(f"am force-stop {PKG}")
         try:
-            vorher = geraet(f'sqlite3 {q} "select count(*) from film; drop table vorlage; drop table moment; pragma user_version=5;"').strip(); eigen(); start(); time.sleep(3); n = geraet(f'sqlite3 {q} "pragma user_version; select count(*) from vorlage; select count(*) from film;"').split(); eigen()
+            vorher = geraet(f'sqlite3 {q} "select count(*) from film; drop table vorlage; drop table moment; drop table lied; pragma user_version=5;"').strip(); eigen(); start(); time.sleep(3); n = geraet(f'sqlite3 {q} "pragma user_version; select count(*) from vorlage; select count(*) from film;"').split(); eigen()
         finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
-        if n != ["7", "0", vorher] or not lebt(): raise RuntimeError(f"vorher {vorher}, nachher {n}")
+        if n != ["8", "0", vorher] or not lebt(): raise RuntimeError(f"vorher {vorher}, nachher {n}")
         neu(); return f"Fassung {n[0]}, Entwürfe vorher {vorher}, nachher {n[2]}"
     @schritt("Fremde App zeigt auf geschützte Dateien")
     def _():
         adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity -a android.intent.action.VIEW -t image/jpeg -d file:///data/data/{PKG}/databases/galerie.db"); time.sleep(3); foto("fremd"); w = ", ".join(k[1] or k[0] for k in knoten())
         if "galerie.db" in w or not lebt(): raise RuntimeError(w[:300])
         neu(); return "abgewiesen"
-    weg("wirk", "glut", "auto", "mom", "feld", "pip")
+    weg("wirk", "glut", "auto", "mom", "feld", "pip", "balk", "ton")
     @schritt("Gedrückt halten: Ordner, Ding, Album, Titelbild")
     def _():
         def halte(s):
