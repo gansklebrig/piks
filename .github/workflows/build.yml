@@ -6,8 +6,9 @@ on:
     paths-ignore: ['*.md', 'lizenzen/**']
   workflow_dispatch:
 
+# Fremde Bausteine sind auf einen festen Stand genagelt, und schreiben darf nur, wer es braucht
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: apk
@@ -20,12 +21,12 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       echt: ${{ steps.key.outputs.echt }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3   # v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a   # v4
 
       - name: Berechtigungen und Schlüssel prüfen
         run: python3 tools/erlaubnis-pruefen.py
@@ -70,7 +71,7 @@ jobs:
           echo "version=$BASIS.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           rm -f "$RUNNER_TEMP/piks.keystore"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: apk
           path: "*.apk"
@@ -79,10 +80,12 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 150
+    permissions:
+      contents: write   # legt den Testbericht in seinen Zweig
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
         with:
           name: apk
       - name: KVM freischalten
@@ -92,7 +95,7 @@ jobs:
       - name: Werkzeuge
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libimage-exiftool-perl imagemagick libjpeg-turbo-progs python3-numpy >/dev/null
       - name: Emulator-Test
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2
         env:
           NUR: ${{ github.ref == 'refs/heads/probe' && github.event.head_commit.message || '' }}
         with:
@@ -119,8 +122,10 @@ jobs:
     needs: [build, test]
     if: needs.build.outputs.echt == 'ja' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
         with:
           name: apk
       # Daran erkennt die App ein Update; die Datei hängt am Release und braucht keine weitere Ablage
@@ -136,7 +141,7 @@ jobs:
           json.dump({"versionCode": 100 + int(v.split(".")[-1]), "versionName": v, "notes": neu, "size": len(d), "sha256": hashlib.sha256(d).hexdigest(),
                      "apk": f"https://github.com/gansklebrig/piks/releases/download/v{v}/Piks.apk"}, open("version.json", "w"), ensure_ascii=False, indent=1)
           P
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65   # v2
         with:
           tag_name: v${{ needs.build.outputs.version }}
           name: Piks ${{ needs.build.outputs.version }}

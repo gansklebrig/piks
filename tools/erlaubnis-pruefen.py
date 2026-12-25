@@ -97,7 +97,12 @@ pruef("fun bereitlegen(" in code, "die geladene Fassung wird bereitgelegt")
 pruef("ACTION_VIEW_DOWNLOADS" in code, "und „Downloads“ lässt sich aus der App öffnen")
 pruef("downloadsLeeren" in code, "alte Installationsdateien werden vorher entfernt")
 
-print("6. Der Unterschriften-Schlüssel ist nicht öffentlich")
+print("6. Nichts verschickt Daten nebenbei, nichts läuft unverschlüsselt")
+pruef(manifest.count('tools:node="remove"') >= 3 and "TransportBackendDiscovery" in manifest, "der Statistik-Versand der Bilderkennung ist abgeschaltet")
+pruef('manifestPlaceholders["klartext"] = if (System.getenv("PIKS_TEST") == "1") "true" else "false"' in gradle, "unverschlüsseltes Netz gibt es nur im Testbau")
+pruef("addJavascriptInterface" not in code and "WebView(" not in code, "keine eingebettete Webseite")
+
+print("7. Der Unterschriften-Schlüssel ist nicht öffentlich")
 for ordner, unter, dateien in os.walk(WURZEL):
     unter[:] = [u for u in unter if u not in (".git", "build", ".gradle")]
     for name in dateien:

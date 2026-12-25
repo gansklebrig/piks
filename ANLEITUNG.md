@@ -25,6 +25,12 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
   - **Mit Klick anhören** spielt die Musik mit Klicks: hoch auf der Eins, besonders hell bei jedem Schnitt.
   - Passt der Klick nicht: „Einstellen“. Drehregler für Tempo und Versatz, „Eins weiter“, halbes und doppeltes Tempo, 3/4-Takt oder den Takt selbst mitklopfen.
 - **Auf den Drop** (Reiter „Takt“): Tippe dein bestes Stück an, dann „Auf den Drop legen“. Piks sucht, wo die Musik richtig losgeht, und dein Stück beginnt genau dort. Der Filmanfang richtet sich danach. Ist es die falsche Stelle: „Ändern“, oder schlag- und taktweise nachrücken.
+- **Übergänge** (Reiter „Effekte“): Hart, Weich, Zoom, Wischen, Drehen, Blitz, Über Schwarz oder Glut. Für alle Stücke oder nur für eins.
+- **Effekte auf den Schlag:** Zoom-Stoß, Aufblitzen, Wackeln und Standbild, am Schnitt, auf jeden Takt oder jeden Schlag. „Passend zur Musik auswählen“ setzt sie sparsam und nur dort, wo die Musik etwas Neues bringt.
+- **Übergang ansehen** und **Film ansehen** rechnen die Vorschau genau so, wie der Film wird. Die schnelle Vorschau deutet Übergänge nur an.
+- **Feuer-Look** (Schalter, sonst aus): Flammen leuchten, der Hintergrund wird schwarz. Auf Wunsch ziehen sie Lichtspuren.
+- **Autoschnitt:** Videos auswählen → „Mehr“ → **Autoschnitt**, Lied wählen, Stil und Länge antippen, „Los“. Piks sucht bewegte, gut sichtbare Stellen und schneidet sie auf den Beat, die stärkste auf den Drop. „Andere Version“ mischt neu, ändern kannst du danach alles. Im Film steht er auch unter „Schnitt“.
+- **Vorlagen** (Reiter „Effekte“, ganz unten): Merkt sich Rhythmus, Tempo, Übergänge, Effekte und Look eines Films. Du kannst sie auf andere Filme anwenden oder im Autoschnitt auswählen.
 - **Tempo-Rampe:** Stück antippen, „Tempo“, dann „Schnell, langsam, schnell“, „In die Zeitlupe hinein“ oder „Aus der Zeitlupe heraus“. Im Takt liegt der Wechsel auf einem Schlag. Am schönsten mit Videos in 60 oder mehr Bildern pro Sekunde.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.
 - Tipp auf das Bild spielt die Vorschau. „Speichern“ rechnet den Film im Hintergrund; du kannst Piks solange verlassen. Er landet in „Movies/Piks“, die Originale bleiben unverändert.

@@ -119,6 +119,8 @@ class MainActivity : Activity() {
         else { val m = ausUri(u, typ); zeig(m) { listOf(m) } }
     }
     private fun ausUri(u: Uri, typ: String?): Medium {
+        // Eine fremde App darf Piks nicht auf seine eigenen, geschützten Dateien zeigen lassen (Tresor, Datenbank)
+        if (u.scheme == "file" && runCatching { java.io.File(u.path ?: "").canonicalPath.startsWith(dataDir.canonicalPath) }.getOrDefault(true)) return Medium(-1_000_000_000L, BILD, Uri.EMPTY, "Bild", "", 0, 0, 0, 0, 0, "", 0)
         val t = typ ?: runCatching { contentResolver.getType(u) }.getOrNull() ?: ""; var n = u.lastPathSegment ?: "Bild"; var g = 0L
         runCatching { contentResolver.query(u, null, null, null, null)?.use { if (it.moveToFirst()) { it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).let { k -> if (k >= 0) n = it.getString(k) ?: n }; it.getColumnIndex(android.provider.OpenableColumns.SIZE).let { k -> if (k >= 0) g = it.getLong(k) } } } }
         return Medium(-1_000_000_000L - (u.hashCode().toLong() and 0xFFFFFFFL), if (t.startsWith("video")) VIDEO else BILD, u, n, "", System.currentTimeMillis(), 0, 0, g, 0, t, 0)

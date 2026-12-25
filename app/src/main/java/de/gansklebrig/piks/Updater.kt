@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.MediaStore
 import org.json.JSONObject
 import java.io.File
@@ -41,8 +42,10 @@ object Updater {
         if (!x.exists() || (f.groesse > 0 && x.length() != f.groesse)) return false
         if (f.sha.isNotEmpty()) { val d = MessageDigest.getInstance("SHA-256"); x.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; d.update(b, 0, n) } }; if (d.digest().joinToString("") { "%02x".format(it) } != f.sha) return false }
         val p = c.packageManager.getPackageArchiveInfo(x.path, 0) ?: return false
-        return p.packageName == c.packageName && p.longVersionCode == f.code
+        return p.packageName == c.packageName && p.longVersionCode == f.code && vonUns(c, x)
     }
+    /** Nur eine Datei mit derselben Signatur wie die laufende App kommt in „Downloads“ */
+    private fun vonUns(c: Context, x: File): Boolean { val art = PackageManager.GET_SIGNING_CERTIFICATES; val a = c.packageManager.getPackageInfo(c.packageName, art).signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet(); val b = c.packageManager.getPackageArchiveInfo(x.path, art)?.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet(); return !a.isNullOrEmpty() && a == b }
 
     /** Beim Start: alles löschen, was nicht neuer ist als die laufende Fassung – auch die Datei in „Downloads“. */
     fun aufraeumen(c: Context) {
