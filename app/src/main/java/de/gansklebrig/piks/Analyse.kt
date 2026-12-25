@@ -142,7 +142,7 @@ object Analyse {
             }
         }
     }
-    fun vergessen(ids: Collection<Long>) { if (ids.isEmpty()) return; Lager.tat { ids.forEach { Lager.db.execSQL("DELETE FROM analyse WHERE id=?", arrayOf<Any>(it)); Lager.db.execSQL("DELETE FROM gesicht WHERE medium=?", arrayOf<Any>(it)); Lager.db.execSQL("DELETE FROM wolke WHERE id=?", arrayOf<Any>(it)) } }; Suche.veraltet(); personenCache = null }
+    fun vergessen(ids: Collection<Long>) { if (ids.isEmpty()) return; Lager.tat { ids.forEach { Lager.db.execSQL("DELETE FROM analyse WHERE id=?", arrayOf<Any>(it)); Lager.db.execSQL("DELETE FROM gesicht WHERE medium=?", arrayOf<Any>(it)); Lager.db.execSQL("DELETE FROM wolke WHERE id=?", arrayOf<Any>(it)); Lager.db.execSQL("DELETE FROM moment WHERE medium=?", arrayOf<Any>(it)) } }; Suche.veraltet(); personenCache = null }
     fun allesVergessen() = Lager.io.execute { Lager.tat { for (t in listOf("analyse", "gesicht", "person")) Lager.db.execSQL("DELETE FROM $t") }; personenCache = null; Suche.veraltet(); fertig = 0; melden() }
 
     // ---------- Abfragen ----------

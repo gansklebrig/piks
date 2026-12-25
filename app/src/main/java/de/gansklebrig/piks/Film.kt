@@ -317,7 +317,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     }
     private fun format() {
         val c = context
-        unten.addView(c.chips(listOf("Quer 16:9", "Hoch 9:16", "Quadrat"), plan.format) { plan.format = it; passen() }.apply { setPadding(0, dp(4), 0, 0) })
+        unten.addView(c.chips(listOf("Quer 16:9", "Hoch 9:16", "Hoch 4:5", "Quadrat", "Quer 4:3"), FORMATE.indexOf(plan.format)) { plan.format = FORMATE[it]; passen() }.apply { setPadding(0, dp(4), 0, 0) })
         unten.addView(c.chips(listOf("Einpassen", "Füllen"), if (plan.fuellen) 1 else 0) { plan.fuellen = it == 1; stueckPassen() })
         unten.addView(c.text("Eingepasste Stücke bekommen einen weichen Hintergrund aus dem eigenen Bild.", 13f, Stil.MATT).apply { setPadding(dp(20), dp(6), dp(20), dp(10)) })
     }
@@ -369,33 +369,43 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         p.clips.clear(); p.clips += listOf(a, b); p.musikAb = start / 1000; p.weich = false; p.ausblenden = false; return p }
 
     // ---------- Autoschnitt ----------
-    private var autoStil = AutoSchnitt.TREIBEND; private var autoLang = 1; private var autoDrop = true; private var autoVorlage: Vorlage? = null; private var autoLaeuft = false; private val blicke = HashMap<String, Auge.Blick>()
+    private var autoStil = AutoSchnitt.TREIBEND; private var autoSek = 30; private var autoZahl = 0; private var autoLupe = 1; private var autoDrop = true; private var autoVorlage: Vorlage? = null; private var autoLaeuft = false; private val blicke = HashMap<String, Auge.Blick>()
     private fun autoBlatt() {
         if (spielt) halt(); klickAus(); val c = context; if (plan.clips.none { it.m.id != Clip.TAFEL }) return; val mu = plan.musik; if (mu == null) { Meldung.zeigen(c.act, "Wähl zuerst das Lied für den Autoschnitt.", ms = 3000); musikWaehlen { haupt.postDelayed({ if (!weg) autoBlatt() }, 200) }; return }
         Lager.io.execute { val v = runCatching { Vorlagen.alle() }.getOrDefault(emptyList()); haupt.post { if (weg) return@post
-            autoVorlage = v.firstOrNull { it.id == autoVorlage?.id }; val b = Blatt(c).titel("Autoschnitt", "Piks sucht die besten Stellen aus deinen Aufnahmen und schneidet sie auf „${mu.name.substringBeforeLast('.')}“. Danach kannst du alles ändern, und der Pfeil oben nimmt es zurück.")
-            b.dazu(c.chips(listOf("Ruhig", "Treibend", "Wild"), autoStil) { autoStil = it }); b.dazu(c.chips(listOf("15 Sekunden", "30 Sekunden", "1 Minute", "Ganzes Lied"), autoLang) { autoLang = it })
+            autoVorlage = v.firstOrNull { it.id == autoVorlage?.id }; val b = Blatt(c).titel("Autoschnitt", "Piks sucht die besten Stellen und schneidet sie auf „${mu.name.substringBeforeLast('.')}“. Danach kannst du alles ändern, und der Pfeil oben nimmt es zurück.")
+            val videos = autoQuellen().mapNotNull { Lager.nachId[it.first] }.filter { it.art == VIDEO }; val anz = videos.sumOf { Momente.von(it.id).size }
+            if (videos.isNotEmpty()) b.zeile(R.drawable.ic_herz, "Beste Momente", if (anz == 0) "Markiere, was sicher in den Film soll" else if (anz == 1) "1 Moment markiert, kommt sicher in den Film" else "$anz Momente markiert, kommen sicher in den Film") { spWeg(); c.act.schichtAuf(MomentSeite(c, videos) { if (!weg) { zeige(); autoBlatt() } }) }
+            val ganz = (mu.dauer / 1000).toInt(); val hoch = minOf(ganz, 180); val tief = minOf(8, hoch); if (autoSek > hoch) autoSek = hoch
+            fun lang(n: Int) = "Länge: " + if (n >= ganz) "das ganze Lied" else if (n < 60) "etwa $n Sekunden" else "etwa ${dauer(n * 1000L)} Minuten"
+            // die kurzen Längen bekommen auf dem Regler mehr Platz
+            b.dazu(c.schieber(lang(autoSek), if (hoch == tief) 1f else Math.sqrt((autoSek - tief) / (hoch - tief).toDouble()).toFloat(), "Länge des Films") { x, _, t -> val n = (tief + (hoch - tief) * x * x).toInt(); autoSek = if (n >= hoch) hoch else if (n > 40) n / 5 * 5 else n; t.text = lang(autoSek) })
+            fun zahl(n: Int) = "Schnitte: " + if (n == 0) "passend zur Musik" else "etwa $n"
+            b.dazu(c.schieber(zahl(autoZahl), if (autoZahl == 0) 0f else autoZahl / 60f, "Zahl der Schnitte") { x, _, t -> autoZahl = Math.round(x * 60).let { if (it < 2) 0 else it }; t.text = zahl(autoZahl) })
+            b.dazu(c.chips(listOf("Ruhig", "Treibend", "Wild"), autoStil) { autoStil = it }); b.dazu(c.chips(listOf("Keine Zeitlupe", "Wenig Zeitlupe", "Viel Zeitlupe"), autoLupe) { autoLupe = it })
             if (v.isNotEmpty()) b.dazu(c.chips(listOf("Ohne Vorlage") + v.map { it.name }, v.indexOfFirst { it.id == autoVorlage?.id } + 1) { autoVorlage = v.getOrNull(it - 1) })
             b.dazu(c.schalter("Drop einbauen", "Die stärkste Stelle liegt genau dort, wo die Musik losgeht", autoDrop) { autoDrop = it }); b.knoepfe("Los") { auto(if (plan.quellen.isEmpty()) 1 else System.currentTimeMillis()) }.zeigen() } }
     }
+    /** das ganze Material: was der erste Autoschnitt hatte, dazu inzwischen Hinzugefügtes */
+    private fun autoQuellen(): List<Triple<Long, Long, Long>> { val schon = plan.quellen; val da = schon.map { it.first }.toHashSet(); val neu = plan.clips.filter { it.m.id != Clip.TAFEL && it.m.id !in da }.groupBy { it.m.id }.map { (id, l) -> Triple(id, l.minOf { it.von }, l.maxOf { it.bis }) }; return (schon + neu).filter { Lager.nachId.containsKey(it.first) }.take(MAX) }
     private fun auto(saat: Long) {
         if (autoLaeuft) return; val a = context.act; val mu = plan.musik ?: return; if (spielt) halt(); klickAus(); spWeg(); zeige()
-        // das ganze Material: was der erste Autoschnitt hatte, dazu inzwischen Hinzugefügtes
-        val schon = plan.quellen; val da = schon.map { it.first }.toHashSet(); val neu = plan.clips.filter { it.m.id != Clip.TAFEL && it.m.id !in da }.groupBy { it.m.id }.map { (id, l) -> Triple(id, l.minOf { it.von }, l.maxOf { it.bis }) }; val q = (schon + neu).filter { Lager.nachId.containsKey(it.first) }.take(MAX); if (q.isEmpty()) return
-        val medien = q.map { Lager.nachId[it.first]!! }; val vorlage = autoVorlage; val stil = autoStil; val sek = doubleArrayOf(15.0, 30.0, 60.0, mu.dauer / 1000.0)[autoLang]; val mitDrop = autoDrop; val app = a.applicationContext; autoLaeuft = true; sichern.alpha = .4f
+        val q = autoQuellen(); if (q.isEmpty()) return
+        val medien = q.map { Lager.nachId[it.first]!! }; val vorlage = autoVorlage; val stil = autoStil; val sek = if (autoSek >= mu.dauer / 1000) mu.dauer / 1000.0 else autoSek.toDouble(); val anzahl = if (autoZahl == 0) 0 else autoZahl + 1; val lupe = autoLupe; val momente = medien.map { if (it.art == VIDEO) Momente.von(it.id) else emptyList() }; val mitDrop = autoDrop; val app = a.applicationContext; autoLaeuft = true; sichern.alpha = .4f
         hoeren { val h = huelle!!; val fest = plan.takt
             Thread { val e = runCatching { Rechnet.mit("Piks sieht sich deine Aufnahmen an") { lf ->
                     val halt = { weg || plan.musik !== mu }; val blick = medien.mapIndexed { i, m -> if (m.art != VIDEO) null else { val k = "${m.id}/${q[i].second}/${q[i].third}"; synchronized(blicke) { blicke[k] } ?: Auge.sehen(app, m, q[i].second, minOf(q[i].third, m.dauer), halt) { lf.stand((i + it) / medien.size) }.also { synchronized(blicke) { blicke[k] = it } } } }
                     lf.text = "Der Schnitt entsteht"; lf.stand(-1f); val t = fest ?: Takt.finden(h); val dr = if (t != null && mitDrop) Takt.drops(h, t) else emptyList(); val nr = medien.indices.filter { blick[it] != null }; val w = AutoSchnitt.bewerten(nr.map { blick[it]!!.werte }, nr.map { blick[it]!!.zeiten }, nr.map { medien[it].dauer })
-                    val quellen = medien.mapIndexed { i, m -> val x = nr.indexOf(i); if (x >= 0) AutoSchnitt.Quelle(true, q[i].second, minOf(q[i].third, m.dauer), blick[i]!!.zeiten, w[x]) else AutoSchnitt.Quelle(false, 0, 3500) }
-                    t to (AutoSchnitt.machen(h, t, dr, quellen, stil, sek, mitDrop, vorlage?.schlaege, MAX, saat) ?: throw IllegalStateException("nichts")) } }
+                    val quellen = medien.mapIndexed { i, m -> val x = nr.indexOf(i); if (x >= 0) AutoSchnitt.Quelle(true, q[i].second, minOf(q[i].third, m.dauer), blick[i]!!.zeiten, w[x], momente[i].filter { it.zeit in q[i].second..q[i].third }) else AutoSchnitt.Quelle(false, 0, 3500) }
+                    t to (AutoSchnitt.machen(h, t, dr, quellen, stil, sek, mitDrop, vorlage?.schlaege, MAX, saat, anzahl, lupe) ?: throw IllegalStateException("nichts")) } }
                 haupt.post { autoLaeuft = false; sichern.alpha = 1f; if (weg || plan.musik !== mu) return@post; val r = e.getOrNull(); if (r == null) { e.exceptionOrNull()?.let { android.util.Log.w("piks", "Autoschnitt", it) }; Meldung.zeigen(a, "Der Autoschnitt hat hier nicht geklappt. Von Hand geht es weiter."); return@post }
                     val (t, x) = r; if (spielt) halt(); spWeg(); plan.quellen = q; plan.clips.clear(); plan.dropWeg()
-                    for (s in x.teile) plan.clips += Clip(medien[s.quelle]).also { k -> k.von = s.von; k.bis = s.bis; k.schlaege = s.platz.schlaege; k.ueber = s.platz.ueber; k.fx = s.platz.fx; if (k.video) k.rampe = s.platz.rampe; k.drop = s.platz.drop }
+                    for (s in x.teile) plan.clips += Clip(medien[s.quelle]).also { k -> k.von = s.von; k.bis = s.bis; k.schlaege = s.platz.schlaege; k.ueber = s.platz.ueber; k.fx = s.platz.fx; if (k.video) { k.rampe = s.platz.rampe; k.tempo = s.platz.tempo }; k.drop = s.platz.drop }
                     if (t != null) { if (plan.roh == null) plan.roh = t; plan.imTakt = true } else plan.imTakt = false
                     plan.musikAb = Math.round(x.start * 1000); plan.drop = if (x.drop >= 0) x.drop * 1000 else -1.0; plan.ueber = Wirkung.HART; plan.fx = 0; plan.fxWo = if (stil == AutoSchnitt.WILD) Wirkung.JE_SCHLAG else Wirkung.JE_TAKT; plan.fxKraft = if (stil == AutoSchnitt.WILD) .7f else .5f; plan.tonLaut = 0f; plan.ausblenden = true
-                    vorlage?.anwenden(plan, false); wahl = 0; streifenNeu(); passen(); zeige(); zeigeTeil(teil); android.util.Log.i("piks", "Autoschnitt ${plan.clips.size} Stücke, Drop ${plan.drop}, Takt ${plan.getaktet}")
-                    Meldung.zeigen(a, "${plan.clips.size} Stücke, ${sek(plan.dauer)}. Der Originalton ist aus.", "Andere Version", 12000) { auto(System.currentTimeMillis()) } } }.start() }
+                    vorlage?.anwenden(plan, false); x.teile.forEachIndexed { i, s -> if (s.platz.moment) plan.clips.getOrNull(i)?.takeIf { it.video }?.let { it.rampe = s.platz.rampe; it.tempo = s.platz.tempo } }   // sonst rutschte der markierte Moment aus dem Bild
+                    wahl = 0; streifenNeu(); passen(); zeige(); zeigeTeil(teil); android.util.Log.i("piks", "Autoschnitt ${plan.clips.size} Stücke, Drop ${plan.drop}, Takt ${plan.getaktet}"); x.teile.forEachIndexed { i, s -> if (s.platz.moment) android.util.Log.i("piks", "Moment in Stück ${i + 1}: ${s.von} bis ${s.bis}, Tempo ${s.platz.tempo}, Rampe ${s.platz.rampe}, Drop ${s.platz.drop}") }
+                    Meldung.zeigen(a, "${plan.clips.size} Stücke, ${sek(plan.dauer)}. " + momente.sumOf { it.size }.let { g -> if (g == 0) "Der Originalton ist aus." else if (x.momente >= g) (if (g == 1) "Dein Moment ist drin." else "Alle $g Momente sind drin.") else "${x.momente} von $g Momenten sind drin. Mach den Film länger für mehr." }, "Andere Version", 12000) { auto(System.currentTimeMillis()) } } }.start() }
     }
 
     // ---------- Vorlagen ----------
@@ -554,10 +564,20 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         if (hoertZu) { Meldung.zeigen(a, "Piks hört sich noch das Lied an. Einen Moment."); return }
         if (Arbeit.laeuft) { Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten."); return }
         if (autoLaeuft) { Meldung.zeigen(a, "Der Autoschnitt läuft noch. Einen Moment."); return }
+        halt(); klickAus(); val c = context; val m = Einst.p(a); val da = GROESSEN.filter { it.first <= 1920 || FilmBau.geht(plan, it.first, false) || FilmBau.geht(plan, it.first, true) }; val hevc = FilmBau.geht(plan, 1920, true)
+        plan.kante = m.getInt("film_kante", 1920).let { k -> if (da.any { it.first == k }) k else 1920 }; plan.klein = hevc && m.getBoolean("film_klein", false)
+        fun text(): String { val (w, h) = plan.masse(plan.kante); val mb = plan.dauer / 1000.0 * (plan.rate(plan.kante, plan.klein) + 192_000) / 8 / 1e6; return "$w × $h Bildpunkte, höchstens etwa ${if (mb < 10) String.format(java.util.Locale.GERMAN, "%.1f", mb) else "${mb.toInt()}"} MB" }
+        val t = c.text(text(), 14.5f, Stil.MATT).apply { setPadding(dp(20), dp(6), dp(20), dp(4)) }
+        val b = Blatt(c).titel("Film speichern", "Größer heißt schärfer, aber auch mehr Speicher und längeres Rechnen. Aus einem kleinen Video wird dadurch kein schärferes.")
+        b.dazu(c.chips(da.map { it.second }, da.indexOfFirst { it.first == plan.kante }) { plan.kante = da[it].first; t.text = text() }); b.dazu(t)
+        if (hevc) b.dazu(c.schalter("Kleinere Datei", "H.265. Sehr alte Geräte spielen das nicht ab", plan.klein) { plan.klein = it; t.text = text() })
+        b.knoepfe("Film speichern") { m.edit().putInt("film_kante", plan.kante).putBoolean("film_klein", plan.klein).apply(); rechnen() }.zeigen()
+    }
+    private fun rechnen() { val a = context.act; if (rechnet || Arbeit.laeuft) return
         probeAb = true; halt(); klickAus(); spWeg(); if (entwurfId == 0L) gemerkt = ""; entwurfMerken(); val p = plan.kopie(); val app = a.applicationContext; a.notizRecht()
         rechnet = Arbeit.start(a, "Film wird gerechnet", Arbeit.MEDIEN) { melde, ab ->
             val f = File(app.cacheDir, "film.mp4")
-            try { FilmBau.schreiben(app, p, f, ab, fort = melde); val z = System.currentTimeMillis(); Arbeit.ergebnis = listOf(Neu.video(app, f, "Film_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(z), z)); "Film gespeichert" }
+            try { val s = FilmBau.schreiben(app, p, f, ab, fort = melde); val z = System.currentTimeMillis(); Arbeit.ergebnis = listOf(Neu.video(app, f, "Film_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(z), z)); "Film gespeichert" + if (s < p.kante) " in ${GROESSEN.first { it.first == s }.second}, mehr schafft das Handy hier nicht" else "" }
             catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Film", e); throw Arbeit.Grund("Der Film ließ sich nicht rechnen.") } finally { f.delete() }
         }
         if (rechnet) { sichern.text = "0 %"; a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); Meldung.zeigen(a, "Der Film wird gerechnet, auch wenn du Piks verlässt. Zum Weiterbearbeiten bleibt er unter „Alben“ als Entwurf.", ms = 7000) }
@@ -570,7 +590,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         else Blatt(context).titel("Film behalten?", "Deine Bilder und Videos bleiben unverändert.").zeile(R.drawable.ic_haken, "Als Entwurf behalten", "Weiter geht es unter „Alben“, „Angefangene Filme“") { gemerkt = ""; entwurfMerken(); zu(); Lager.io.execute { Lager.neu() } }.zeile(R.drawable.ic_muell, if (neuer) "Verwerfen" else "Änderungen verwerfen", farbe = Stil.WARN) { verwerfen() }.zeigen()
         return true
     }
-    companion object { const val MAX = 80; private val STAND = listOf(2000L, 3500L, 5000L, 8000L); private val RAMPEN = listOf("Schnell, langsam, schnell" to "Zeitlupe genau in der Mitte", "In die Zeitlupe hinein" to "Erst schnell, dann langsam", "Aus der Zeitlupe heraus" to "Erst langsam, dann schnell"); private val TEMPI = listOf("¼×" to .25f, "½×" to .5f, "1×" to 1f, "2×" to 2f, "4×" to 4f) }
+    companion object { const val MAX = 80; /** Reihenfolge der Knöpfe */ private val FORMATE = listOf(0, 1, 3, 2, 4); private val GROESSEN = listOf(1280 to "HD", 1920 to "Full HD", 2560 to "2K", 3840 to "4K"); private val STAND = listOf(2000L, 3500L, 5000L, 8000L); private val RAMPEN = listOf("Schnell, langsam, schnell" to "Zeitlupe genau in der Mitte", "In die Zeitlupe hinein" to "Erst schnell, dann langsam", "Aus der Zeitlupe heraus" to "Erst langsam, dann schnell"); private val TEMPI = listOf("¼×" to .25f, "½×" to .5f, "1×" to 1f, "2×" to 2f, "4×" to 4f) }
 }
 
 /** Liste der angefangenen Filme: antippen öffnet, lange drücken benennt um oder löscht */

@@ -256,6 +256,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         if (albumId != null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(albumId, listOf(m.id)) }
         b.zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
         b.zeile(R.drawable.ic_drehen, "Drehen ohne Verlust", "Liegt falsch herum? Ohne neu zu speichern richten") { Drehen.fragen(a, listOf(m)) { zeige(m.id) } }
+        if (m.art == VIDEO) b.zeile(R.drawable.ic_haken, "Beste Momente markieren", "Sie kommen beim Autoschnitt sicher in den Film") { stopp(); neuesBild(); a.schichtAuf(MomentSeite(context, listOf(m))) }
         if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Musik dazu", "Ein Lied frei darunterlegen, ganz ohne Takt") { stopp(); neuesBild(); a.schichtAuf(MusikSeite(context, m)) }
         if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Guter Ton", "Handyton durch eine saubere Aufnahme ersetzen") { stopp(); neuesBild(); a.schichtAuf(TonSeite(context, m)) }
         b.zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }

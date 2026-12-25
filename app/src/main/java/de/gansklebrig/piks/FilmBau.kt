@@ -77,7 +77,7 @@ class Clip(val m: Medium) {
 class FilmPlan {
     val clips = ArrayList<Clip>()
     /** 0 quer 16:9, 1 hoch 9:16, 2 Quadrat */
-    var format = 0; var fuellen = false
+    var format = 0; var fuellen = false; /** lange Kante bei 16:9 */ var kante = 1920; /** H.265 statt H.264 */ var klein = false
     /** Anfang und Ende des Films aus dem Schwarzen */
     var weich = true
     /** Übergang und Effekte für alle Stücke, die nichts Eigenes haben; [fxWo] wann, [fxKraft] wie stark */
@@ -133,11 +133,13 @@ class FilmPlan {
     fun wieGeschnitten() { for (k in clips) k.schlaege = geschnitten(k) }
     /** Mehrere Schnipsel aus demselben Video? */
     val zerlegt get() = clips.filter { it.video }.groupBy { it.m.id }.any { it.value.size > 1 }
-    val verhaeltnis get() = when (format) { 0 -> 16 / 9f; 1 -> 9 / 16f; else -> 1f }
-    fun masse(lang: Int): Pair<Int, Int> { val kurz = lang * 9 / 16 / 2 * 2; return when (format) { 0 -> lang to kurz; 1 -> kurz to lang; else -> kurz to kurz } }
+    val verhaeltnis get() = when (format) { 0 -> 16 / 9f; 1 -> 9 / 16f; 3 -> 4 / 5f; 4 -> 4 / 3f; else -> 1f }
+    fun masse(lang: Int): Pair<Int, Int> { val kurz = lang * 9 / 16 / 2 * 2; return when (format) { 0 -> lang to kurz; 1 -> kurz to lang; 3 -> kurz to kurz * 5 / 8 * 2; 4 -> kurz * 2 / 3 * 2 to kurz; else -> kurz to kurz } }
+    /** Bit je Sekunde fürs Bild */
+    fun rate(lang: Int, hevc: Boolean): Int { val (w, h) = masse(lang); return ((w.toLong() * h * 6).coerceIn(4_000_000, 45_000_000) * (if (hevc) .6 else 1.0)).toInt() }
     fun kopie() = FilmPlan().also { it.nimm(this) }
     /** Alles von [p] übernehmen */
-    fun nimm(p: FilmPlan) { clips.clear(); p.clips.forEach { clips += it.kopie() }; format = p.format; fuellen = p.fuellen; weich = p.weich; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
+    fun nimm(p: FilmPlan) { clips.clear(); p.clips.forEach { clips += it.kopie() }; format = p.format; fuellen = p.fuellen; kante = p.kante; klein = p.klein; weich = p.weich; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
 
     fun json(): String {
         val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("we", weich).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
@@ -394,12 +396,18 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
 
 object FilmBau {
     /** Rechnet den Film nach [ziel]. Eigener Thread; dauert etwa so lange, wie der Film ist. */
-    fun schreiben(c: Context, plan: FilmPlan, ziel: File, abbruch: () -> Boolean, kante: Int = 1920, fort: (String, Float) -> Unit) {
+    fun schreiben(c: Context, plan: FilmPlan, ziel: File, abbruch: () -> Boolean, kante: Int = plan.kante, fort: (String, Float) -> Unit): Int {
         if (plan.clips.isEmpty()) throw Arbeit.Grund("Der Film ist leer.")
         val ton = ton(c, plan, abbruch, fort)
-        if (kante < 1280) { bild(c, plan, ziel, ton, kante, abbruch, fort); return }
-        try { bild(c, plan, ziel, ton, kante, abbruch, fort) } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Film in Full HD ging nicht, versuche kleiner", e); ziel.delete(); bild(c, plan, ziel, ton, 1280, abbruch, fort) }
+        if (kante < 1280) { bild(c, plan, ziel, ton, kante, false, abbruch, fort); return kante }
+        // schafft das Handy die Größe nicht, wird es eine Stufe kleiner, ganz zum Schluss mit dem gewöhnlichen Verfahren
+        val stufen = listOf(3840, 2560, 1920, 1280).filter { it <= kante }.ifEmpty { listOf(1280) }; var fehler: Exception? = null
+        for (s in stufen) for (hevc in if (plan.klein) listOf(true, false) else listOf(false)) { try { bild(c, plan, ziel, ton, s, hevc, abbruch, fort); return s } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Film in $s${if (hevc) " H.265" else ""} ging nicht", e); ziel.delete(); fehler = e } }
+        throw fehler!!
     }
+    /** Kann das Handy den Film so schreiben? */
+    fun geht(plan: FilmPlan, lang: Int, hevc: Boolean): Boolean { val (w, h) = plan.masse(lang); val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
+        return runCatching { android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { i -> i.isEncoder && i.supportedTypes.any { it.equals(mime, true) } && i.getCapabilitiesForType(mime).videoCapabilities.isSizeSupported(w, h) } }.getOrDefault(false) }
     private fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, fort: (String, Float) -> Unit): FilmTon.Spur? {
         val orig = plan.tonLaut > .01f && plan.clips.any { it.video }; val mu = plan.musik?.takeIf { plan.musikLaut > .01f }
         if (!orig && mu == null) return null
@@ -413,12 +421,12 @@ object FilmBau {
             return FilmTon.mischen(fa.takeIf { orig }, fb.takeIf { mu != null }, n, plan.tonLaut, plan.musikLaut, plan.ausblenden, plan.getaktet, abbruch)
         } finally { fa.delete(); fb.delete() }
     }
-    private fun bild(c: Context, plan: FilmPlan, ziel: File, ton: FilmTon.Spur?, lang: Int, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
+    private fun bild(c: Context, plan: FilmPlan, ziel: File, ton: FilmTon.Spur?, lang: Int, hevc: Boolean, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
         val (w, h) = plan.masse(lang); val faden = HandlerThread("filmbild").apply { start() }
         var enc: MediaCodec? = null; var gl: FilmMaler? = null; var mux: MediaMuxer? = null; var ein: Surface? = null; var los = false
         try {
-            val ef = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, (w * h * 6).coerceIn(4_000_000, 16_000_000)); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1) }
-            val en = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); enc = en; en.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); val es = en.createInputSurface(); ein = es; en.start()
+            val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC; val ef = MediaFormat.createVideoFormat(mime, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, plan.rate(lang, hevc)); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1) }
+            val en = MediaCodec.createEncoderByType(mime); enc = en; en.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); val es = en.createInputSurface(); ein = es; en.start()
             val g = FilmMaler(es, w, h, plan.feuer, plan.spur); gl = g; val schloss = Object(); var da = 0
             g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))
             val mu = MediaMuxer(ziel.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); mux = mu
