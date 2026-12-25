@@ -522,6 +522,9 @@ def main():
         tipp("Mehr", True); time.sleep(.5); tipp("Guter Ton"); time.sleep(1.5); foto("ton_leer"); tipp("Aufnahme wählen"); time.sleep(1.5); erlauben(); time.sleep(1.5); tipp("Konzert"); braucht("Gefunden", 120); t = finde("Gefunden")[0]; time.sleep(3); foto("ton_gefunden"); tipp("Handyton", True); time.sleep(2); foto("ton_handy"); tipp("Gute Aufnahme", True); time.sleep(3); tipp("Passt es nicht"); time.sleep(1); wisch(.8, .66, .8, .5, 400); foto("ton_fein"); tipp("Speichern", True); ende = time.time() + 120
         while time.time() < ende and "handy1_Ton.mp4" not in adb("ls /sdcard/DCIM/Camera/").split(): time.sleep(2)
         time.sleep(3); erlauben(); e = pruefe(1); videos_waehlen(2, "Guter Ton"); foto("ton_viele"); tipp("Konzert"); braucht("Videos haben jetzt", 180); foto("ton_viele_fertig"); return f"{t} {e}; " + pruefe(2)
+    def schild():
+        """Steht das Schild mit dem Balken im letzten Bild? (nach Farbe – der Text ändert sich zu schnell für uiautomator)"""
+        w = run(f"convert '{OUT}/{fotos[-1][1]}' -crop 40x6+300+157 +repage -resize 1x1! -format '%[fx:int(255*u.r)] %[fx:int(255*u.g)] %[fx:int(255*u.b)]' info:").split(); return len(w) == 3 and all(abs(int(a) - b) < 9 for a, b in zip(w, (36, 33, 26)))
     @schritt("Musik von Hand und Fortschrittsbalken")
     def _():
         run("ffmpeg -y -loglevel error -f lavfi -i anoisesrc=color=pink:duration=40:seed=5:amplitude=0.5 -c:a libmp3lame -b:a 192k -metadata title=Freilied /tmp/Freilied.mp3; adb push /tmp/Freilied.mp3 /sdcard/Music/Freilied.mp3"); farbvideo("freivideo", "gold", 8, -300); scan(); hier = "/sdcard/DCIM/Camera"
@@ -539,17 +542,19 @@ def main():
         if bild_("/tmp/mitmusik.mp4") != bild_("/tmp/freivideo.mp4"): raise RuntimeError("Bildspur wurde verändert")
         # Im Videoschnitt: Musik plus neu berechnetes Bild, währenddessen steht der Balken da
         run("ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30:duration=25 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=" + vor(-330) + " /tmp/balken.mp4; adb push /tmp/balken.mp4 /sdcard/DCIM/Camera/balken.mp4"); scan(); bis_mehr(); tipp("Bearbeiten", True); time.sleep(3); foto("schnitt_musik"); tipp("Musik", True); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Freilied"); braucht("Das Lied beginnt bei"); tipp("Übernehmen", True); time.sleep(1); filterwahl("Schwarzweiß"); tipp("Speichern", True); time.sleep(1.5); foto("balken")
-        if not da("Video wird gerechnet", 10): raise RuntimeError("kein Fortschrittsbalken")
-        foto("balken2"); ende = time.time() + 200; f = []
+        if not schild(): raise RuntimeError("kein Fortschrittsbalken")
+        time.sleep(3); foto("balken2"); ende = time.time() + 200; f = []
         while time.time() < ende and not f: time.sleep(3); f = [x for x in adb(f"ls {hier}").split() if x.startswith("balken_")]
         time.sleep(4); 
         if not f: raise RuntimeError("Video mit Farbe und Musik nicht gespeichert")
         run(f"adb pull {hier}/{f[0]} /tmp/balkenfertig.mp4"); wo, gut = lage(mono("/tmp/balkenfertig.mp4")[48000:4 * 48000], l)
         if abs(wo - 1) > .08 or gut < .8: raise RuntimeError(f"Musik fehlt im neu berechneten Video: {wo:.3f}, {gut:.2f}")
-        if da("Video wird gerechnet", 1): raise RuntimeError("Balken bleibt stehen")
+        foto("balken_weg")
+        if schild(): raise RuntimeError("Balken bleibt stehen")
         adb(f"rm -f {hier}/balken*.mp4 {hier}/freivideo*.mp4"); scan(); return f"Einsatz genau, Stelle im Lied {wo:.3f}"
     @schritt("Lied wechseln, während Piks noch zuhört")
     def _():
+        adb("rm -f /sdcard/DCIM/Camera/balken*.mp4 /sdcard/DCIM/Camera/freivideo*.mp4")   # falls der Schritt davor abgebrochen ist
         lied("/tmp/Wechsellied.mp3", 124, .37, 30); run("ffmpeg -y -loglevel error -stream_loop 20 -i /tmp/Freilied.mp3 -c copy /tmp/Langlied.mp3" if os.path.exists("/tmp/Freilied.mp3") else "ffmpeg -y -loglevel error -f lavfi -i anoisesrc=duration=800 /tmp/Langlied.mp3"); run("adb push /tmp/Wechsellied.mp3 /sdcard/Music/Wechsellied.mp3; adb push /tmp/Langlied.mp3 /sdcard/Music/Langlied.mp3", 120); scan()
         videos_waehlen(2); tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); tipp("Langlied"); time.sleep(1); foto("lied_hoert"); tipp("Musik", True); time.sleep(.5); tipp("Antippen wählt"); time.sleep(1.5); tipp("Wechsellied"); time.sleep(1); tipp("Takt", True); braucht("Mit Klick anhören", 45); foto("lied_gewechselt"); tipp("Schließen", True); time.sleep(1); tipp("Verwerfen", muss=False, t=3)
         adb("rm -f /sdcard/Music/Langlied.mp3 /sdcard/Music/Wechsellied.mp3"); scan()
