@@ -86,6 +86,8 @@ object FeldBau {
     private class Leser(f: File, textur: Int, handler: Handler) {
         private val x = MediaExtractor(); private val de: MediaCodec; val st = SurfaceTexture(textur); private val fl = Surface(st); val m = FloatArray(16); private val schloss = Object(); private var da = 0; private val info = MediaCodec.BufferInfo(); private var rein = false; private var bereit = -1; private var zeit = 0L; private var ende = false; var gemalt = false; private set
         init { st.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, handler); x.setDataSource(f.path); val s = (0 until x.trackCount).first { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/") }; x.selectTrack(s); val q = x.getTrackFormat(s); de = MediaCodec.createDecoderByType(q.getString(MediaFormat.KEY_MIME)!!); de.configure(q, fl, null, 0); de.start() }
+        /** Wann kommt das nächste Bild? (µs) */
+        val naechstes get() = if (bereit >= 0) zeit else Long.MAX_VALUE / 2
         /** Holt das Bild, das zur Zeit [t] (µs) zu sehen ist */
         fun bis(t: Long, abbruch: () -> Boolean) { var ruhe = System.currentTimeMillis()
             while (true) {
@@ -109,15 +111,18 @@ object FeldBau {
                 if (o == MediaCodec.INFO_TRY_AGAIN_LATER) { if (!schluss) return; if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter"); continue }
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { bs = mu.addTrack(en.outputFormat); if (ton != null) ts = mu.addTrack(ton.format); mu.start(); los = true; continue }; if (o < 0) continue; ruhe = System.currentTimeMillis()
                 if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0 && los) { mu.writeSampleData(bs, en.getOutputBuffer(o)!!, info); tonBis(info.presentationTimeUs) }; val s = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; en.releaseOutputBuffer(o, false); if (s) return } }
-            val bilder = maxOf(1, (gesamt * 30 / 1_000_000).toInt()); val fenster = p.art == Felder.FENSTER; val pBis = if (p.pBis <= 0 || p.pBis * 1000 >= gesamt) Long.MAX_VALUE / 2 else p.pBis * 1000; val dick = maxOf(2f, minOf(w, h) / 180f)
-            for (j in 0 until bilder) { if (abbruch()) throw InterruptedException("abgebrochen"); val t = j * 1_000_000L / 30; val hell = if (p.weich) minOf(1f, t / 300_000f, (gesamt - t) / 500_000f).coerceIn(0f, 1f) else 1f
-                for ((i, l) in leser.withIndex()) l?.bis(if (fenster && i == 1) maxOf(0, t - p.pAb * 1000) + 2000 else t + 2000, abbruch)   // das kleine Fenster beginnt, wenn es erscheint
+            val fenster = p.art == Felder.FENSTER; val pBis = if (p.pBis <= 0 || p.pBis * 1000 >= gesamt) Long.MAX_VALUE / 2 else p.pBis * 1000; val dick = maxOf(2f, minOf(w, h) / 180f)
+            // Neue Bilder genau dann, wenn in einem Feld eins kommt: So sitzt jeder Schnitt auf dem Schlag, statt auf das nächste Dreißigstel zu rutschen
+            var t = 0L; var stand = 0L
+            while (t < gesamt) { if (abbruch()) throw InterruptedException("abgebrochen"); val hell = if (p.weich) minOf(1f, t / 300_000f, (gesamt - t) / 500_000f).coerceIn(0f, 1f) else 1f
+                for ((i, l) in leser.withIndex()) l?.bis(if (fenster && i == 1) maxOf(0, t - p.pAb * 1000) else t, abbruch)   // das kleine Fenster beginnt, wenn es erscheint
                 g.anfang(if (fenster || p.rand != 2) null else GOLD, hell)
                 for ((i, o) in orte.withIndex()) { val klein = fenster && i == 1; val l = leser[i]
                     if (!klein) { if (l != null && l.gemalt) g.feld(i, l.m, o, if (p.rund && !fenster) minOf(w, h) / 40f else 0f, 1f, hell); continue }
                     if (l == null || !l.gemalt) continue; val auf = if (p.pAb <= 0) 1f else ((t - p.pAb * 1000) / 250_000f).coerceIn(0f, 1f); val zu = ((pBis - t) / 250_000f).coerceIn(0f, 1f); val d = minOf(auf, zu); if (d <= 0f) continue; val r = if (p.form == 2) minOf(o[2], o[3]) / 2f else if (p.rund) minOf(o[2], o[3]) / 9f else 0f
                     if (p.rand > 0) g.flaeche(intArrayOf((o[0] - dick).toInt(), (o[1] - dick).toInt(), (o[2] + 2 * dick).toInt(), (o[3] + 2 * dick).toInt()), if (p.rand == 2) GOLD else SCHWARZ, if (r > 0) r + dick else 0f, d, hell); g.feld(1, l.m, o, r, d, hell) }
-                g.fertig(t); leeren(false); if (j % 10 == 0) fort(j / bilder.toFloat()) }
+                g.fertig(t); leeren(false); if (t - stand > 400_000) { stand = t; fort(t / gesamt.toFloat()) }
+                var n = t + 33_333; for ((i, l) in leser.withIndex()) if (l != null) { val v = l.naechstes + if (fenster && i == 1) p.pAb * 1000 else 0; if (v > t) n = minOf(n, v) }; t = maxOf(n, t + 12_000) }
             en.signalEndOfInputStream(); leeren(true); if (!los) throw IllegalStateException("Der Film ist leer"); tonBis(Long.MAX_VALUE); mu.stop(); los = false
         } finally { leser.forEach { it?.weg() }; runCatching { enc?.stop() }; runCatching { enc?.release() }; maler?.ende(); runCatching { ein?.release() }; runCatching { if (los) mux?.stop() }; runCatching { mux?.release() }; faden.quitSafely() }
     }

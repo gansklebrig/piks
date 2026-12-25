@@ -706,7 +706,7 @@ def main():
         for i, (x, y) in enumerate(((0, 0), (1, 0), (0, 1), (1, 1))):
             b = subprocess.run(f"ffmpeg -loglevel error -i /tmp/feld2.mp4 -map 0:v -vf crop=iw/4:ih/4:iw*{.125 + x * .5}:ih*{.125 + y * .5},scale=1:1 -vsync passthrough -f rawvideo -pix_fmt rgb24 -", shell=True, capture_output=True).stdout; c = [tuple(b[k:k+3]) for k in range(0, len(b), 3)]; w = [z[k] for k in range(1, min(len(c), len(z))) if sum(abs(a - d) for a, d in zip(c[k], c[k-1])) > 60]; treffer.append([v for k, v in enumerate(w) if k == 0 or v - w[k-1] > .2])
         p = 60 / 124; d = [abs((x - o[0]) / p - round((x - o[0]) / p)) * p * 1000 for t in treffer for x in t]; h += f"; {l}; Schnitte je Feld {[len(t) for t in treffer]}, neben dem Schlag höchstens {max(d):.0f} ms, Länge {z[-1]:.1f}"
-        if min(len(t) for t in treffer) < 1 or sum(x < 36 for x in d) < .85 * len(d): raise RuntimeError("Schnitte liegen neben dem Schlag: " + h)
+        if min(len(t) for t in treffer) < 1 or sum(x < 20 for x in d) < .85 * len(d): raise RuntimeError("Schnitte liegen neben dem Schlag: " + h)
         tipp("Speichern", True); time.sleep(1); tipp("Jedes Feld als eigenes Video"); e = neue(r"Collage_.*_Feld\d\.mp4", 4, 900); t = []
         for x in e: run(f"adb pull '/sdcard/Movies/Piks/{x}' /tmp/feldx.mp4", 120); t.append(run("ffprobe -v error -show_entries stream=codec_type,width,height -of csv=p=0 /tmp/feldx.mp4").split())
         if not all("video,1920,1080" in x[0] and any("audio" in y for y in x) for x in t): raise RuntimeError(f"einzelne Videos falsch: {t}")

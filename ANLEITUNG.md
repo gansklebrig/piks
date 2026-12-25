@@ -38,6 +38,15 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.
 - Tipp auf das Bild spielt die Vorschau. „Speichern“ rechnet den Film im Hintergrund; du kannst Piks solange verlassen. Er landet in „Movies/Piks“, die Originale bleiben unverändert.
 
+## Videocollage: mehrere Videos in einem Bild
+Zwei oder mehr Aufnahmen auswählen → „Mehr“ → **Videocollage**. Oder im Film unter „Format“ → **Kleines Fenster oder geteiltes Bild**, dann ist der Film schon das große Bild.
+- **Anordnung:** kleines Fenster, 2, 3 oder 4 Felder, dazu das Bildformat.
+- **Automatisch füllen:** Piks verteilt die besten Stellen auf die Felder und schneidet sie auf dein Lied. Du bestimmst Länge, Schnittzahl und Zeitlupe, ob jedes Feld sein eigenes Video bekommt und ob die Felder gleichzeitig oder versetzt wechseln.
+- **Von Hand:** ein Feld antippen und den goldenen Rahmen auf die gewünschte Stelle schieben. „Einzeln schneiden“ öffnet das Feld im Film-Editor, mit Tempo, Effekten und Text.
+- **Tauschen:** ein Feld halten und auf ein anderes ziehen.
+- **Kleines Fenster:** im Bild an den Platz schieben, zwei Finger ändern die Größe. Quadrat oder Kreis, und wann es erscheint und verschwindet.
+- **Ansehen** zeigt genau das Ergebnis. Beim Speichern gibt es auch **Jedes Feld als eigenes Video**.
+
 ## Rückblick
 Gibt es Bilder von heute aus früheren Jahren, steht über der Galerie eine Zeile, höchstens einmal am Tag. Alle Jahre stehen auf der dritten Seite. Unter Einstellungen lässt sich ein Rahmen auf den Startbildschirm legen, der jeden Tag ein altes Bild zeigt.
 
