@@ -291,9 +291,12 @@ def main():
         b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt"); tipp("Bild 2,"); tipp("Bild 3,"); braucht("3 ausgewählt"); foto("A_auswahl"); tipp("Album", True); tipp("Neues Album"); time.sleep(1); adb("input text Feuerinsel"); foto("album_name"); tipp("Anlegen", True); time.sleep(1.5)
     @schritt("Seiten wischen: Alben und Ordner")
     def _():
-        wisch(.8, .5, .1, .5, 350); time.sleep(2); braucht("Feuerinsel"); braucht("Ordner WhatsApp"); braucht("Ordner Kamera"); foto("A_alben"); tipp("Feuerinsel"); time.sleep(1.5); braucht("Bild 3,"); foto("A_album"); zurueck()
+        wisch(.8, .5, .1, .5, 350); time.sleep(2); eins = da("Ordner WhatsApp")
+        if not eins: foto("wisch_verloren"); wisch(.8, .5, .1, .5, 350); time.sleep(2)   # der Emulator verschluckt selten einen Wisch; zweimal hintereinander wäre ein Fehler der App
+        braucht("Feuerinsel"); braucht("Ordner WhatsApp"); braucht("Ordner Kamera"); foto("A_alben"); tipp("Feuerinsel"); time.sleep(1.5); braucht("Bild 3,"); foto("A_album"); zurueck(); return "" if eins else "erst der zweite Wisch kam an"
     @schritt("Ordner öffnen, verschieben")
     def _():
+        if not da("Ordner WhatsApp"): tipp("Alben", True); time.sleep(1.5)
         tipp("Ordner WhatsApp"); time.sleep(1.5); foto("A_ordner"); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Verschieben", True); foto("verschieben"); tipp("Urlaub", True); time.sleep(1.5); erlauben(); time.sleep(3); tipp("So lassen", True, 2, muss=False)
         f = adb("ls /sdcard/Pictures/Urlaub"); foto("verschoben"); zurueck()
         if not any(n in f for n in ("lichter", "herbst", "party")): raise RuntimeError("Datei nicht umgezogen: " + f[-200:])

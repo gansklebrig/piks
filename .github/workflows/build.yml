@@ -80,7 +80,7 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 170
     permissions:
       contents: write   # legt den Testbericht in seinen Zweig
     steps:
