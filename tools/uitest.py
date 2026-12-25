@@ -187,7 +187,7 @@ def videos_waehlen(n, was="Film schneiden"):
     braucht(f"{n} ausgewählt"); tipp("Mehr", True); tipp(was); time.sleep(4)
 def hart():
     """harte Schnitte, kein Auf- und Abblenden: dann lässt sich der Film auf das Bild genau messen"""
-    tipp("Effekte", True); tipp("Hart", True); runter("Film weich beginnen"); tipp("Film weich beginnen")
+    tipp("Effekte", True); tipp("Hart", True); tipp("Hart", True); runter("Film weich beginnen"); tipp("Film weich beginnen")
 def film_holen(ziel):
     alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); erlauben(); ende = time.time() + 300; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
     while not f and time.time() < ende: time.sleep(2); f = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x.startswith("Film_") and x not in alt]
@@ -610,7 +610,7 @@ def main():
         tipp("Automatisch zerlegen"); time.sleep(.7); foto("cuts_wieviele"); tipp("4 Schnipsel", True); braucht("Zusammen", 60); foto("cuts_auto"); tipp("Rückgängig", True); time.sleep(1)
         zieh(.75, .4); tipp("Cut hier", True); zieh(.75, .4); tipp("Cut hier", True); zieh(.4, .55); tipp("Weglassen", True); time.sleep(.5); t = finde("bleibt weg")[0]; foto("cuts"); a, b = [int(x) * 60 + float(y.replace(",", ".")) for x, y in re.findall(r"(\d+):(\d\d,\d)", t)][:2]
         tipp("Abspielen", True); time.sleep(2.5); foto("cuts_spielt"); tipp("Weiter", True); braucht("Stück 1 von 2", 15); time.sleep(1); foto("cuts_film"); tipp("Im Takt", True); time.sleep(1.5); erlauben(); time.sleep(1.5); tipp("Cutlied"); braucht("Mit Klick anhören", 90); time.sleep(1); foto("cuts_takt"); runter("Wie geschnitten"); hart(); film_holen("/tmp/cutfilm.mp4")
-        w, o, z = schnitte("/tmp/cutfilm.mp4"); p = 60 / 124; n1 = max(1, round(a / p)); n2 = max(1, round((12 - b) / p)); y = np.frombuffer(subprocess.run("ffmpeg -loglevel error -i /tmp/cutfilm.mp4 -map 0:v -vsync passthrough -vf scale=64:36,format=gray -f rawvideo -", shell=True, capture_output=True).stdout, np.uint8).reshape(-1, 36 * 64).mean(1); z = np.array(z[:len(y)]); e = (z > .3) & (z < n1 * p - .1); k = np.polyfit(z[e], y[e], 1); q = (y - k[1]) / k[0]; soll = min(b, 12 - n2 * p); i = int(np.argmin(abs(z - n1 * p)))
+        w, o, z = schnitte("/tmp/cutfilm.mp4"); p = 60 / 124; n1 = max(1, round(a / p)); n1 = next((n for n in (n1 - 1, n1 + 1) if n > 0 and abs(n - a / p) < .65 and w and min(abs(x - n * p) for x in w) < .012), n1); n2 = max(1, round((12 - b) / p)); n2 = next((n for n in (n2 - 1, n2 + 1) if n > 0 and abs(n - (12 - b) / p) < .65 and abs(z[-1] - (n1 + n) * p) < .08), n2); y = np.frombuffer(subprocess.run("ffmpeg -loglevel error -i /tmp/cutfilm.mp4 -map 0:v -vsync passthrough -vf scale=64:36,format=gray -f rawvideo -", shell=True, capture_output=True).stdout, np.uint8).reshape(-1, 36 * 64).mean(1); z = np.array(z[:len(y)]); e = (z > .3) & (z < n1 * p - .1); k = np.polyfit(z[e], y[e], 1); q = (y - k[1]) / k[0]; soll = min(b, 12 - n2 * p); i = int(np.argmin(abs(z - n1 * p)))
         h = f"{t}; Film: Schnitt {[round(x, 3) for x in w]}, erwartet {n1 * p:.3f} ({n1} Schläge), danach beginnt das Video bei {q[i + 2] - .067:.2f} s, erwartet {soll:.2f}, Länge {z[-1]:.2f} statt {(n1 + n2) * p:.2f}"
         if not w or min(abs(x - n1 * p) for x in w) > .012 or abs(q[i + 2] - .067 - soll) > .12 or abs(z[-1] - (n1 + n2) * p) > .08: raise RuntimeError(h)
         return h

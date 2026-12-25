@@ -184,7 +184,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         if (k.titel != null) titelBild.invalidate(); if (plan.getaktet) taktBild?.let { it.stelle = filmzeit(); it.mitlaufen() }
         val fertig = if (plan.getaktet) filmzeit() >= plan.grenzen()[wahl + 1] / 1000 - 8 else if (k.video) (a?.amEnde == true) || (steht && seit >= k.frei) || (a?.bereit == true && a.sp.currentPosition >= k.bis - 40 && seit > 150) || seit > k.frei + 2500 else seit >= k.frei
         if (!fertig) { haupt.postDelayed(this, if (plan.getaktet || wirk != null) 12 else 40); return }
-        if (wahl + 1 < plan.clips.size) { runCatching { ab?.sp?.pause() }; wahl++; if (teil == 0) zeigeTeil(0); stueckStarten() } else { halt(); wahl = 0; markieren(); zeige(); zeigeTeil(teil) }
+        if (wahl + 1 < plan.clips.size) { runCatching { ab?.sp?.pause() }; wahl++; if (teil == 0 || (teil == 4 && nurEins)) zeigeTeil(teil); stueckStarten() } else { halt(); wahl = 0; markieren(); zeige(); if (teil == 0 || teil == 3 || (teil == 4 && nurEins)) zeigeTeil(teil) }   // nur neu bauen, was am Stück hängt: sonst geht ein Tipp in diesem Augenblick verloren
     } }
     private fun halt() {
         spielt = false; wirk = null; andeuten(0.0); haupt.removeCallbacks(takt); runCatching { ab?.takeIf { it.bereit }?.sp?.pause() }; mp?.release(); mp = null; spielKnopf.visibility = VISIBLE; titelBild.invalidate()
@@ -327,7 +327,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     private fun effekte() {
         val c = context; val nur = nurEins; if (jetzt == null) return; val mehr = c.spalte()
         fun wort(s: String) = unten.addView(c.text(s, 13.5f, Stil.MATT).apply { setPadding(dp(20), dp(8), dp(20), 0) })
-        unten.addView(c.chips(listOf("Alle Stücke", "Nur Stück ${wahl + 1}"), if (nur) 1 else 0) { nurEins = it == 1; zeigeTeil(4) })
+        unten.addView(c.chips(listOf("Alle Stücke", "Nur Stück ${wahl + 1}"), if (nur) 1 else 0) { if (spielt) halt(); nurEins = it == 1; zeigeTeil(4) })
         if (nur && wahl == 0) wort("Ein Übergang gehört zum Anfang eines Stücks. Das erste Stück hat keinen.")
         else { wort(if (nur) "Übergang von Stück $wahl zu Stück ${wahl + 1}" else "Übergang")
             unten.addView(c.chips(Wirkung.NAMEN, if (nur) plan.ueberVon(wahl) else plan.ueber.takeIf { plan.clips.all { k -> k.ueber < 0 } } ?: -1) { if (spielt) halt(); if (nur) jetzt?.ueber = it else { plan.ueber = it; plan.clips.forEach { k -> k.ueber = -1 } }; merkenBald() }) }
