@@ -23,12 +23,12 @@ object AutoSchnitt {
         /** 0 = leise, 1 = so laut wie die lauten Stellen des Lieds */
         fun bei(a: Double, b: Double) = ((10 * Math.log10(roh(a, b) / gross + 1e-4) + 14) / 14).coerceIn(0.0, 1.0) }
 
-    fun machen(h: Takt.Companion.Huelle, t: Takt?, drops: List<Int>, q: List<Quelle>, stil: Int, sekunden: Double, mitDrop: Boolean, muster: IntArray? = null, max: Int = 80, saat: Long = 0, anzahl: Int = 0, lupe: Int = 1): Ergebnis? {
+    fun machen(h: Takt.Companion.Huelle, t: Takt?, drops: List<Int>, q: List<Quelle>, stil: Int, sekunden: Double, mitDrop: Boolean, muster: IntArray? = null, max: Int = 80, saat: Long = 0, anzahl: Int = 0, lupe: Int = 1, /** schon woanders zu sehen: Quelle, von, bis */ belegt: List<LongArray> = emptyList()): Ergebnis? {
         if (q.isEmpty() || h.dauer < 1.5) return null; val k = Kraft(h); val z = java.util.Random(saat * 7919 + 17)
         val drop = if (t != null && mitDrop) drops.firstOrNull { t.zeit(it) > 2 } else null
         val p0 = if (t != null) imTakt(h, t, drop, k, stil, sekunden, muster, max, z, saat > 1) else frei(h, k, stil, sekunden, max); if (p0.isEmpty()) return null
         val wunsch = q.sumOf { it.momente.size }; val soll = maxOf(if (anzahl > 0) anzahl else p0.size, wunsch).coerceAtMost(max); val p = if (soll == p0.size) p0 else zaehlen(p0, soll, t, q)
-        gestalten(p, stil, z, lupe); val v = verteilen(p, q, z, if (saat > 1) .3 else .1); return Ergebnis(v, p[0].von, if (p.any { it.drop }) t!!.zeit(drop!!) else -1.0, t != null, zuSehen(v, q))
+        gestalten(p, stil, z, lupe); val v = verteilen(p, q, z, if (saat > 1) .3 else .1, belegt); return Ergebnis(v, p[0].von, if (p.any { it.drop }) t!!.zeit(drop!!) else -1.0, t != null, zuSehen(v, q))
     }
 
     /** Fügt zusammen oder teilt, bis es etwa [soll] Stücke sind. Schnitte bleiben auf den Schlägen, der Drop bleibt ein Anfang. */
@@ -101,8 +101,9 @@ object AutoSchnitt {
     }
 
     // ---------- Welche Stelle wohin ----------
-    private fun verteilen(p: List<Platz>, q: List<Quelle>, z: java.util.Random, streuung: Double): List<Teil> {
+    private fun verteilen(p: List<Platz>, q: List<Quelle>, z: java.util.Random, streuung: Double, belegt: List<LongArray>): List<Teil> {
         val wahl = arrayOfNulls<Teil>(p.size); val benutzt = IntArray(q.size); val weg = Array(q.size) { ArrayList<LongArray>() }; val streu = DoubleArray(q.size) { z.nextDouble() * streuung }
+        for (b in belegt) if (b[0].toInt() in q.indices) { weg[b[0].toInt()] += longArrayOf(b[1], b[2]) }
         momenteSetzen(p, q, z, wahl, benutzt, weg)
         // Zuerst der Drop, dann die lauten, dann der Rest. So landet das Beste dort, wo es zählt.
         for (i in p.indices.sortedWith(compareByDescending<Int> { p[it].drop }.thenByDescending { Math.round(p[it].kraft * 4) }.thenBy { it })) {

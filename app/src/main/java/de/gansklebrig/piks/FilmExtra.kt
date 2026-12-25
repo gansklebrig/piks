@@ -33,6 +33,17 @@ object Auge {
     }
 }
 
+/** Macht aus Aufnahmen bewertete [AutoSchnitt.Quelle]n. Einmal Angesehenes bleibt im Speicher. Hintergrund-Thread. */
+object AutoQuellen {
+    private val blicke = object : LinkedHashMap<String, Auge.Blick>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Auge.Blick>?) = size > 200 }
+    /** [q] = Medium, von, bis (ms) zu jedem der [medien] */
+    fun holen(c: Context, q: List<Triple<Long, Long, Long>>, medien: List<Medium>, momente: List<List<AutoSchnitt.Moment>>, lf: Rechnet.Lauf, halt: () -> Boolean): List<AutoSchnitt.Quelle> {
+        val blick = medien.mapIndexed { i, m -> if (m.art != VIDEO) null else { val k = "${m.id}/${m.geaendert}/${q[i].second}/${q[i].third}"; synchronized(blicke) { blicke[k] } ?: Auge.sehen(c, m, q[i].second, minOf(q[i].third, m.dauer), halt) { lf.stand((i + it) / medien.size) }.also { synchronized(blicke) { blicke[k] = it } } } }
+        lf.text = "Der Schnitt entsteht"; lf.stand(-1f); val nr = medien.indices.filter { blick[it] != null }; val w = AutoSchnitt.bewerten(nr.map { blick[it]!!.werte }, nr.map { blick[it]!!.zeiten }, nr.map { medien[it].dauer })
+        return medien.mapIndexed { i, m -> val x = nr.indexOf(i); if (x >= 0) AutoSchnitt.Quelle(true, q[i].second, minOf(q[i].third, m.dauer), blick[i]!!.zeiten, w[x], momente[i].filter { it.zeit in q[i].second..q[i].third }) else AutoSchnitt.Quelle(false, 0, 3500) }
+    }
+}
+
 /** Ein gemerkter Edit: Rhythmus, Übergänge, Effekte und Look, ohne Bilder und Musik */
 class Vorlage(val id: Long, val name: String, val werte: JSONObject) {
     val schlaege: IntArray get() { val a = werte.getJSONArray("st"); return IntArray(a.length()) { a.getJSONObject(it).optInt("s", 4) } }

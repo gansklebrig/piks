@@ -77,7 +77,7 @@ class Clip(val m: Medium) {
 class FilmPlan {
     val clips = ArrayList<Clip>()
     /** 0 quer 16:9, 1 hoch 9:16, 2 Quadrat */
-    var format = 0; var fuellen = false; /** lange Kante bei 16:9 */ var kante = 1920; /** H.265 statt H.264 */ var klein = false
+    var format = 0; var fuellen = false; /** lange Kante bei 16:9 */ var kante = 1920; /** H.265 statt H.264 */ var klein = false; /** als Feld im geteilten Bild: feste Größe in Bildpunkten, 0 = eigener Film */ var feldB = 0; var feldH = 0
     /** Anfang und Ende des Films aus dem Schwarzen */
     var weich = true
     /** Übergang und Effekte für alle Stücke, die nichts Eigenes haben; [fxWo] wann, [fxKraft] wie stark */
@@ -133,13 +133,13 @@ class FilmPlan {
     fun wieGeschnitten() { for (k in clips) k.schlaege = geschnitten(k) }
     /** Mehrere Schnipsel aus demselben Video? */
     val zerlegt get() = clips.filter { it.video }.groupBy { it.m.id }.any { it.value.size > 1 }
-    val verhaeltnis get() = when (format) { 0 -> 16 / 9f; 1 -> 9 / 16f; 3 -> 4 / 5f; 4 -> 4 / 3f; else -> 1f }
-    fun masse(lang: Int): Pair<Int, Int> { val kurz = lang * 9 / 16 / 2 * 2; return when (format) { 0 -> lang to kurz; 1 -> kurz to lang; 3 -> kurz to kurz * 5 / 8 * 2; 4 -> kurz * 2 / 3 * 2 to kurz; else -> kurz to kurz } }
+    val verhaeltnis get() = if (feldB > 0 && feldH > 0) feldB.toFloat() / feldH else when (format) { 0 -> 16 / 9f; 1 -> 9 / 16f; 3 -> 4 / 5f; 4 -> 4 / 3f; else -> 1f }
+    fun masse(lang: Int): Pair<Int, Int> { if (feldB > 0 && feldH > 0) return feldB to feldH; val kurz = lang * 9 / 16 / 2 * 2; return when (format) { 0 -> lang to kurz; 1 -> kurz to lang; 3 -> kurz to kurz * 5 / 8 * 2; 4 -> kurz * 2 / 3 * 2 to kurz; else -> kurz to kurz } }
     /** Bit je Sekunde fürs Bild */
     fun rate(lang: Int, hevc: Boolean): Int { val (w, h) = masse(lang); return ((w.toLong() * h * 6).coerceIn(4_000_000, 45_000_000) * (if (hevc) .6 else 1.0)).toInt() }
     fun kopie() = FilmPlan().also { it.nimm(this) }
     /** Alles von [p] übernehmen */
-    fun nimm(p: FilmPlan) { clips.clear(); p.clips.forEach { clips += it.kopie() }; format = p.format; fuellen = p.fuellen; kante = p.kante; klein = p.klein; weich = p.weich; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
+    fun nimm(p: FilmPlan) { clips.clear(); p.clips.forEach { clips += it.kopie() }; format = p.format; fuellen = p.fuellen; kante = p.kante; klein = p.klein; feldB = p.feldB; feldH = p.feldH; weich = p.weich; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
 
     fun json(): String {
         val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("we", weich).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
@@ -408,7 +408,9 @@ object FilmBau {
     /** Kann das Handy den Film so schreiben? */
     fun geht(plan: FilmPlan, lang: Int, hevc: Boolean): Boolean { val (w, h) = plan.masse(lang); val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
         return runCatching { android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { i -> i.isEncoder && i.supportedTypes.any { it.equals(mime, true) } && i.getCapabilitiesForType(mime).videoCapabilities.isSizeSupported(w, h) } }.getOrDefault(false) }
-    private fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, fort: (String, Float) -> Unit): FilmTon.Spur? {
+    /** Ein Feld für das geteilte Bild: nur das Bild, in [FilmPlan.feldB] × [FilmPlan.feldH] */
+    fun nurBild(c: Context, plan: FilmPlan, ziel: File, abbruch: () -> Boolean, fort: (String, Float) -> Unit) = bild(c, plan, ziel, null, maxOf(plan.feldB, plan.feldH), false, abbruch, fort)
+    fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, fort: (String, Float) -> Unit): FilmTon.Spur? {
         val orig = plan.tonLaut > .01f && plan.clips.any { it.video }; val mu = plan.musik?.takeIf { plan.musikLaut > .01f }
         if (!orig && mu == null) return null
         // aus den Schnittstellen gerechnet, damit sich keine Rundung aufsummiert

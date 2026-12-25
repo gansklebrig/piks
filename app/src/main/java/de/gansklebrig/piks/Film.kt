@@ -68,13 +68,13 @@ private class Klick(val c: Context, val plan: FilmPlan, val abMs: Long, val stan
  * Film schneiden: mehrere Videos und Fotos kürzen, ordnen, betiteln, Musik darunterlegen – auf Wunsch genau im Takt – und als einen Film speichern.
  * Die Vorschau spielt die Stücke nacheinander ab und deutet Übergänge und Effekte an; „Genau ansehen“ rechnet sie wie im Film. Der fertige Film wird im Hintergrund gerechnet. Alles bleibt als Entwurf erhalten.
  */
-class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: List<Clip>? = null, auto: Boolean = false) : FrameLayout(c), Schicht {
+class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: List<Clip>? = null, auto: Boolean = false, /** nur ein Feld im geteilten Bild: kein eigener Entwurf, das Ergebnis geht an [uebernehmen] */ feld: FilmPlan? = null, private val uebernehmen: ((FilmPlan) -> Unit)? = null) : FrameLayout(c), Schicht {
     override val leisten get() = true
-    private val plan = entwurf?.let { FilmPlan.lies(c, it.plan) } ?: FilmPlan(); private var wahl = 0; private var teil = 0
+    private val plan = entwurf?.let { FilmPlan.lies(c, it.plan) } ?: feld?.kopie() ?: FilmPlan(); private var wahl = 0; private var teil = 0
     @Volatile private var entwurfId = entwurf?.id ?: 0L; private val neuer = entwurf == null; private var name = entwurf?.name ?: "Film vom ${Tag.tagLang(System.currentTimeMillis())}"; private val anfang: String; private var gemerkt: String; private var weg = false
     private val buehne = FrameLayout(c); private val kasten = FrameLayout(c); private val flaeche = TextureView(c); private val standbild = ImageView(c)
     private val streifen = LinearLayout(c); private val rolle = HorizontalScrollView(c); private val unten = c.spalte(); private val reiter = LinearLayout(c)
-    private val sichern = c.text("Speichern", 16f, Stil.GOLD, 600); private val laenge = c.text("", 15f, Stil.MATT); private var info: TextView? = null
+    private val sichern = c.text(if (uebernehmen != null) "Übernehmen" else "Speichern", 16f, Stil.GOLD, 600); private val laenge = c.text("", 15f, Stil.MATT); private var info: TextView? = null
     private class Abspieler(val k: Clip) { val sp = MediaPlayer(); var bereit = false; var amEnde = false; var danach: (() -> Unit)? = null }
     private var schirm: Surface? = null; private var ab: Abspieler? = null; private var vor: Abspieler? = null
     private var mp: MediaPlayer? = null; private var spielt = false; private var stueckStart = 0L; private var filmStart = 0L; private var rechnet = false
@@ -93,7 +93,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     private val mitschrift = object : Runnable { override fun run() { if (weg) return; entwurfMerken(); haupt.postDelayed(this, 1500) } }
 
     init {
-        if (entwurf == null) { l.filter { it.art != AUDIO && it.datei == null }.sortedBy { it.datum }.take(MAX).forEach { plan.clips += Clip(it) }; stuecke?.let { plan.clips += it.take(MAX) }; plan.ueber = Wirkung.WEICH; plan.format = if (plan.clips.count { it.m.hoehe > it.m.breite } * 2 > plan.clips.size) 1 else 0 }
+        if (entwurf == null && feld == null) { l.filter { it.art != AUDIO && it.datei == null }.sortedBy { it.datum }.take(MAX).forEach { plan.clips += Clip(it) }; stuecke?.let { plan.clips += it.take(MAX) }; plan.ueber = Wirkung.WEICH; plan.format = if (plan.clips.count { it.m.hoehe > it.m.breite } * 2 > plan.clips.size) 1 else 0 }
         anfang = plan.json(); gemerkt = anfang; verlauf.anfang()
         setBackgroundColor(Stil.grund); isClickable = true; val s = c.spalte(); addView(s, rahmen())
         s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), Rand.oben, dp(8), 0)
@@ -120,7 +120,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); if (!weg) entwurfMerken(); weg = true; probeAb = true; Arbeit.hoerer -= arbeit; haupt.removeCallbacks(takt); haupt.removeCallbacks(hoerEnde); haupt.removeCallbacks(mitschrift); haupt.removeCallbacks(merker); haupt.removeCallbacks(rollen); klickAus(); spWeg(); mp?.release(); mp = null; context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
     // ---------- Entwurf ----------
-    private fun entwurfMerken() { val j = plan.json(); if (j == gemerkt) return; gemerkt = j; val n = name; Lager.io.execute { val id = Entwuerfe.merken(entwurfId, n, j); entwurfId = id } }
+    private fun entwurfMerken() { if (uebernehmen != null) return; val j = plan.json(); if (j == gemerkt) return; gemerkt = j; val n = name; Lager.io.execute { val id = Entwuerfe.merken(entwurfId, n, j); entwurfId = id } }
 
     // ---------- Vorschau ----------
     private fun passen() {
@@ -317,9 +317,10 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     }
     private fun format() {
         val c = context
-        unten.addView(c.chips(listOf("Quer 16:9", "Hoch 9:16", "Hoch 4:5", "Quadrat", "Quer 4:3"), FORMATE.indexOf(plan.format)) { plan.format = FORMATE[it]; passen() }.apply { setPadding(0, dp(4), 0, 0) })
+        if (plan.feldB == 0) unten.addView(c.chips(listOf("Quer 16:9", "Hoch 9:16", "Hoch 4:5", "Quadrat", "Quer 4:3"), FORMATE.indexOf(plan.format)) { plan.format = FORMATE[it]; passen() }.apply { setPadding(0, dp(4), 0, 0) })
         unten.addView(c.chips(listOf("Einpassen", "Füllen"), if (plan.fuellen) 1 else 0) { plan.fuellen = it == 1; stueckPassen() })
         unten.addView(c.text("Eingepasste Stücke bekommen einen weichen Hintergrund aus dem eigenen Bild.", 13f, Stil.MATT).apply { setPadding(dp(20), dp(6), dp(20), dp(10)) })
+        if (uebernehmen == null) unten.addView(c.zeile(R.drawable.ic_raster, "Kleines Fenster oder geteiltes Bild", "Dieser Film bekommt weitere Felder dazu") { if (spielt) halt(); klickAus(); entwurfMerken(); c.act.schichtAuf(FeldSeite(c, emptyList(), basis = plan.kopie())) })
     }
 
     // ---------- Übergänge und Effekte ----------
@@ -369,7 +370,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         p.clips.clear(); p.clips += listOf(a, b); p.musikAb = start / 1000; p.weich = false; p.ausblenden = false; return p }
 
     // ---------- Autoschnitt ----------
-    private var autoStil = AutoSchnitt.TREIBEND; private var autoSek = 30; private var autoZahl = 0; private var autoLupe = 1; private var autoDrop = true; private var autoVorlage: Vorlage? = null; private var autoLaeuft = false; private val blicke = HashMap<String, Auge.Blick>()
+    private var autoStil = AutoSchnitt.TREIBEND; private var autoSek = 30; private var autoZahl = 0; private var autoLupe = 1; private var autoDrop = true; private var autoVorlage: Vorlage? = null; private var autoLaeuft = false
     private fun autoBlatt() {
         if (spielt) halt(); klickAus(); val c = context; if (plan.clips.none { it.m.id != Clip.TAFEL }) return; val mu = plan.musik; if (mu == null) { Meldung.zeigen(c.act, "Wähl zuerst das Lied für den Autoschnitt.", ms = 3000); musikWaehlen { haupt.postDelayed({ if (!weg) autoBlatt() }, 200) }; return }
         Lager.io.execute { val v = runCatching { Vorlagen.alle() }.getOrDefault(emptyList()); haupt.post { if (weg) return@post
@@ -394,9 +395,8 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         val medien = q.map { Lager.nachId[it.first]!! }; val vorlage = autoVorlage; val stil = autoStil; val sek = if (autoSek >= mu.dauer / 1000) mu.dauer / 1000.0 else autoSek.toDouble(); val anzahl = if (autoZahl == 0) 0 else autoZahl + 1; val lupe = autoLupe; val momente = medien.map { if (it.art == VIDEO) Momente.von(it.id) else emptyList() }; val mitDrop = autoDrop; val app = a.applicationContext; autoLaeuft = true; sichern.alpha = .4f
         hoeren { val h = huelle!!; val fest = plan.takt
             Thread { val e = runCatching { Rechnet.mit("Piks sieht sich deine Aufnahmen an") { lf ->
-                    val halt = { weg || plan.musik !== mu }; val blick = medien.mapIndexed { i, m -> if (m.art != VIDEO) null else { val k = "${m.id}/${q[i].second}/${q[i].third}"; synchronized(blicke) { blicke[k] } ?: Auge.sehen(app, m, q[i].second, minOf(q[i].third, m.dauer), halt) { lf.stand((i + it) / medien.size) }.also { synchronized(blicke) { blicke[k] = it } } } }
-                    lf.text = "Der Schnitt entsteht"; lf.stand(-1f); val t = fest ?: Takt.finden(h); val dr = if (t != null && mitDrop) Takt.drops(h, t) else emptyList(); val nr = medien.indices.filter { blick[it] != null }; val w = AutoSchnitt.bewerten(nr.map { blick[it]!!.werte }, nr.map { blick[it]!!.zeiten }, nr.map { medien[it].dauer })
-                    val quellen = medien.mapIndexed { i, m -> val x = nr.indexOf(i); if (x >= 0) AutoSchnitt.Quelle(true, q[i].second, minOf(q[i].third, m.dauer), blick[i]!!.zeiten, w[x], momente[i].filter { it.zeit in q[i].second..q[i].third }) else AutoSchnitt.Quelle(false, 0, 3500) }
+                    val halt = { weg || plan.musik !== mu }; val quellen = AutoQuellen.holen(app, q, medien, momente, lf, halt)
+                    val t = fest ?: Takt.finden(h); val dr = if (t != null && mitDrop) Takt.drops(h, t) else emptyList()
                     t to (AutoSchnitt.machen(h, t, dr, quellen, stil, sek, mitDrop, vorlage?.schlaege, MAX, saat, anzahl, lupe) ?: throw IllegalStateException("nichts")) } }
                 haupt.post { autoLaeuft = false; sichern.alpha = 1f; if (weg || plan.musik !== mu) return@post; val r = e.getOrNull(); if (r == null) { e.exceptionOrNull()?.let { android.util.Log.w("piks", "Autoschnitt", it) }; Meldung.zeigen(a, "Der Autoschnitt hat hier nicht geklappt. Von Hand geht es weiter."); return@post }
                     val (t, x) = r; if (spielt) halt(); spWeg(); plan.quellen = q; plan.clips.clear(); plan.dropWeg()
@@ -560,24 +560,18 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
 
     // ---------- Speichern ----------
     private fun speichern() {
+        uebernehmen?.let { f -> if (autoLaeuft || hoertZu) { Meldung.zeigen(context.act, "Einen Moment, Piks rechnet noch."); return }; halt(); weg = true; zu(); f(plan.kopie()); return }
         val a = context.act; if (rechnet) return; if (plan.clips.isEmpty()) return
         if (hoertZu) { Meldung.zeigen(a, "Piks hört sich noch das Lied an. Einen Moment."); return }
         if (Arbeit.laeuft) { Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten."); return }
         if (autoLaeuft) { Meldung.zeigen(a, "Der Autoschnitt läuft noch. Einen Moment."); return }
-        halt(); klickAus(); val c = context; val m = Einst.p(a); val da = GROESSEN.filter { it.first <= 1920 || FilmBau.geht(plan, it.first, false) || FilmBau.geht(plan, it.first, true) }; val hevc = FilmBau.geht(plan, 1920, true)
-        plan.kante = m.getInt("film_kante", 1920).let { k -> if (da.any { it.first == k }) k else 1920 }; plan.klein = hevc && m.getBoolean("film_klein", false)
-        fun text(): String { val (w, h) = plan.masse(plan.kante); val mb = plan.dauer / 1000.0 * (plan.rate(plan.kante, plan.klein) + 192_000) / 8 / 1e6; return "$w × $h Bildpunkte, höchstens etwa ${if (mb < 10) String.format(java.util.Locale.GERMAN, "%.1f", mb) else "${mb.toInt()}"} MB" }
-        val t = c.text(text(), 14.5f, Stil.MATT).apply { setPadding(dp(20), dp(6), dp(20), dp(4)) }
-        val b = Blatt(c).titel("Film speichern", "Größer heißt schärfer, aber auch mehr Speicher und längeres Rechnen. Aus einem kleinen Video wird dadurch kein schärferes.")
-        b.dazu(c.chips(da.map { it.second }, da.indexOfFirst { it.first == plan.kante }) { plan.kante = da[it].first; t.text = text() }); b.dazu(t)
-        if (hevc) b.dazu(c.schalter("Kleinere Datei", "H.265. Sehr alte Geräte spielen das nicht ab", plan.klein) { plan.klein = it; t.text = text() })
-        b.knoepfe("Film speichern") { m.edit().putInt("film_kante", plan.kante).putBoolean("film_klein", plan.klein).apply(); rechnen() }.zeigen()
+        halt(); klickAus(); SpeicherWahl.zeigen(context, "Film speichern", plan, plan.dauer) { rechnen() }
     }
     private fun rechnen() { val a = context.act; if (rechnet || Arbeit.laeuft) return
         probeAb = true; halt(); klickAus(); spWeg(); if (entwurfId == 0L) gemerkt = ""; entwurfMerken(); val p = plan.kopie(); val app = a.applicationContext; a.notizRecht()
         rechnet = Arbeit.start(a, "Film wird gerechnet", Arbeit.MEDIEN) { melde, ab ->
             val f = File(app.cacheDir, "film.mp4")
-            try { val s = FilmBau.schreiben(app, p, f, ab, fort = melde); val z = System.currentTimeMillis(); Arbeit.ergebnis = listOf(Neu.video(app, f, "Film_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(z), z)); "Film gespeichert" + if (s < p.kante) " in ${GROESSEN.first { it.first == s }.second}, mehr schafft das Handy hier nicht" else "" }
+            try { val s = FilmBau.schreiben(app, p, f, ab, fort = melde); val z = System.currentTimeMillis(); Arbeit.ergebnis = listOf(Neu.video(app, f, "Film_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(z), z)); "Film gespeichert" + if (s < p.kante) " in ${SpeicherWahl.name(s)}, mehr schafft das Handy hier nicht" else "" }
             catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Film", e); throw Arbeit.Grund("Der Film ließ sich nicht rechnen.") } finally { f.delete() }
         }
         if (rechnet) { sichern.text = "0 %"; a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); Meldung.zeigen(a, "Der Film wird gerechnet, auch wenn du Piks verlässt. Zum Weiterbearbeiten bleibt er unter „Alben“ als Entwurf.", ms = 7000) }
@@ -585,12 +579,13 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     private fun zu() = context.act.schichtAb(this, true)
     private fun verwerfen() { weg = true; val id = entwurfId; Lager.io.execute { val i = if (id > 0) id else entwurfId; if (neuer) { if (i > 0) Entwuerfe.weg(i) } else Entwuerfe.merken(i, name, anfang); Lager.neu() }; zu() }
     override fun zurueck(): Boolean {
+        if (uebernehmen != null) { if (plan.json() == anfang) { weg = true; zu() } else Blatt(context).titel("Änderungen verwerfen?", "Das Feld bleibt, wie es war.").knoepfe("Verwerfen", "Weiter bearbeiten") { weg = true; zu() }.zeigen(); return true }
         if (rechnet) Blatt(context).titel("Der Film wird noch gerechnet", "Du kannst die Seite schließen, er wird trotzdem fertig.").zeile(R.drawable.ic_haken, "Im Hintergrund weiterrechnen") { zu() }.zeile(R.drawable.ic_zu, "Abbrechen, keinen Film speichern", farbe = Stil.WARN) { Arbeit.abbrechen() }.zeigen()
         else if (plan.json() == anfang) { if (neuer && entwurfId > 0) verwerfen() else { entwurfMerken(); weg = true; zu() } }
         else Blatt(context).titel("Film behalten?", "Deine Bilder und Videos bleiben unverändert.").zeile(R.drawable.ic_haken, "Als Entwurf behalten", "Weiter geht es unter „Alben“, „Angefangene Filme“") { gemerkt = ""; entwurfMerken(); zu(); Lager.io.execute { Lager.neu() } }.zeile(R.drawable.ic_muell, if (neuer) "Verwerfen" else "Änderungen verwerfen", farbe = Stil.WARN) { verwerfen() }.zeigen()
         return true
     }
-    companion object { const val MAX = 80; /** Reihenfolge der Knöpfe */ private val FORMATE = listOf(0, 1, 3, 2, 4); private val GROESSEN = listOf(1280 to "HD", 1920 to "Full HD", 2560 to "2K", 3840 to "4K"); private val STAND = listOf(2000L, 3500L, 5000L, 8000L); private val RAMPEN = listOf("Schnell, langsam, schnell" to "Zeitlupe genau in der Mitte", "In die Zeitlupe hinein" to "Erst schnell, dann langsam", "Aus der Zeitlupe heraus" to "Erst langsam, dann schnell"); private val TEMPI = listOf("¼×" to .25f, "½×" to .5f, "1×" to 1f, "2×" to 2f, "4×" to 4f) }
+    companion object { const val MAX = 80; /** Reihenfolge der Knöpfe */ private val FORMATE = listOf(0, 1, 3, 2, 4); private val STAND = listOf(2000L, 3500L, 5000L, 8000L); private val RAMPEN = listOf("Schnell, langsam, schnell" to "Zeitlupe genau in der Mitte", "In die Zeitlupe hinein" to "Erst schnell, dann langsam", "Aus der Zeitlupe heraus" to "Erst langsam, dann schnell"); private val TEMPI = listOf("¼×" to .25f, "½×" to .5f, "1×" to 1f, "2×" to 2f, "4×" to 4f) }
 }
 
 /** Liste der angefangenen Filme: antippen öffnet, lange drücken benennt um oder löscht */
@@ -599,13 +594,29 @@ class EntwurfSeite(c: Context) : FrameLayout(c), Schicht {
     private val s = c.spalte(); private var weg = false
     init { setBackgroundColor(Stil.grund); isClickable = true; val r = c.spalte(); addView(r, rahmen())
         r.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), Rand.oben, dp(4), 0); addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { zurueck() }); addView(c.titel("Angefangene Filme", 23f)) }); r.addView(ScrollView(c).apply { addView(s) }, lin(VOLL, 0, 1f)); neu() }
-    private fun neu() { Lager.io.execute { val l = Entwuerfe.alle().map { e -> e to runCatching { FilmPlan.lies(context, e.plan) }.getOrNull() }; haupt.post { if (weg) return@post; val c = context; val a = c.act; s.removeAllViews(); s.setPadding(0, 0, 0, Rand.unten)
+    private fun neu() { Lager.io.execute { val roh = Entwuerfe.alle(); val felder = roh.filter { FeldPlan.ist(it.plan) }.associate { e -> e.id to runCatching { FeldPlan.lies(context, e.plan) }.getOrNull() }; val l = roh.map { e -> e to (if (e.id in felder) felder[e.id]?.let { f -> f.felder.firstOrNull { it != null } } else runCatching { FilmPlan.lies(context, e.plan) }.getOrNull()) }; haupt.post { if (weg) return@post; val c = context; val a = c.act; s.removeAllViews(); s.setPadding(0, 0, 0, Rand.unten)
         if (l.isEmpty()) s.addView(c.text("Keine angefangenen Filme.", 15f, Stil.MATT).apply { setPadding(dp(20), dp(20), dp(20), 0) }) else s.addView(c.text("Lange drücken benennt um oder löscht.", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(8)) })
-        for ((e, p) in l) s.addView(c.zeile(R.drawable.ic_film, e.name, if (p == null || p.clips.isEmpty()) "Die Bilder dazu gibt es nicht mehr" else (if (p.clips.size == 1) "1 Stück" else "${p.clips.size} Stücke") + ", zuletzt ${Tag.voll(e.zeit)}", p?.takeIf { it.clips.isNotEmpty() }?.let { dauer(it.dauer) } ?: "") { if (p != null && p.clips.isNotEmpty()) a.schichtAuf(FilmSeite(c, emptyList(), e)) }.apply { setOnLongClickListener {
+        for ((e, p) in l) s.addView(c.zeile(R.drawable.ic_film, e.name, if (p == null || p.clips.isEmpty()) "Die Bilder dazu gibt es nicht mehr" else (felder[e.id]?.let { if (it.art == Felder.FENSTER) "Kleines Fenster" else "${it.zahl} Felder" } ?: if (p.clips.size == 1) "1 Stück" else "${p.clips.size} Stücke") + ", zuletzt ${Tag.voll(e.zeit)}", p?.takeIf { it.clips.isNotEmpty() }?.let { dauer(felder[e.id]?.dauer ?: it.dauer) } ?: "") { if (p != null && p.clips.isNotEmpty()) a.schichtAuf(if (e.id in felder) FeldSeite(c, emptyList(), e) else FilmSeite(c, emptyList(), e)) }.apply { setOnLongClickListener {
             Blatt(c).titel(e.name).zeile(R.drawable.ic_stift, "Umbenennen") { Blatt.eingabe(c, "Film umbenennen", e.name, "Name", "Umbenennen") { n -> Lager.io.execute { Entwuerfe.name(e.id, n) }; neu() } }.zeile(R.drawable.ic_muell, "Entwurf löschen", "Bilder, Videos und fertige Filme bleiben", farbe = Stil.WARN) { Lager.io.execute { Entwuerfe.weg(e.id); Lager.neu() }; neu() }.zeigen(); true } }) } } }
     override fun datenNeu() { neu() }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true }
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
+}
+
+/** Fragt vor dem Speichern nach der Größe; das Ergebnis steht danach in [FilmPlan.kante] und [FilmPlan.klein] */
+object SpeicherWahl {
+    private val GROESSEN = listOf(1280 to "HD", 1920 to "Full HD", 2560 to "2K", 3840 to "4K")
+    fun name(k: Int) = GROESSEN.firstOrNull { it.first == k }?.second ?: "kleiner"
+    fun zeigen(c: Context, titel: String, plan: FilmPlan, dauer: Long, dazu: (Blatt) -> Unit = {}, tun: () -> Unit) {
+        val m = Einst.p(c); val da = GROESSEN.filter { it.first <= 1920 || FilmBau.geht(plan, it.first, false) || FilmBau.geht(plan, it.first, true) }; val hevc = FilmBau.geht(plan, 1920, true)
+        plan.kante = m.getInt("film_kante", 1920).let { k -> if (da.any { it.first == k }) k else 1920 }; plan.klein = hevc && m.getBoolean("film_klein", false)
+        fun text(): String { val (w, h) = plan.masse(plan.kante); val mb = dauer / 1000.0 * (plan.rate(plan.kante, plan.klein) + 192_000) / 8 / 1e6; return "$w × $h Bildpunkte, höchstens etwa ${if (mb < 10) String.format(java.util.Locale.GERMAN, "%.1f", mb) else "${mb.toInt()}"} MB" }
+        val t = c.text(text(), 14.5f, Stil.MATT).apply { setPadding(dp(20), dp(6), dp(20), dp(4)) }
+        val b = Blatt(c).titel(titel, "Größer heißt schärfer, aber auch mehr Speicher und längeres Rechnen. Ein kleines Video wird dadurch nicht schärfer.")
+        b.dazu(c.chips(da.map { it.second }, da.indexOfFirst { it.first == plan.kante }) { plan.kante = da[it].first; t.text = text() }); b.dazu(t)
+        if (hevc) b.dazu(c.schalter("Kleinere Datei", "H.265. Sehr alte Geräte spielen das nicht ab", plan.klein) { plan.klein = it; t.text = text() })
+        dazu(b); b.knoepfe("Film speichern") { m.edit().putInt("film_kante", plan.kante).putBoolean("film_klein", plan.klein).apply(); tun() }.zeigen()
+    }
 }
 
 /** Ein Musikstück vom Handy aussuchen */
