@@ -6,6 +6,11 @@ const url = (pfad, q = {}) => '/' + pfad + '?' + new URLSearchParams({ ...q, g: 
 const klein = d => url('klein', { id: d.id, v: d.z });
 const bildchen = (id, ms) => url('bildchen', { id, ms: Math.max(0, Math.round(ms / 100) * 100) });
 
+/** Kleine Videobilder nur zu zweit holen: Der Browser hat bloß sechs Verbindungen, und die braucht die Vorschau */
+const bildSchlange = []; let bildLauf = 0; const bildFertig = new Set();
+function bildHolen(u, tun) { if (!u) { tun(''); return; } if (bildFertig.has(u)) { tun(u); return; } bildSchlange.push([u, tun]); bildWeiter(); }
+function bildWeiter() { while (bildLauf < 2 && bildSchlange.length) { const [u, tun] = bildSchlange.shift(); bildLauf++; const i = new Image(); const ende = gut => { bildLauf--; if (gut) { bildFertig.add(u); tun(u); } bildWeiter(); }; i.onload = () => ende(true); i.onerror = () => ende(false); i.src = u; } }
+
 class Fehler extends Error {}
 async function api(was, daten = {}, roh = false) {
   let r; try { r = await fetch('/api/' + was, { method: 'POST', headers: { 'X-Piks': G }, body: JSON.stringify(daten) }); } catch { throw new Fehler('Piks antwortet nicht mehr. Starte das Programm neu.'); }
@@ -29,7 +34,7 @@ const rund = (symbol, titel, tun, an) => h('button.i' + (an ? '.an' : ''), { onc
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const zahl = n => n.toLocaleString('de-DE'); const menge = (n, eins, viele) => n === 1 ? eins : zahl(n) + ' ' + viele;
 const zz = n => String(n).padStart(2, '0');
-function dauer(ms, fein) { const s = Math.max(0, ms) / 1000; const m = Math.floor(s / 60); const st = Math.floor(m / 60); const r = fein ? (s % 60).toFixed(1).padStart(4, '0').replace('.', ',') : zz(Math.floor(s % 60)); return (st ? st + ':' + zz(m % 60) : m) + ':' + r; }
+function dauer(ms, fein) { const s = Math.max(0, ms + 20) / 1000; const m = Math.floor(s / 60); const st = Math.floor(m / 60); const r = fein ? (s % 60).toFixed(1).padStart(4, '0').replace('.', ',') : zz(Math.floor(s % 60)); return (st ? st + ':' + zz(m % 60) : m) + ':' + r; }
 const datum = (t, mitZeit = true) => { const d = new Date(t); return `${d.getDate()}. ${MONATE[d.getMonth()]} ${d.getFullYear()}` + (mitZeit ? `, ${zz(d.getHours())}:${zz(d.getMinutes())} Uhr` : ''); };
 const bytes = n => n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' MB' : (n / 1e9).toFixed(1).replace('.', ',') + ' GB';
 const grenze = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -71,7 +76,7 @@ function menueTaste(e) { const l = [...menueOffen.querySelectorAll('button')]; c
 
 // ---------- Meldungen und Fortschritt ----------
 let meldungEl = null, meldungUhr;
-function melde(text, { knopf: k, tun, schlecht, ms = 4500 } = {}) { if (!text) return; meldungEl?.remove(); clearTimeout(meldungUhr); meldungEl = h('div.meldung' + (schlecht ? '.schlecht' : ''), h('span', text), k && knopf(k, () => { meldungEl.remove(); tun(); }), h('button.i', { onclick: () => meldungEl.remove(), 'aria-label': 'Meldung schließen', style: 'width:26px;height:26px' }, sym('zu'))); $('#unten').append(meldungEl); const el = meldungEl; meldungUhr = setTimeout(() => el.remove(), schlecht ? 8000 : k ? 9000 : ms); }
+function melde(text, { knopf: k, tun, schlecht, ms = 4500 } = {}) { if (!text) return; meldungEl?.remove(); clearTimeout(meldungUhr); meldungEl = h('div.meldung' + (schlecht ? '.schlecht' : ''), h('span', text), k && knopf(k, () => { meldungEl.remove(); tun(); }), h('button.i', { onclick: () => meldungEl.remove(), 'aria-label': 'Meldung schließen', style: 'width:26px;height:26px' }, sym('zu'))); $('#oben').append(meldungEl); const el = meldungEl; meldungUhr = setTimeout(() => el.remove(), schlecht ? 8000 : k ? 9000 : ms); }
 let arbeitEl = null; const warten = new Map(); let letzteArbeit = 0;
 /** Startet eine lange Arbeit und wartet auf ihr Ende; liefert ihren Stand oder null, wenn abgebrochen oder fehlgeschlagen */
 async function arbeit(was, daten, { still } = {}) { const r = await versuch(() => api(was, daten)); if (!r || !r.nr) return null; return new Promise(f => { if (stand.arbeit && stand.arbeit.nr === r.nr && !stand.arbeit.laeuft) { f(ergebnis(stand.arbeit, still)); return; } warten.set(r.nr, a => f(ergebnis(a, still))); }); }
@@ -110,7 +115,7 @@ function tastenhilfe() {
   const t = (titel, l) => h('div', h('h3', { style: 'margin:4px 0 9px' }, titel), h('div.tasten', l.map(([k, w]) => [h('span', k.split(' ').map(x => [h('kbd', x), ' '])), h('span', w)])));
   blatt('Tasten', h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px 34px' },
     t('Galerie', [['Klick', 'Bild öffnen'], ['Strg Klick', 'Bild auswählen, auch über den Kreis'], ['Umschalt Klick', 'alles bis hierher auswählen'], ['Ziehen', 'Rahmen um mehrere Bilder'], ['Strg A', 'alles auswählen'], ['Strg F', 'suchen'], ['Strg Mausrad', 'Bilder größer oder kleiner'], ['F', 'Favorit'], ['Entf', 'in den Papierkorb, nach Rückfrage'], ['Esc', 'Auswahl aufheben']]),
-    t('Betrachter', [['← →', 'blättern'], ['Mausrad', 'vergrößern'], ['Leertaste', 'Video anhalten und weiter'], ['E', 'bearbeiten'], ['F', 'Favorit'], ['M', 'Moment markieren'], ['I', 'Einzelheiten'], ['Esc', 'zurück']]),
+    t('Betrachter', [['← →', 'blättern'], ['Mausrad', 'vergrößern'], ['Leertaste', 'Video anhalten und weiter'], ['Doppelklick', 'im Video links 10 Sekunden zurück, rechts vor'], ['J L', '10 Sekunden zurück oder vor, auch Umschalt mit ← →'], ['E', 'bearbeiten'], ['F', 'Favorit'], ['M', 'Moment markieren'], ['I', 'Einzelheiten'], ['Esc', 'zurück']]),
     t('Foto bearbeiten', [['Strg Z', 'rückgängig'], ['Strg Y', 'wiederholen'], ['V', 'halten zeigt das Original'], ['Strg S', 'speichern']]),
     t('Film', [['Leertaste', 'abspielen'], ['← →', 'ein Bild weiter, mit Umschalt eine Sekunde'], ['↑ ↓', 'zum Schnitt davor oder danach'], ['S', 'Stück hier teilen'], ['Entf', 'Stück herausnehmen'], ['Alt ←', 'Stück nach vorn, mit → nach hinten'], ['D', 'Stück verdoppeln'], ['L', 'Stück sperren'], ['W', 'Reihenfolge würfeln'], ['Strg Mausrad', 'Zeitleiste größer oder kleiner'], ['Strg S', 'speichern']])), [{ text: 'Schließen', gold: true }], { breit: true });
 }

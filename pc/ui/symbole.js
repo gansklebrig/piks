@@ -1,5 +1,6 @@
 // Aus den Symbolen der Handy-App erzeugt
 const SYMBOLE = {
+ "ok": "<path d=\"M5 12.5l5 5L19 7\"/>",
  "album": "<path d=\"M4,8h16v12h-16z\" stroke-width=\"1.6\"/><path d=\"M6.5,5h11\" stroke-width=\"1.6\"/><path d=\"M8.5,2.5h7\" stroke-width=\"1.6\"/>",
  "ausschnitt": "<path d=\"M4,9v-5h5M15,4h5v5M20,15v5h-5M9,20h-5v-5M9.5,9.5h5v5h-5z\" stroke-width=\"1.6\"/>",
  "auto": "<path d=\"M12,3.5l1.8,5.2l5.2,1.8l-5.2,1.8l-1.8,5.2l-1.8,-5.2l-5.2,-1.8l5.2,-1.8z\" stroke-width=\"1.6\"/><path d=\"M18.5,16v4\" stroke-width=\"1.6\"/><path d=\"M16.5,18h4\" stroke-width=\"1.6\"/>",
