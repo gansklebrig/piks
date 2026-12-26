@@ -1,0 +1,455 @@
+piks    (24269): Zählung
+W/piks    (24269): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (24269): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (24269): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (24269): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (24269): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (24269): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (24269): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (24269): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (24269): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (24269): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (24269): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (24269): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (24269): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (24269): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (24269): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (24269): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (24994): Zählung
+W/piks    (24994): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (24994): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (24994): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (24994): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (24994): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (24994): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (24994): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (24994): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (24994): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (24994): 	at java.lang.Thread.run(Thread.java:1012)
+I/piks    (24994): Bildschirm bleibt an: true
+I/piks    (24994): Ton: erste Marke 12979, 239 Werte, 48000 Hz
+I/piks    (24994): Ton: erste Marke 12979, 239 Werte, 48000 Hz
+I/piks    (24994): Lied angehört in 23643 ms
+I/piks    (24994): Ton: erste Marke 40249, 1127 Werte, 44100 Hz
+I/piks    (24994): Ton: erste Marke 40249, 1127 Werte, 44100 Hz
+I/piks    (24994): Lied angehört in 3314 ms
+I/piks    (24994): Lied angehört in 3321 ms
+I/piks    (24994): Bildschirm bleibt an: false
+I/piks    (24994): Takt 123.99989992945815 fest=true erster=0.3675458853748683
+W/piks    (24994): Zählung
+W/piks    (24994): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (24994): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (24994): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (24994): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (24994): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (24994): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (24994): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (24994): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (24994): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (24994): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (24994): Zählung
+W/piks    (24994): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (24994): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (24994): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (24994): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (24994): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (24994): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (24994): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (24994): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (24994): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (24994): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (24994): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (24994): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (25915): Zählung
+W/piks    (25915): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (25915): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (25915): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (25915): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (25915): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (25915): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (25915): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (25915): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (25915): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (25915): 	at java.lang.Thread.run(Thread.java:1012)
+I/piks    (25915): Bildschirm bleibt an: true
+I/piks    (25915): Bildschirm bleibt an: false
+I/piks    (25915): Bildschirm bleibt an: true
+I/piks    (25915): Bildschirm bleibt an: false
+I/piks    (25915): Bildschirm bleibt an: true
+I/piks    (25915): Bildschirm bleibt an: false
+I/piks    (25915): Bildschirm bleibt an: true
+I/piks    (25915): Ton: erste Marke 40249, 911 Werte, 44100 Hz
+I/piks    (25915): Lied angehört in 2216 ms
+I/piks    (25915): Bildschirm bleibt an: false
+I/piks    (25915): Bildschirm bleibt an: true
+I/piks    (25915): Bildschirm bleibt an: false
+I/piks    (25915): Takt 123.99988109280847 fest=true erster=0.36754112322129945
+I/piks    (25915): Bildschirm bleibt an: true
+I/piks    (25915): Ton: erste Marke 40249, 911 Werte, 44100 Hz
+I/piks    (25915): AAC-Verzug 2049
+I/piks    (25915): Film: 8709 ms in 1920 gerechnet in 24093 ms
+I/piks    (25915): Bildschirm bleibt an: false
+W/piks    (25915): Zählung
+W/piks    (25915): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (25915): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (25915): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (25915): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (25915): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (25915): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (25915): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (25915): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (25915): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (25915): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (25915): Zählung
+W/piks    (25915): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (25915): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (25915): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (25915): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (25915): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (25915): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (25915): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (25915): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (25915): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (25915): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (25915): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (25915): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (27956): Zählung
+W/piks    (27956): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (27956): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (27956): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (27956): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (27956): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (27956): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (27956): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (27956): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (27956): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (27956): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (27956): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (27956): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (27956): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (27956): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (27956): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (27956): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (29248): Zählung
+W/piks    (29248): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (29248): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (29248): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (29248): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (29248): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (29248): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (29248): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (29248): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (29248): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (29248): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (29248): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (29248): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (29248): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (29248): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (29248): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (29248): 	at java.lang.Thread.run(Thread.java:1012)
+I/piks    (29248): Bildschirm bleibt an: true
+I/piks    (29248): Bildschirm bleibt an: false
+I/piks    (29248): Bildschirm bleibt an: true
+I/piks    (29248): Bildschirm bleibt an: false
+W/piks    (29248): Zählung
+W/piks    (29248): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (29248): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (29248): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (29248): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (29248): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (29248): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (29248): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (29248): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (29248): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (29248): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (29248): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (29248): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (29248): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (29248): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (29248): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (29248): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (30432): Zählung
+W/piks    (30432): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (30432): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (30432): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (30432): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (30432): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (30432): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (30432): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (30432): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (30432): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (30432): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (30432): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (30432): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (30432): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (30432): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (30432): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (30432): 	at java.lang.Thread.run(Thread.java:1012)
+I/piks    (30432): Bildschirm bleibt an: true
+I/piks    (30432): Bildschirm bleibt an: false
+W/piks    (30432): Zählung
+W/piks    (30432): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (30432): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (30432): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (30432): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (30432): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (30432): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (30432): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (30432): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (30432): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (30432): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (30432): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (30432): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (30432): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (30432): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (30432): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (30432): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (30973): Zählung
+W/piks    (30973): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (30973): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (30973): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (30973): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (30973): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (30973): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (30973): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (30973): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (30973): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (30973): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (30973): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (30973): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (30973): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (30973): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (30973): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (30973): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (30973): Zählung
+W/piks    (30973): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (30973): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (30973): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (30973): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (30973): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (30973): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (30973): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (30973): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (30973): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (30973): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (30973): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (30973): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (30973): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (30973): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (30973): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (30973): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (31294): Zählung
+W/piks    (31294): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (31294): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (31294): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (31294): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (31294): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (31294): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (31294): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (31294): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (31294): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (31294): 	at java.lang.Thread.run(Thread.java:1012)
+I/piks    (31294): Bildschirm bleibt an: true
+I/piks    (31294): AAC-Verzug 2049
+I/piks    (31294): Film: 4200 ms in 960 gerechnet in 13895 ms
+I/piks    (31294): Bildschirm bleibt an: false
+I/piks    (31294): Bildschirm bleibt an: true
+I/piks    (31294): Bildschirm bleibt an: false
+I/piks    (31294): Bildschirm bleibt an: true
+I/piks    (31294): Ton: erste Marke 40249, 911 Werte, 44100 Hz
+I/piks    (31294): Lied angehört in 2681 ms
+I/piks    (31294): Bildschirm bleibt an: false
+I/piks    (31294): Bildschirm bleibt an: true
+I/piks    (31294): Bildschirm bleibt an: false
+I/piks    (31294): Takt 123.99988109280847 fest=true erster=0.36754112322129945
+I/piks    (31294): Bildschirm bleibt an: true
+I/piks    (31294): Ton: erste Marke 40249, 911 Werte, 44100 Hz
+I/piks    (31294): Film: 5806 ms in 1920 gerechnet in 97978 ms
+I/piks    (31294): Bildschirm bleibt an: false
+W/piks    (31294): Zählung
+W/piks    (31294): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (31294): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (31294): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (31294): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (31294): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (31294): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (31294): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (31294): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (31294): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (31294): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    (31294): Zählung
+W/piks    (31294): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    (31294): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    (31294): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    (31294): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    (31294): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    (31294): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    (31294): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    (31294): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    (31294): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    (31294): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    (31294): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    (31294): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    ( 1526): Zählung
+W/piks    ( 1526): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    ( 1526): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    ( 1526): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    ( 1526): 	at java.lang.Thread.run(Thread.java:1012)
+I/piks    ( 1526): Bildschirm bleibt an: true
+I/piks    ( 1526): AAC-Verzug 2049
+I/piks    ( 1526): Film: 9000 ms in 1920 gerechnet in 81474 ms
+I/piks    ( 1526): Bildschirm bleibt an: false
+W/piks    ( 1526): Zählung
+W/piks    ( 1526): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    ( 1526): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    ( 1526): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    ( 1526): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    ( 1526): Zählung
+W/piks    ( 1526): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    ( 1526): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    ( 1526): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    ( 1526): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    ( 1526): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    ( 1526): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    ( 3571): Zählung
+W/piks    ( 3571): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    ( 3571): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    ( 3571): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    ( 3571): 	at java.lang.Thread.run(Thread.java:1012)
+I/piks    ( 3571): Bildschirm bleibt an: true
+I/piks    ( 3571): AAC-Verzug 2049
+I/piks    ( 3571): Film: 6000 ms in 960 gerechnet in 9489 ms
+I/piks    ( 3571): Bildschirm bleibt an: false
+I/piks    ( 3571): Bildschirm bleibt an: true
+I/piks    ( 3571): Bildschirm bleibt an: false
+I/piks    ( 3571): Bildschirm bleibt an: true
+I/piks    ( 3571): Film: 6000 ms in 1920 gerechnet in 32254 ms
+I/piks    ( 3571): Bildschirm bleibt an: false
+W/piks    ( 3571): Zählung
+W/piks    ( 3571): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    ( 3571): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    ( 3571): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    ( 3571): 	at java.lang.Thread.run(Thread.java:1012)
+W/piks    ( 3571): Zählung
+W/piks    ( 3571): android.database.sqlite.SQLiteException: no such table: spur (code 1 SQLITE_ERROR): , while compiling: SELECT id, s FROM spur
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:1069)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:673)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:590)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:62)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+W/piks    ( 3571): 	at android.database.sqlite.SQLiteDatabase.rawQuery(SQLiteDatabase.java:1653)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Spuren.pruefen(Spuren.kt:27)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Lager.laden$lambda$0(Daten.kt:115)
+W/piks    ( 3571): 	at de.gansklebrig.piks.Lager$$ExternalSyntheticLambda13.run(D8$$SyntheticClass:0)
+W/piks    ( 3571): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+W/piks    ( 3571): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+W/piks    ( 3571): 	at java.lang.Thread.run(Thread.java:1012)
