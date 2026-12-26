@@ -2,7 +2,7 @@ name: APK bauen
 
 on:
   push:
-    branches: [main, probe]   # probe: bauen und testen, aber nichts veröffentlichen
+    branches: [main, probe, 'probe-*']   # probe: bauen und testen, aber nichts veröffentlichen
     paths-ignore: ['*.md', 'lizenzen/**']
   workflow_dispatch:
 
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: apk
+  group: apk-${{ github.ref_name }}   # main und probe stören sich nicht
   cancel-in-progress: true
 
 jobs:
@@ -80,9 +80,12 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 170
-    permissions:
-      contents: write   # legt den Testbericht in seinen Zweig
+    timeout-minutes: 150
+    # Drei Emulatoren nebeneinander, jeder prüft seinen Teil (Aufteilung: teil() in uitest.py)
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
@@ -97,7 +100,8 @@ jobs:
       - name: Emulator-Test
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2
         env:
-          NUR: ${{ github.ref == 'refs/heads/probe' && github.event.head_commit.message || '' }}
+          TEIL: ${{ matrix.teil }}
+          NUR: ${{ startsWith(github.ref, 'refs/heads/probe') && github.event.head_commit.message || '' }}
         with:
           api-level: 34
           target: google_apis
@@ -106,16 +110,33 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python3 tools/uitest.py testbericht Piks-test.apk
-      - name: Bericht in Zweig „testbericht“ ablegen
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         if: always()
+        with:
+          name: bericht-${{ matrix.teil }}
+          path: testbericht
+          retention-days: 3
+
+  bericht:
+    needs: test
+    if: always() && needs.test.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # legt den Testbericht in seinen Zweig
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
+        with:
+          pattern: bericht-*
+          path: testbericht
+      - name: Bericht in Zweig „testbericht“ ablegen
         run: |
-          [ -d testbericht ] || exit 0
           cd testbericht
           git init -q -b testbericht
           git config user.name "piks-ci"; git config user.email "ci@users.noreply.github.com"
           echo "Build ${{ github.run_number }} · ${{ github.sha }}" > LAUF.txt
+          for i in 1 2 3; do [ -f bericht-$i/BERICHT.md ] && { echo "## Teil $i"; cat bericht-$i/BERICHT.md; echo; }; done > BERICHT.md
           git add -A && git commit -qm "Testbericht ${{ github.run_number }}"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" testbericht
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "testbericht:refs/heads/${{ startsWith(github.ref_name, 'probe-') && format('testbericht-{0}', github.ref_name) || 'testbericht' }}"
 
   # Nur mit echter Signatur und bestandenem Test gibt es ein Release
   release:

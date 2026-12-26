@@ -1,0 +1,72 @@
+package de.gansklebrig.piks
+
+// Reine Rechnungen für den Film, ohne Android-Klassen (am PC geprüft).
+
+/** Ausschnitt und Kamerafahrt eines Stücks: wie groß und wie weit verschoben liegt das Bild? */
+object Ausschnitt {
+    const val RUHIG = 0; const val HINEIN = 1; const val HERAUS = 2; const val LINKS = 3; const val RECHTS = 4
+    val NAMEN = listOf("Ohne Fahrt", "Hinein", "Heraus", "Nach links", "Nach rechts")
+    private fun weich(p: Double) = p * p * (3 - 2 * p)
+    /**
+     * Ergebnis: Zoom, dazu Verschiebung nach rechts und oben als Anteil der halben Filmbreite und -höhe. [bw]×[bh] = Größe des Bilds im Film ohne Zoom, [w]×[h] = Film.
+     * [zx]/[zy] −1..1 = Rand bis Rand; [p] 0..1 = wie weit ist das Stück? Es wird nie über den Bildrand hinaus geschoben.
+     */
+    fun bei(zoom: Float, zx: Float, zy: Float, fahrt: Int, p0: Double, bw: Double, bh: Double, w: Double, h: Double): DoubleArray {
+        val p = p0.coerceIn(0.0, 1.0); val lang = .15 * p + .85 * weich(p); var z = zoom.toDouble(); var x = zx.toDouble()
+        when (fahrt) { HINEIN -> z *= 1 + .22 * lang; HERAUS -> z *= 1.22 - .22 * lang; LINKS, RECHTS -> { val platz = bw * z / w; if (platz < 1.22) z *= 1.22 / platz; val a = if (fahrt == RECHTS) -1 else 1; x = (x * .35 + a * (.65 - 1.3 * lang)).coerceIn(-1.0, 1.0) } }
+        val ux = maxOf(0.0, bw * z / w - 1); val uy = maxOf(0.0, bh * z / h - 1); return doubleArrayOf(z, -x * ux, zy * uy) }
+}
+
+/** „Andere Version“ mit gesperrten Stücken: die neuen Stücke werden dort gekürzt oder geteilt, wo ein gesperrtes liegt; der Film bleibt gleich lang. */
+object Sperre {
+    /** [alt] = Nummer des neuen Stücks oder −1; dann ist [fest] die Nummer des gesperrten. [vorn] = so viel fällt am Anfang weg */
+    class Teil(val alt: Int, val fest: Int, val vorn: Long, val lang: Long)
+    /** [neu] = Längen der neuen Stücke, [fest] = gewünschter Anfang und Länge der gesperrten, alles in Schlägen oder ms; kürzere Reste als [mind] gehen an den Nachbarn */
+    fun einsetzen(neu: List<Long>, fest: List<Pair<Long, Long>>, mind: Long = 1): List<Teil> {
+        val gesamt = neu.sum(); val folge = fest.indices.sortedBy { fest[it].first }; val lage = ArrayList<Triple<Int, Long, Long>>(); var frei = 0L; var hinter = folge.sumOf { fest[it].second }
+        for (i in folge) { val l = fest[i].second; val s = fest[i].first.coerceIn(0, maxOf(0, gesamt - hinter)); var a = maxOf(frei, s); if (a - frei < mind) a = frei; lage += Triple(i, a, a + l); frei = a + l; hinter -= l }
+        if (lage.isNotEmpty() && gesamt > lage.last().third && gesamt - lage.last().third < mind) { val u = lage.removeAt(lage.size - 1); lage += Triple(u.first, u.second, gesamt) }
+        val o = ArrayList<Teil>(); val gesetzt = HashSet<Int>(); var z = 0L
+        for ((n, l) in neu.withIndex()) { val ende = z + l; var a = z
+            for ((i, von, bis) in lage) { if (bis <= a || von >= ende) continue; if (von > a) o += Teil(n, -1, a - z, von - a); if (gesetzt.add(i)) o += Teil(-1, i, 0, bis - von); a = minOf(ende, bis) }
+            if (a < ende) o += Teil(n, -1, a - z, ende - a); z = ende }
+        for ((i, von, bis) in lage) if (gesetzt.add(i)) o += Teil(-1, i, 0, bis - von)
+        // zu kurze Reste: der Nachbar davor wird länger, damit nichts aufblitzt
+        var k = 0; while (k < o.size) { val t = o[k]; if (t.alt >= 0 && t.lang < mind && o.size > 1) { val j = if (k > 0) k - 1 else 1; val q = o[j]; o[j] = Teil(q.alt, q.fest, if (k == 0 && q.alt >= 0) maxOf(0, q.vorn - t.lang) else q.vorn, q.lang + t.lang); o.removeAt(k) } else k++ }
+        return o }
+}
+
+/** „Musik macht Platz“: hört im Originalton Stimmen und andere deutliche Klänge und sagt, wie laut die Musik gerade sein darf. Gleichmäßiges Rauschen zählt nicht. */
+class Vortritt(private val rate: Int = 48000) {
+    companion object { /** ein Wert je [SCHRITT] Sekunden */ const val SCHRITT = .02; const val TIEF = .26f }
+    private val n = (rate * SCHRITT).toInt(); private val werte = ArrayList<Float>(); private var s = 0.0; private var k = 0; private var tief = 0.0; private var hoch1 = 0.0; private var hoch2 = 0.0
+    private val aT = 1 - Math.exp(-2 * Math.PI * 3400 / rate); private val aH = 1 - Math.exp(-2 * Math.PI * 180 / rate)
+    /** ein Abtastwert, −1..1, mit der Lautstärke, in der er im Film liegt */
+    fun rein(v: Float) { tief += (v - tief) * aT; hoch1 += (tief - hoch1) * aH; val a = tief - hoch1; hoch2 += (a - hoch2) * aH; val b = a - hoch2; s += b * b; if (++k == n) { werte += Math.sqrt(s / n).toFloat(); s = 0.0; k = 0 } }
+    fun verlauf(): FloatArray { if (k > 0) werte += Math.sqrt(s / k).toFloat(); val w = werte.toFloatArray(); val m = w.size; if (m == 0) return FloatArray(0)
+        // Grundrauschen = leise Stellen der näheren Umgebung (vier Sekunden davor und danach), so stört ein lauter Clip den leisen nicht
+        val laut = BooleanArray(m); val fenster = (4 / SCHRITT).toInt(); val hilf = FloatArray(2 * fenster + 1); var i = 0; val schritt = 10
+        while (i < m) { val a = maxOf(0, i - fenster); val b = minOf(m, i + fenster + 1); var c = 0; for (j in a until b) if (w[j] > 1e-4f) hilf[c++] = w[j]; var boden = 0f; if (c > 0) { java.util.Arrays.sort(hilf, 0, c); boden = hilf[c / 5] }; val grenze = maxOf(.009f, boden * 2.3f); for (j in i until minOf(m, i + schritt)) laut[j] = w[j] > grenze; i += schritt }
+        // einzelne Knackser zählen nicht; Pausen zwischen Wörtern werden überbrückt
+        val gilt = BooleanArray(m); val summe = IntArray(m + 1); for (j in 0 until m) summe[j + 1] = summe[j] + if (laut[j]) 1 else 0
+        for (j in 0 until m) { val a = maxOf(0, j - 12); val b = minOf(m, j + 13); if (summe[b] - summe[a] >= 6) gilt[j] = true }
+        val o = FloatArray(m); val vor = (.18 / SCHRITT).toInt(); val nach = (.7 / SCHRITT).toInt(); val ziel = FloatArray(m) { 1f }; for (j in 0 until m) if (gilt[j]) for (q in maxOf(0, j - vor)..minOf(m - 1, j + nach)) ziel[q] = TIEF
+        var g = ziel[0]; for (j in 0 until m) { g += (ziel[j] - g) * if (ziel[j] < g) .16f else .045f; o[j] = g }; return o }
+}
+
+/** Farben mehrerer Aufnahmen angleichen: Helligkeit ganz, Farbstich nur vorsichtig, damit Feuer Feuer bleibt */
+object Angleich {
+    /** [mittel] = mittleres Rot, Grün, Blau (0..1) je Aufnahme; Ergebnis: Verstärkung je Farbe */
+    fun rechnen(mittel: List<FloatArray>): List<FloatArray> { if (mittel.isEmpty()) return emptyList(); fun median(l: List<Double>): Double { val s = l.sorted(); return (s[(s.size - 1) / 2] + s[s.size / 2]) / 2 }
+        val hell = mittel.map { Math.log(maxOf(.02, .2126 * it[0] + .7152 * it[1] + .0722 * it[2])) }; val rg = mittel.map { Math.log((it[0] + .02) / (it[1] + .02)) }; val bg = mittel.map { Math.log((it[2] + .02) / (it[1] + .02)) }; val mh = median(hell); val mr = median(rg); val mb = median(bg)
+        return mittel.indices.map { i -> val h = Math.exp((mh - hell[i]) * .85).coerceIn(.68, 1.55); val r = Math.exp((mr - rg[i]) * .6).coerceIn(.86, 1.16); val b = Math.exp((mb - bg[i]) * .6).coerceIn(.84, 1.19); val n = 1 / (.2126 * r + .7152 + .0722 * b); floatArrayOf((h * r * n).toFloat(), (h * n).toFloat(), (h * b * n).toFloat()) } }
+}
+
+/** Reihenfolge durchwürfeln: gesperrte Plätze bleiben, dieselbe Aufnahme soll möglichst nicht zweimal hintereinander kommen */
+object Wuerfel {
+    /** Ergebnis: welches alte Stück auf welchem Platz liegt. [strafe] = wie schlecht passt Stück (erstes) auf Platz (zweites)? */
+    fun werfen(quelle: LongArray, fest: BooleanArray, z: java.util.Random, strafe: (Int, Int) -> Double = { _, _ -> 0.0 }): IntArray { val n = quelle.size; val frei = (0 until n).filter { !fest[it] }; var best = IntArray(n) { it }; if (frei.size < 2) return best; var wert = Double.MAX_VALUE
+        repeat(300) { val p = IntArray(n) { it }; val m = frei.toMutableList(); m.shuffle(z); frei.forEachIndexed { i, platz -> p[platz] = m[i] }; val gleich = frei.count { p[it] == it }
+            var s = gleich * .2 + (if (gleich == frei.size) 1000.0 else 0.0); for (i in 0 until n) { if (i > 0 && quelle[p[i]] == quelle[p[i - 1]]) s += 1.0; if (p[i] != i) s += strafe(p[i], i) }; if (s < wert) { wert = s; best = p } }
+        return best }
+}

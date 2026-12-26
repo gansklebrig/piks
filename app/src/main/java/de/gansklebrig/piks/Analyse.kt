@@ -43,6 +43,7 @@ object Naehe {
  * Alles passiert auf dem Handy; nur für Ortsnamen fragt Android seinen Kartendienst.
  */
 object Analyse {
+    private var fehler = 0
     private const val STAND = 1
     /** ab hier gilt ein Gesicht als dieselbe Person */
     const val GLEICH = 0.62f
@@ -75,18 +76,20 @@ object Analyse {
         db.rawQuery("SELECT id, geaendert FROM analyse WHERE stand>=$STAND", null).use { while (it.moveToNext()) da[it.getLong(0)] = it.getLong(1) }
         val alle = Lager.alle; val offen = alle.filter { da[it.id] != it.geaendert }
         // Einträge zu Bildern, die es nicht mehr gibt, aufräumen – nur wenn der Bestand sicher vollständig ist
-        if (alle.isNotEmpty() && c.act33Voll()) { val ids = Lager.nachId.keys; val weg = da.keys.filter { it !in ids }; if (weg.size < da.size / 2 + 50) vergessen(weg) }
+        if (alle.isNotEmpty() && c.act33Voll()) { val ids = Lager.nachId.keys; val weg = da.keys.filter { it !in ids && it < Spuren.WEIT }
+            // Im Papierkorb oder auf einer herausgenommenen Speicherkarte ist ein Bild nur vorübergehend weg. Vergessen wird erst, was mehr als einen Monat fehlt.
+            val p = Einst.p(c); val t = System.currentTimeMillis(); val seit = p.getLong("fehlt_zeit", 0); if (t - seit > 35 * 86_400_000L) { val alt = p.getStringSet("fehlt", null) ?: emptySet<String>(); if (seit > 0) vergessen(weg.filter { it.toString() in alt }); p.edit().putStringSet("fehlt", weg.mapTo(HashSet()) { it.toString() }).putLong("fehlt_zeit", t).apply() } }
         gesamt = alle.size; fertig = alle.size - offen.size; melden()
         if (offen.isEmpty()) { ortsnamenNachholen(c); return }
         Werkzeug(c).use { w ->
-            val personen = schwerpunkte(); var letzte = 0L
+            val personen = schwerpunkte(); var letzte = 0L; fehler = 0
             for (m in offen) {
                 if (stopp) return
                 eins(c, w, m, personen); fertig++
                 val t = System.currentTimeMillis(); if (t - letzte > 4000) { letzte = t; personenCache = null; Suche.veraltet(); melden() }
             }
         }
-        personenCache = null
+        personenCache = null; if (fehler > 0) android.util.Log.w("piks", "Erkennung: $fehler Fehler, kommt beim nächsten Mal noch einmal dran")
         ortsnamenNachholen(c)
     }
     /** Ohne Internet gab es beim ersten Mal keinen Ortsnamen – beim nächsten Durchlauf nochmal fragen. */
@@ -115,14 +118,16 @@ object Analyse {
     }
 
     private fun eins(c: Context, w: Werkzeug, m: Medium, personen: ArrayList<Mitte>) {
-        val worte = LinkedHashSet<String>(); var text = ""; val db = Lager.db
+        val worte = LinkedHashSet<String>(); var text = ""; val db = Lager.db; var schief = 0
+        /** Ging eine Erkennung schief, ist das etwas anderes als „nichts gefunden“: dann kommt das Bild beim nächsten Durchlauf noch einmal dran. */
+        fun sicher(was: String, tun: () -> Unit) { try { tun() } catch (e: Throwable) { schief++; if (fehler++ < 6) android.util.Log.w("piks", "Erkennung ($was)", e) } }
         val b = runCatching { Vorschau.lesen(m, 1280)?.let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it } }.getOrNull()
         val gesichter = ArrayList<Pair<FloatArray, FloatArray>>()
         if (b != null) {
             val bild = InputImage.fromBitmap(b, 0)
-            runCatching { Tasks.await(w.dinge.process(bild), 20, TimeUnit.SECONDS).sortedByDescending { it.confidence }.forEach { l -> Begriffe.deutsch(l.text)?.let { worte += it } } }
-            if (m.art == BILD) runCatching { text = Tasks.await(w.text.process(bild), 20, TimeUnit.SECONDS).text.trim().take(4000) }
-            runCatching { for (f in Tasks.await(w.gesicht.process(bild), 20, TimeUnit.SECONDS)) {
+            sicher("Dinge") { Tasks.await(w.dinge.process(bild), 20, TimeUnit.SECONDS).sortedByDescending { it.confidence }.forEach { l -> Begriffe.deutsch(l.text)?.let { worte += it } } }
+            if (m.art == BILD) sicher("Text") { text = Tasks.await(w.text.process(bild), 20, TimeUnit.SECONDS).text.trim().take(4000) }
+            sicher("Gesichter") { for (f in Tasks.await(w.gesicht.process(bild), 20, TimeUnit.SECONDS)) {
                 val r = f.boundingBox; if (r.width() < 56) continue
                 val l = f.getLandmark(FaceLandmark.LEFT_EYE)?.position; val re = f.getLandmark(FaceLandmark.RIGHT_EYE)?.position
                 if (l == null || re == null || Math.abs(f.headEulerAngleY) > 42) continue
@@ -132,13 +137,15 @@ object Analyse {
         }
         if (gesichter.size == 1 && gesichter[0].second[2] > .3f) worte += "Porträt"; if (gesichter.size >= 3) worte += "Gruppe"
         val ort = runCatching { Exif.ort(c, m) }.getOrNull(); val name = ort?.let { w.orte.name(it.first, it.second) }
+        // höchstens drei Versuche, sonst liefe ein kaputtes Bild bei jedem Start wieder mit
+        val vorher = if (schief == 0) 0 else db.rawQuery("SELECT stand FROM analyse WHERE id=? AND geaendert=?", arrayOf("${m.id}", "${m.geaendert}")).use { if (it.moveToFirst()) minOf(0, it.getInt(0)) else 0 }; val stand = if (schief == 0 || vorher <= -2) STAND else vorher - 1
         Lager.tat {
             db.execSQL("DELETE FROM gesicht WHERE medium=?", arrayOf<Any>(m.id))
-            db.insertWithOnConflict("analyse", null, ContentValues().apply { put("id", m.id); put("stand", STAND); put("geaendert", m.geaendert); put("worte", worte.joinToString(";")); put("text", text); put("lat", ort?.first); put("lon", ort?.second); put("ort", name ?: "") }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+            db.insertWithOnConflict("analyse", null, ContentValues().apply { put("id", m.id); put("stand", stand); put("geaendert", m.geaendert); put("worte", worte.joinToString(";")); put("text", text); put("lat", ort?.first); put("lon", ort?.second); put("ort", name ?: "") }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
             for ((v, k) in gesichter) {
                 var p = personen.maxByOrNull { Naehe.kos(it.v, v) }; if (p != null && Naehe.kos(p.v, v) < GLEICH) p = null
                 if (p == null) { p = Mitte(db.insert("person", null, ContentValues().apply { put("name", "") }), v.copyOf(), 1); personen += p } else { for (i in v.indices) p.v[i] += v[i]; p.n++ }
-                db.insert("gesicht", null, ContentValues().apply { put("medium", m.id); put("x", k[0]); put("y", k[1]); put("w", k[2]); put("h", k[3]); put("vek", Naehe.bytes(v)); put("person", p.id) })
+                db.insert("gesicht", null, ContentValues().apply { put("medium", m.id); put("x", k[0]); put("y", k[1]); put("w", k[2]); put("h", k[3]); put("vek", Naehe.bytes(v)); put("person", wohin(p.id)) })
             }
         }
     }
@@ -165,7 +172,10 @@ object Analyse {
     fun mitPerson(id: Long): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT medium FROM gesicht WHERE person=?", arrayOf("$id")).use { while (it.moveToNext()) s += it.getLong(0) }; return Lager.alle.filter { it.id in s } }
     fun personName(id: Long, n: String) = aendern { Lager.db.execSQL("UPDATE person SET name=? WHERE id=?", arrayOf<Any>(n, id)) }
     fun personWeg(id: Long) = aendern { Lager.db.execSQL("UPDATE person SET weg=1 WHERE id=?", arrayOf<Any>(id)) }
-    fun personZusammen(bleibt: Long, geht: Long) = aendern { Lager.tat { Lager.db.execSQL("UPDATE gesicht SET person=? WHERE person=?", arrayOf<Any>(bleibt, geht)); Lager.db.execSQL("DELETE FROM person WHERE id=?", arrayOf<Any>(geht)) } }
+    /** Zusammengelegt, während die Erkennung noch läuft: neue Gesichter kommen gleich zur richtigen Person */
+    private val umgeleitet = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    private fun wohin(p: Long): Long { var q = p; var n = 0; while (n++ < 50) q = umgeleitet[q] ?: break; return q }
+    fun personZusammen(bleibt: Long, geht: Long) = aendern { if (bleibt != geht) umgeleitet[geht] = bleibt; Lager.tat { Lager.db.execSQL("UPDATE gesicht SET person=? WHERE person=?", arrayOf<Any>(bleibt, geht)); Lager.db.execSQL("DELETE FROM person WHERE id=?", arrayOf<Any>(geht)) } }
     fun nichtDiese(person: Long, ids: List<Long>) = aendern { Lager.tat { ids.forEach { Lager.db.execSQL("UPDATE gesicht SET person=NULL WHERE person=? AND medium=?", arrayOf<Any>(person, it)) } } }
     private fun aendern(f: () -> Unit) = Lager.io.execute { f(); personenCache = null; Suche.veraltet(); Lager.neu(); melden() }
 

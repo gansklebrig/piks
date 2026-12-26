@@ -46,6 +46,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private val video = TextureView(c)
     private val oben = LinearLayout(c); private val fuss = c.spalte()
     private val spielKnopf = ImageView(c)
+    private val sprungWort = c.text("", 16f, Stil.TEXT, 600).apply { gravity = Gravity.CENTER; setPadding(dp(18), dp(12), dp(18), dp(12)); background = GradientDrawable().apply { setColor(0xB3000000.toInt()); cornerRadius = dpf(26f) }; visibility = GONE; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val titel = c.text("", 16f, Stil.TEXT, 600); private val unter = c.text("", 13f, Stil.MATT)
     private val schild = c.spalte(); private val schildT = c.titel("", 24f); private val schildU = c.text("", 14f, Stil.MATT)
     private val herz = c.symbol(R.drawable.ic_herz, "Favorit", Stil.GOLD) { herzTipp() }
@@ -69,6 +70,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             setOnClickListener { abspielen() }; visibility = GONE
         }
         addView(spielKnopf, rahmen(dp(76), dp(76), Gravity.CENTER))
+        addView(sprungWort, rahmen(INHALT, INHALT, Gravity.CENTER_VERTICAL).apply { setMargins(dp(36), 0, dp(36), 0) })
         baueLeisten()
         video.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { schirm = Surface(s); spieler?.setSurface(schirm) }
@@ -124,7 +126,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
                 k(R.drawable.ic_muell, "Löschen") { jetzt?.let { Aktionen.loeschen(c.act, listOf(it)) } }
                 k(R.drawable.ic_mehr, "Mehr") { mehr() }
             } else {
-                k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Aktionen.teilen(c.act, listOf(it)) } }
+                k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Tresor.teilen(c.act, listOf(it)) } }
                 k(R.drawable.ic_schloss, "Herausholen") { jetzt?.let { Tresor.heraus(c.act, listOf(it)) } }
                 k(R.drawable.ic_muell, "Löschen") { jetzt?.let { Tresor.loeschen(c.act, listOf(it)) } }
                 herz.visibility = INVISIBLE
@@ -166,7 +168,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         videoZeile.visibility = if (m.art == VIDEO) VISIBLE else GONE
     }
 
-    private fun neuesBild() {
+    private fun neuesBild() { sprungAb = -1; sprungUm = 0L;
         val m = jetzt ?: return
         if (fuer != m.id) stopp()
         spielKnopf.visibility = if (m.art == VIDEO && !dia) VISIBLE else GONE
@@ -196,44 +198,58 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         // Aus OneDrive läuft das Video direkt aus dem Netz; über mobile Daten nur mit Erlaubnis
         if (m.online != null && !(spieler != null && fuer == m.id) && adresse?.first != m.id) { Online.mitFunk(context.act, if (Online.schonDa(m)) 0 else maxOf(m.groesse, 1), "Das Video", 1) { stromHolen(m) }; return }
         spielKnopf.visibility = GONE; pause.setImageResource(R.drawable.ic_pause); pause.contentDescription = "Pause"
-        context.act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val s = spieler
-        if (s != null && fuer == m.id) { if (bereit) s.start(); return }
-        stopp(); fuer = m.id; bereit = false
+        if (s != null && fuer == m.id) { Wach.halten(this, Wach.BILD, true); zuEnde = false; if (bereit) { tonDa(s); s.start() }; return }
+        stopp(); fuer = m.id; bereit = false; Wach.halten(this, Wach.BILD, true)   // erst nach stopp(), das nimmt es weg
         video.visibility = VISIBLE; flaeche.videoPlatz()
         spieler = MediaPlayer().apply {
             setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            setOnPreparedListener { bereit = true; it.start(); haupt.post(takt) }
-            setOnCompletionListener { anhalten(); it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
-            setOnErrorListener { _, _, _ -> stopp(); spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
+            setOnPreparedListener { bereit = true; tonDa(it); if (sprungAb >= 0) { it.seekTo(sprungAb.toLong(), MediaPlayer.SEEK_CLOSEST); sprungAb = -1 }; it.start(); haupt.post(takt) }
+            setOnCompletionListener { anhalten(); zuEnde = true; it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
+            setOnErrorListener { _, _, _ -> stopp(); if (dia) flaeche.weiter() else spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
             if (schirm != null) setSurface(schirm) else if (video.isAvailable) { schirm = Surface(video.surfaceTexture); setSurface(schirm) }
-            runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(m.datei.path) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
+            runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(Tresor.quelle(m.datei)) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
     }
+    // ---------- Doppelt tippen springt ----------
+    private var sprungUm = 0L; private var sprungZu = 0; private var sprungVor = false; private var sprungAb = -1; private var sprungWeite = 0; /** lief gerade bis zum Schluss durch */ private var zuEnde = false
+    private val sprungWeg = Runnable { sprungWort.animate().alpha(0f).setDuration(200).withEndAction { sprungWort.visibility = GONE } }
+    /** gerade gesprungen: jeder weitere Tipp auf dieselbe Seite springt noch einmal */
+    private fun springtNoch(vor: Boolean) = sprungVor == vor && android.os.SystemClock.uptimeMillis() - sprungUm < 700
+    /** 10 Sekunden vor oder zurück. Läuft das Video noch nicht, fängt es dort an. */
+    private fun springen(vor: Boolean) { val m = jetzt ?: return; val s = spieler?.takeIf { fuer == m.id }; val noch = springtNoch(vor); val ganz = (if (s != null && bereit) s.duration else m.dauer.toInt()).coerceAtLeast(1)
+        val von = if (android.os.SystemClock.uptimeMillis() - sprungUm < 700) sprungZu else if (s != null && bereit) (if (zuEnde && !vor) ganz else s.currentPosition) else maxOf(0, sprungAb); val weiter = zuEnde && !vor; zuEnde = false
+        sprungZu = (von + if (vor) 10_000 else -10_000).coerceIn(0, maxOf(0, ganz - 300)); val weit = Math.abs(sprungZu - von); sprungWeite = (if (noch) sprungWeite else 0) + weit; sprungVor = vor; sprungUm = android.os.SystemClock.uptimeMillis()
+        if (s != null && bereit) { s.seekTo(sprungZu.toLong(), MediaPlayer.SEEK_CLOSEST); regler.progress = (sprungZu * 1000L / ganz).toInt(); zeitL.text = dauer(sprungZu.toLong()); if (weiter) abspielen() } else { sprungAb = sprungZu; if (s == null) abspielen() }
+        android.util.Log.i("piks", "Sprung nach $sprungZu"); sprungWort.text = if (weit == 0) (if (vor) "Ende" else "Anfang") else "${Math.round(sprungWeite / 1000f)} Sekunden ${if (vor) "vor" else "zurück"}"
+        (sprungWort.layoutParams as LayoutParams).apply { gravity = Gravity.CENTER_VERTICAL or if (vor) Gravity.RIGHT else Gravity.LEFT; sprungWort.layoutParams = this }; sprungWort.animate().cancel(); sprungWort.alpha = 1f; sprungWort.visibility = VISIBLE; haupt.removeCallbacks(sprungWeg); haupt.postDelayed(sprungWeg, 700); flaeche.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
+    /** Nur ein Video mit Ton hält fremde Musik an */
+    private fun tonDa(s: MediaPlayer) { if (runCatching { s.trackInfo.any { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO } }.getOrDefault(true)) Wach.halten(this, Wach.SPIELT, true) }
+    private fun ausgespielt() { Wach.halten(this, Wach.BILD, false); Wach.halten(this, Wach.SPIELT, false) }
     /** Kurzzeit-Adresse des Videos aus OneDrive, gilt für genau ein Abspielen */
     private var adresse: Pair<Long, Wolke.Ziel>? = null; private var holt = 0L
     private fun stromHolen(m: Medium) {
         if (holt == m.id) return; holt = m.id; spielKnopf.alpha = .45f
         Thread { val e = runCatching { Online.strom(m) }
-            haupt.post { holt = 0; spielKnopf.alpha = 1f; if (zu || jetzt?.id != m.id) return@post; val u = e.getOrNull(); if (u == null) Meldung.zeigen(context.act, (e.exceptionOrNull() as? Wolke.Fehler)?.message ?: "Das Video lässt sich gerade nicht laden.") else { adresse = m.id to u; abspielen() } } }.start()
+            haupt.post { holt = 0; spielKnopf.alpha = 1f; if (zu || jetzt?.id != m.id) return@post; val u = e.getOrNull(); if (!context.act.vorn) { u?.let { adresse = m.id to it }; return@post }; if (u == null) Meldung.zeigen(context.act, (e.exceptionOrNull() as? Wolke.Fehler)?.message ?: "Das Video lässt sich gerade nicht laden.") else { adresse = m.id to u; abspielen() } } }.start()
     }
     /** spielt gerade oder lädt noch */
     private fun videoLaeuft() = spieler != null && fuer == jetzt?.id && (!bereit || spieler!!.isPlaying)
     private fun anhalten() {
         runCatching { if (bereit) spieler?.pause() }; pause.setImageResource(R.drawable.ic_play); pause.contentDescription = "Weiter abspielen"
         if (!dia) spielKnopf.visibility = VISIBLE
-        context.act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ausgespielt()
     }
     private fun stopp() {
         haupt.removeCallbacks(takt); spieler?.release(); spieler = null; bereit = false; fuer = 0; video.visibility = GONE
-        if (!dia) context.act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ausgespielt()
     }
-    fun pausieren() { if (spieler != null && bereit && spieler!!.isPlaying) anhalten(); if (dia) diaEnde() }
+    override fun pausieren() { if (spieler != null) { if (!bereit) { stopp(); neuesBild() } else if (spieler!!.isPlaying) anhalten() }; if (dia) diaEnde() }   // noch am Laden: sonst liefe es im Hintergrund los
 
     // ---------- Diashow ----------
     private val diaTakt = Runnable { if (dia) { if (jetzt?.art == VIDEO) abspielen() else flaeche.weiter() } }
-    fun diashow() { zeigeKnoepfe(false); dia = true; spielKnopf.visibility = GONE; context.act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); haupt.postDelayed(diaTakt, 3500) }
-    private fun diaEnde() { dia = false; haupt.removeCallbacks(diaTakt); context.act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); neuesBild(); Meldung.zeigen(context.act, "Diashow beendet", ms = 1500) }
+    fun diashow() { zeigeKnoepfe(false); dia = true; spielKnopf.visibility = GONE; Wach.halten(this, "dia", true); haupt.postDelayed(diaTakt, 3500) }
+    private fun diaEnde() { dia = false; haupt.removeCallbacks(diaTakt); Wach.halten(this, "dia", false); neuesBild(); Meldung.zeigen(context.act, "Diashow beendet", ms = 1500) }
 
     // ---------- Aktionen ----------
     private fun bearbeiten() {
@@ -252,21 +268,27 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private fun mehr() {
         val m = jetzt ?: return; val a = context.act
         val b = Blatt(context)
-        b.zeile(R.drawable.ic_album, "Zum Album hinzufügen") { Aktionen.insAlbum(a, listOf(m)) }
-        if (albumId != null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(albumId, listOf(m.id)) }
-        b.zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
-        b.zeile(R.drawable.ic_drehen, "Drehen ohne Verlust", "Liegt falsch herum? Ohne neu zu speichern richten") { Drehen.fragen(a, listOf(m)) { zeige(m.id) } }
-        if (m.art == VIDEO) b.zeile(R.drawable.ic_haken, "Beste Momente markieren", "Sie kommen beim Autoschnitt sicher in den Film") { stopp(); neuesBild(); a.schichtAuf(MomentSeite(context, listOf(m))) }
-        if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Musik dazu", "Ein Lied frei darunterlegen, ganz ohne Takt") { stopp(); neuesBild(); a.schichtAuf(MusikSeite(context, m)) }
-        if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Guter Ton", "Handyton durch eine saubere Aufnahme ersetzen") { stopp(); neuesBild(); a.schichtAuf(TonSeite(context, m)) }
-        b.zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }
-        b.zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, listOf(m)) }
-        if (Lager.original.containsKey(m.id)) b.zeile(R.drawable.ic_zuruecksetzen, "Zurück zum Original", "Die Bearbeitung wird entfernt") { Aktionen.zumOriginal(a, m) }
-        if (m.art == BILD) {
-            if (Aktionen.formatDa(context)) b.zeile(R.drawable.ic_format, "In Format öffnen", "Für aufwendige Bearbeitung") { Aktionen.inFormat(a, m) }
-            b.zeile(R.drawable.ic_bild, "Als Hintergrundbild oder Kontaktbild") { Aktionen.hintergrund(a, m) }
+        b.gruppe("Video") {
+            if (m.art == VIDEO) zeile(R.drawable.ic_haken, "Beste Momente markieren", "Sie kommen beim Autoschnitt sicher in den Film") { stopp(); neuesBild(); a.schichtAuf(MomentSeite(context, listOf(m))) }
+            if (m.art == VIDEO) zeile(R.drawable.ic_ton, "Musik dazu", "Ein Lied frei darunterlegen, ganz ohne Takt") { stopp(); neuesBild(); a.schichtAuf(MusikSeite(context, m)) }
+            if (m.art == VIDEO) zeile(R.drawable.ic_ton, "Guter Ton", "Handyton durch eine saubere Aufnahme ersetzen") { stopp(); neuesBild(); a.schichtAuf(TonSeite(context, m)) }
         }
-        b.zeile(R.drawable.ic_dia, "Diashow ab hier") { diashow() }
+        b.gruppe("Bild") {
+            zeile(R.drawable.ic_drehen, "Drehen ohne Verlust", "Liegt falsch herum? Ohne neu zu speichern richten") { Drehen.fragen(a, listOf(m)) { zeige(m.id) } }
+            if (Lager.original.containsKey(m.id)) zeile(R.drawable.ic_zuruecksetzen, "Zurück zum Original", "Die Bearbeitung wird entfernt") { Aktionen.zumOriginal(a, m) }
+            if (m.art == BILD) {
+                if (Aktionen.formatDa(context)) zeile(R.drawable.ic_format, "In Format öffnen", "Für aufwendige Bearbeitung") { Aktionen.inFormat(a, m) }
+                zeile(R.drawable.ic_bild, "Als Hintergrundbild oder Kontaktbild") { Aktionen.hintergrund(a, m) }
+            }
+            zeile(R.drawable.ic_dia, "Diashow ab hier") { diashow() }
+        }
+        b.gruppe("Ordnen und sichern") {
+            zeile(R.drawable.ic_album, "Zum Album hinzufügen") { Aktionen.insAlbum(a, listOf(m)) }
+            if (albumId != null) zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(albumId, listOf(m.id)) }
+            zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
+            zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }
+            zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, listOf(m)) }
+        }
         b.zeigen()
     }
     private fun details() { jetzt?.let { if (online) Online.details(context.act, it) else Einzelheiten.zeigen(context.act, it) } }
@@ -294,7 +316,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         if (i < 0) { flaeche.zoomWeg(); neuesBild() } else beschriften()
         flaeche.invalidate()
     }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); stopp(); lader.shutdownNow() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); stopp(); Wach.weg(this); lader.shutdownNow() }
 
     private val lader = Executors.newFixedThreadPool(2)
 
@@ -337,7 +359,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             if (m.online != null && m.art == BILD) { val f = Online.voll(m, ab) { postInvalidate() }
                 return runCatching { aus(ImageDecoder.createSource(f), gr) }.getOrNull() ?: Online.vorschau(m, 1600)?.let { BitmapDrawable(resources, it) } }   // Formate, die Android nicht kennt (RAW): wenigstens die Vorschau von OneDrive
             if (m.art != BILD) return Vorschau.lesen(m, minOf(gr, 1600))?.let { BitmapDrawable(resources, it) }
-            val q = if (m.datei != null) ImageDecoder.createSource(m.datei) else ImageDecoder.createSource(context.contentResolver, m.uri)
+            val q = if (m.datei != null) Tresor.bild(m.datei) else ImageDecoder.createSource(context.contentResolver, m.uri)
             return aus(q, gr)
         }
         private fun aus(q: ImageDecoder.Source, gr: Int): Drawable = ImageDecoder.decodeDrawable(q) { d, i, _ ->
@@ -451,9 +473,12 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         }
 
         private val gesten = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (!knoepfe && !dia && jetzt?.art == VIDEO && !videoLaeuft()) abspielen() else zeigeKnoepfe(!knoepfe); return true }
+            private fun seite(e: MotionEvent) = e.x > width / 2f
+            override fun onSingleTapUp(e: MotionEvent): Boolean { if (jetzt?.art == VIDEO && springtNoch(seite(e))) springen(seite(e)); return false }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (android.os.SystemClock.uptimeMillis() - sprungUm < 700) return true; if (!knoepfe && !dia && jetzt?.art == VIDEO && !videoLaeuft()) abspielen() else zeigeKnoepfe(!knoepfe); return true }
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (dia) return true
+                if (jetzt?.art == VIDEO && zoom <= 1.05f && rahmenT <= 0) { springen(seite(e)); return true }
                 if (rahmenT > 0) { zeigeKnoepfe(false); return true }
                 val m = jetzt ?: return true
                 if (zoom > 1.05f) zoomAuf(1f, e.x, e.y) else { lage(m, 0f, false, r); val f = maxOf(width / r.width(), height / r.height()); zoomAuf(if (f in 1.25f..4f) f else 2.5f, e.x, e.y) }

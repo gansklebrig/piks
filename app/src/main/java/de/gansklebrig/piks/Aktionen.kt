@@ -13,10 +13,22 @@ import android.provider.MediaStore
 import android.view.WindowManager
 import java.io.File
 
+/** Räumt die Kopien vom Teilen auch dann weg, wenn Piks nicht wieder geöffnet wird */
+class TeilenWeg : android.app.job.JobService() {
+    override fun onStartJob(p: android.app.job.JobParameters): Boolean { val c = applicationContext; Thread { runCatching { Aktionen.teilenAufraeumen(c) }; if (java.io.File(c.cacheDir, "teilen").listFiles().isNullOrEmpty()) jobFinished(p, false) else { jobFinished(p, false); planen(c) } }.start(); return true }
+    override fun onStopJob(p: android.app.job.JobParameters) = true
+    companion object { fun planen(c: Context) { runCatching { c.getSystemService(android.app.job.JobScheduler::class.java).schedule(android.app.job.JobInfo.Builder(8, android.content.ComponentName(c, TeilenWeg::class.java)).setMinimumLatency(20 * 60_000L).setOverrideDeadline(60 * 60_000L).build()) } } }
+}
+
 /** Alles, was man mit einem oder mehreren Bildern tun kann. */
 object Aktionen {
     // ---------- Teilen ----------
+    /** Zum Teilen entstehen kurz Kopien, aus dem Tresor sogar unverschlüsselte. Sie sollen nicht liegen bleiben, bis zufällig wieder geteilt wird. */
+    fun teilenAufraeumen(c: Context, aelterAls: Long = 15 * 60_000L) { File(c.cacheDir, "teilen").listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > aelterAls) it.deleteRecursively() } }
+    /** Reste abgebrochener Rechnungen: Zehn Minuten Rohton sind über 100 MB */
+    fun resteWeg(c: Context) { if (!Arbeit.laeuft) c.cacheDir.listFiles()?.forEach { if (it.isFile && System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L) it.delete() } }
     fun teilen(a: MainActivity, l: List<Medium>) {
+        TeilenWeg.planen(a)
         if (l.isEmpty()) return
         val weg = Einst.an(a, "ort_weg", true)
         if (weg && (l.size > 3 || l.any { it.art == VIDEO })) Meldung.zeigen(a, "Wird vorbereitet …", ms = 1500)
@@ -39,7 +51,7 @@ object Aktionen {
                 i.type = typ; i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 i.clipData = android.content.ClipData.newRawUri("", uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
                 if (entfernt > 0) Meldung.zeigen(a, if (entfernt == 1) "Aufnahmeort entfernt" else "Aufnahmeort bei $entfernt Dateien entfernt")
-                a.startActivity(Intent.createChooser(i, null))
+                if (a.isDestroyed) return@post; runCatching { a.startActivity(Intent.createChooser(i, null)) }.onFailure { android.util.Log.w("piks", "Teilen", it); Meldung.zeigen(a, "Das sind zu viele Dateien auf einmal. Nimm weniger, oder gib ein Album als Paket weiter.", ms = 5000) }
             }
         }
     }
@@ -161,7 +173,9 @@ object Aktionen {
         val id = ContentUris.parseId(neu); Lager.datumMerken(id, m.datum)
         Lager.tat { Lager.db.execSQL("INSERT OR IGNORE INTO albumbild SELECT album, ? FROM albumbild WHERE medium=?", arrayOf<Any>(id, m.id)) }
         if (m.id in Lager.fav) Lager.favorit(listOf(id), true)
-        if (cr.delete(m.uri, null, null) != 1) throw IllegalStateException("Original blieb stehen")
+        if (cr.delete(m.uri, null, null) != 1) { cr.delete(neu, null, null); throw IllegalStateException("Original blieb stehen") }   // sonst gäbe es das Bild zweimal
+        // Die Datei hat eine neue Nummer: Bearbeitung, Momente und Titelbilder ziehen mit
+        Lager.tat { for (s in listOf("kopie", "orig")) Lager.db.execSQL("UPDATE OR IGNORE bearb SET $s=? WHERE $s=?", arrayOf<Any>(id, m.id)) }; Spuren.eins(m.id, id)
     }
 
     fun umbenennen(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) {
@@ -187,72 +201,6 @@ object Aktionen {
     fun formatDa(c: Context) = runCatching { c.packageManager.getPackageInfo(FORMAT, 0) }.isSuccess
     fun inFormat(a: MainActivity, m: Medium) { runCatching { a.startActivity(Intent(Intent.ACTION_SEND).setPackage(FORMAT).setType("image/*").putExtra(Intent.EXTRA_STREAM, m.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.onFailure { Meldung.zeigen(a, "Format ließ sich nicht öffnen.") } }
     fun hintergrund(a: MainActivity, m: Medium) { runCatching { a.startActivity(Intent.createChooser(Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(m.uri, m.mime).putExtra("mimeType", m.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Verwenden als")) } }
-}
-
-/** Privater Bereich: Dateien liegen im geschützten Speicher dieser App, keine andere App kann sie sehen. */
-object Tresor {
-    private fun ordner() = File(Lager.ctx.filesDir, "tresor").apply { mkdirs() }
-
-    fun aufschliessen(a: MainActivity, offen: () -> Unit) {
-        val art = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        when (a.getSystemService(BiometricManager::class.java).canAuthenticate(art)) {
-            BiometricManager.BIOMETRIC_SUCCESS -> BiometricPrompt.Builder(a).setTitle("Tresor öffnen").setAllowedAuthenticators(art).build()
-                .authenticate(CancellationSignal(), a.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) = offen()
-                    override fun onAuthenticationError(code: Int, t: CharSequence) { if (code != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && code != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) Meldung.zeigen(a, t.toString()) }
-                })
-            else -> Blatt(a).titel("Erst eine Displaysperre einrichten", "Der Tresor öffnet sich mit deinem Fingerabdruck oder der PIN des Handys. Dafür muss in Android eine Displaysperre aktiv sein.")
-                .knoepfe("Einstellungen öffnen") { runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) } }.zeigen()
-        }
-    }
-    fun hinein(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) {
-        val los = { schieben(a, l, danach) }
-        if (Einst.an(a, "tresor_erklaert", false)) los() else Blatt(a).titel("In den Tresor legen?", "Die Bilder verschwinden aus der Galerie und aus allen anderen Apps und sind nur noch mit Fingerabdruck oder PIN zu sehen.\n\n" +
-            "Wichtig: Sie liegen dann nur noch in Piks. Wenn du Piks deinstallierst, sind sie weg. Hol sie vorher heraus.").knoepfe("Verstanden") { Einst.setze(a, "tresor_erklaert", true); los() }.zeigen()
-    }
-    private fun schieben(a: MainActivity, l0: List<Medium>, danach: () -> Unit) {
-        Meldung.zeigen(a, "Wird in den Tresor gelegt …", ms = 60000)
-        Lager.io.execute {
-            // Von bearbeiteten Bildern kommt die Bearbeitung hinein; das Original bleibt nicht heimlich liegen.
-            val l = (l0 + l0.mapNotNull { m -> Lager.original[m.id]?.let { Lager.nachId[it] } }).distinctBy { it.id }
-            val neu = ArrayList<Pair<Medium, File>>(); var fehler: String? = null
-            for (m in l) {
-                val f = File(ordner(), java.util.UUID.randomUUID().toString() + "." + m.name.substringAfterLast('.', "bin"))
-                try {
-                    val q = runCatching { Exif.original(a, m).also { a.contentResolver.openInputStream(it)!!.close() } }.getOrDefault(m.uri)
-                    val n = a.contentResolver.openInputStream(q)!!.use { i -> java.io.FileOutputStream(f).use { o -> i.copyTo(o).also { o.fd.sync() } } }
-                    if (n != f.length() || (m.groesse > 0 && n != m.groesse)) throw IllegalStateException("Kopie unvollständig")
-                    neu += m to f
-                } catch (e: Exception) { f.delete(); fehler = m.name; break }
-            }
-            if (fehler != null) { neu.forEach { it.second.delete() }; haupt.post { Meldung.zeigen(a, "„$fehler“ ließ sich nicht kopieren. Es wurde nichts verändert.") }; return@execute }
-            // Erst eintragen, dann das Original löschen: Bricht etwas ab, gibt es das Bild lieber doppelt als gar nicht.
-            val ids = neu.map { (m, f) -> Lager.db.insert("tresor", null, ContentValues().apply { put("datei", f.path); put("name", m.name); put("pfad", m.pfad); put("datum", m.datum); put("mime", m.mime); put("art", m.art); put("b", m.breite); put("h", m.hoehe); put("groesse", m.groesse); put("dauer", m.dauer) }) }
-            haupt.post {
-                a.bestaetigen({ MediaStore.createDeleteRequest(a.contentResolver, l.map { it.uri }) }) { ok ->
-                    if (ok) { danach(); Lager.io.execute { Analyse.vergessen(l.map { it.id }) }; Lager.laden(); Meldung.zeigen(a, if (l0.size == 1) "Im Tresor" else "${zahl(l0.size)} im Tresor") }
-                    else Lager.io.execute { neu.forEachIndexed { i, p -> Lager.db.execSQL("DELETE FROM tresor WHERE id=?", arrayOf<Any>(ids[i])); p.second.delete() }; haupt.post { Meldung.zeigen(a, "Abgebrochen – die Bilder bleiben in der Galerie.") } }
-                }
-            }
-        }
-    }
-    fun heraus(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) = Lager.io.execute {
-        var n = 0
-        for (m in l) runCatching {
-            val cr = a.contentResolver; val p = m.pfad.takeIf { it.substringBefore('/') in setOf("DCIM", "Pictures") || (it.substringBefore('/') == "Movies" && m.art == VIDEO) } ?: "Pictures/Piks"
-            val u = cr.insert(if (m.art == VIDEO) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, m.name); put(MediaStore.MediaColumns.MIME_TYPE, m.mime); put(MediaStore.MediaColumns.RELATIVE_PATH, p); put(MediaStore.MediaColumns.DATE_TAKEN, m.datum); put(MediaStore.MediaColumns.IS_PENDING, 1) })!!
-            try {
-                val k = m.datei!!.inputStream().use { i -> cr.openOutputStream(u)!!.use { i.copyTo(it) } }; if (k != m.datei.length()) throw IllegalStateException()
-                cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            } catch (e: Exception) { cr.delete(u, null, null); throw e }
-            Lager.datumMerken(ContentUris.parseId(u), m.datum); Lager.db.execSQL("DELETE FROM tresor WHERE id=?", arrayOf<Any>(-m.id)); m.datei!!.delete(); n++
-        }
-        Lager.laden { danach() }; haupt.post { Meldung.zeigen(a, if (n == l.size) "Zurück in der Galerie" else "$n von ${l.size} zurückgeholt, der Rest bleibt im Tresor") }
-    }
-    fun loeschen(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) = Blatt.frage(a, "Endgültig löschen?", "Aus dem Tresor gelöschte Bilder kommen nicht in den Papierkorb.", "Löschen") {
-        Lager.io.execute { l.forEach { Lager.db.execSQL("DELETE FROM tresor WHERE id=?", arrayOf<Any>(-it.id)); it.datei?.delete() }; Lager.neu(); haupt.post { danach() } }
-    }
-    fun geheim(a: MainActivity, an: Boolean) { if (an) a.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
 }
 
 /** Reicht vorbereitete Kopien (cache/teilen) an andere Apps weiter – nur lesen, nur mit Erlaubnis im Einzelfall. */

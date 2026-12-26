@@ -35,17 +35,23 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Schrift über einem Stück. [lage] 0 oben, 1 Mitte, 2 unten · [gr] 0..2 · [art] 1 = Zierschrift · [ganz] bleibt das ganze Stück stehen, sonst drei Sekunden */
-class Titel(var text: String, var lage: Int = 1, var gr: Int = 1, var art: Int = 1, var gold: Boolean = true, var ganz: Boolean = false) {
-    fun kopie() = Titel(text, lage, gr, art, gold, ganz)
+class Titel(var text: String, var lage: Int = 1, var gr: Int = 1, var art: Int = 1, var gold: Boolean = true, var ganz: Boolean = false, /** ein Wort nach dem anderen, auf den Schlag */ var takt: Boolean = false) {
+    fun kopie() = Titel(text, lage, gr, art, gold, ganz, takt)
+    val woerter get() = text.trim().split(Regex("\\s+")).size
+    /** So viele Wörter sind [seit] µs nach Stückanfang zu sehen; [schlaege] = Zeiten in s, [lang] = Länge des Stücks in s */
+    fun sichtbar(seit: Long, schlaege: DoubleArray, lang: Double): Int { if (!takt) return -1; val n = woerter; val ende = if (ganz) lang else minOf(lang, 3.0); val z = schlaege.filter { it < ende * .8 }.ifEmpty { listOf(0.0) }; val je = Math.ceil(n / z.size.toDouble()).toInt(); return minOf(n, z.count { it <= seit / 1e6 + .004 } * je) }
     fun deckkraft(seit: Long, dauer: Long): Float { val ende = if (ganz) dauer else minOf(dauer, 3_000_000L); val weich = minOf(400_000L, ende / 3).coerceAtLeast(1); return minOf(seit.toFloat() / weich, (ende - seit).toFloat() / weich, 1f).coerceIn(0f, 1f) }
-    fun malen(c: android.graphics.Canvas, w: Int, h: Int, deck: Float = 1f) {
+    /** [worte] = nur die ersten so vielen Wörter, −1 = alle; der Umbruch bleibt immer gleich */
+    fun malen(c: android.graphics.Canvas, w: Int, h: Int, deck: Float = 1f, worte: Int = -1) {
+        if (worte == 0) return
         val k = minOf(w, h); val p = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = k * floatArrayOf(.055f, .085f, .13f)[gr]; color = if (gold) 0xFFE0BC62.toInt() else -1; alpha = (deck * 255).toInt(); typeface = if (art == 1) zier ?: Stil.schrift(Lager.ctx, 600) else Stil.schrift(Lager.ctx, 600); setShadowLayer(textSize * .12f, 0f, textSize * .03f, ((deck * 200).toInt() shl 24)) }
         val b = (w * .88f).toInt(); val l = android.text.StaticLayout.Builder.obtain(text, 0, text.length, p, b).setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).build(); val rand = h * .08f
-        c.save(); c.translate((w - b) / 2f, when (lage) { 0 -> rand; 1 -> (h - l.height) / 2f; else -> h - rand - l.height }); l.draw(c); c.restore()
+        c.save(); c.translate((w - b) / 2f, when (lage) { 0 -> rand; 1 -> (h - l.height) / 2f; else -> h - rand - l.height })
+        if (worte < 0) l.draw(c) else { var e = 0; var k = 0; for (m in Regex("\\S+").findAll(text)) { if (k++ == worte) break; e = m.range.last + 1 }; for (z in 0 until l.lineCount) { val a = l.getLineStart(z); if (a >= e) break; val r = if (e >= l.getLineVisibleEnd(z)) b.toFloat() + w else l.getPrimaryHorizontal(e) + p.textSize * .06f; c.save(); c.clipRect(-w.toFloat(), l.getLineTop(z).toFloat() - p.textSize * .1f, r, l.getLineBottom(z).toFloat() + p.textSize * .1f); l.draw(c); c.restore() } }; c.restore()
     }
-    fun json(): org.json.JSONObject = org.json.JSONObject().put("t", text).put("l", lage).put("g", gr).put("a", art).put("f", gold).put("z", ganz)
+    fun json(): org.json.JSONObject = org.json.JSONObject().put("t", text).put("l", lage).put("g", gr).put("a", art).put("f", gold).put("z", ganz).put("k", takt)
     companion object { private val zier by lazy { runCatching { android.graphics.Typeface.createFromAsset(Lager.ctx.assets, "schrift/Marcellus.ttf") }.getOrNull() }
-        fun lies(j: org.json.JSONObject) = Titel(j.getString("t"), j.optInt("l", 1), j.optInt("g", 1), j.optInt("a", 1), j.optBoolean("f", true), j.optBoolean("z")) }
+        fun lies(j: org.json.JSONObject) = Titel(j.getString("t"), j.optInt("l", 1), j.optInt("g", 1), j.optInt("a", 1), j.optBoolean("f", true), j.optBoolean("z"), j.optBoolean("k")) }
 }
 
 /** Ein Stück im Film: ein Video (Ausschnitt von/bis in ms) oder ein Foto (bis = Standzeit) */
@@ -57,6 +63,14 @@ class Clip(val m: Medium) {
     /** Übergang am Anfang dieses Stücks ([Wirkung]), -1 = wie im ganzen Film · Effekte als Bits, -1 = wie im ganzen Film */
     var ueber = -1; var fx = -1
     /** Lautstärke dieses Stücks, 1 = wie aufgenommen, 0 = stumm, höchstens 2 */ var laut = 1f
+    /** gesperrt: der Autoschnitt und der Würfel lassen dieses Stück stehen */ var fest = false
+    /** [Ausschnitt]: Vergrößerung, Lage −1..1, Kamerafahrt */ var zoom = 1f; var zx = 0f; var zy = 0f; var fahrt = 0
+    val bewegt get() = zoom > 1.001f || fahrt != 0
+    /** [Umkehr]: [m] ist dann der Zwischenfilm, [ur] die eigentliche Aufnahme mit ihrem Ausschnitt */ var kehr = 0; var ur: Medium? = null; var urVon = 0L; var urBis = 0L
+    /** Die Aufnahme aus der Galerie, aus der dieses Stück stammt */
+    val herkunft get() = ur ?: m
+    /** Alles, was nicht am Video selbst hängt, auf ein anderes übertragen */
+    fun gestalt(k: Clip) { k.tempo = tempo; k.rampe = rampe; k.drop = drop; k.titel = titel?.kopie(); k.schlaege = schlaege; k.ueber = ueber; k.fx = fx; k.laut = laut; k.fest = fest; k.zoom = zoom; k.zx = zx; k.zy = zy; k.fahrt = fahrt }
     val video get() = m.art == VIDEO
     /** eigene Länge in ms, ohne Takt */
     val frei get() = if (video) ((bis - von) / mittel(0)).toLong() else bis
@@ -67,7 +81,7 @@ class Clip(val m: Medium) {
     fun mittel(n: Int) = rampe(n)?.mittel ?: tempo.toDouble()
     /** läuft mit normalem Tempo, also mit Ton */
     val normal get() = tempo == 1f && rampe == 0
-    fun kopie() = Clip(m).also { it.von = von; it.bis = bis; it.tempo = tempo; it.rampe = rampe; it.drop = drop; it.titel = titel?.kopie(); it.schlaege = schlaege; it.ueber = ueber; it.fx = fx; it.laut = laut }
+    fun kopie() = Clip(m).also { it.von = von; it.bis = bis; it.tempo = tempo; it.rampe = rampe; it.drop = drop; it.titel = titel?.kopie(); it.schlaege = schlaege; it.ueber = ueber; it.fx = fx; it.laut = laut; it.fest = fest; it.zoom = zoom; it.zx = zx; it.zy = zy; it.fahrt = fahrt; it.kehr = kehr; it.ur = ur; it.urVon = urVon; it.urBis = urBis }
     companion object {
         const val TAFEL = -77_000L
         /** Dunkle Fläche für eine Titelkarte */
@@ -80,13 +94,19 @@ class FilmPlan {
     /** 0 quer 16:9, 1 hoch 9:16, 2 Quadrat */
     var format = 0; var fuellen = false; /** lange Kante bei 16:9 */ var kante = 1920; /** H.265 statt H.264 */ var klein = false; /** als Feld im geteilten Bild: feste Größe in Bildpunkten, 0 = eigener Film */ var feldB = 0; var feldH = 0
     /** Was in die Ränder kommt, wenn ein Stück nicht ins Format passt: 0 weich, 1 schwarz, 2 andere Aufnahmen */
-    var balken = 0
+    var balken = 0; /** jedes Bild für sich kodieren, für [Umkehr]; nie im Entwurf */ var einzeln = false
+    /** Musik wird leiser, sobald im Originalton jemand spricht */ var platz = false
+    /** Farben der Aufnahmen angleichen; [farben] = Verstärkung je Aufnahme */ var angleich = false; var farben: Map<Long, FloatArray> = emptyMap()
+    fun farbe(k: Clip) = if (angleich) farben[k.herkunft.id] else null
+    /** Schläge im Stück [i] (s ab Stückanfang), ohne Takt alle 0,45 s */
+    fun schlaege(i: Int): DoubleArray { if (!getaktet) return DoubleArray((laenge(i) / 450).toInt().coerceIn(1, 60)) { it * .45 }; val t = takt!!; var b = erster; for (j in 0 until i) b += maxOf(1, clips[j].schlaege); val z = t.zeit(b); return DoubleArray(maxOf(1, clips[i].schlaege)) { t.zeit(b + it) - z } }
     /** Anfang und Ende des Films aus dem Schwarzen */
-    var weich = true
+    var weich = true; /** Schluss genau auf dem Schlag, ohne Abblende */ var hartEnde = false
     /** Übergang und Effekte für alle Stücke, die nichts Eigenes haben; [fxWo] wann, [fxKraft] wie stark */
     var ueber = Wirkung.WEICH; var fx = 0; var fxWo = Wirkung.JE_TAKT; var fxKraft = .6f
     /** Feuer-Look 0 (aus) bis 1; [spur] = Lichtspuren in Sekunden, 0 = keine */
     var feuer = 0f; var spur = 0f
+    /** Farben für den ganzen Film (gemerkter Look oder Filter), null = wie aufgenommen */ var look: Farbe? = null
     /** Woraus der Autoschnitt schöpft (Medium, von, bis) – damit „andere Version“ wieder das ganze Material hat */
     var quellen: List<Triple<Long, Long, Long>> = emptyList()
     /** Nur für Vorschau-Ausschnitte: das wievielte Stück des ganzen Films steht hier vorn? */
@@ -107,7 +127,7 @@ class FilmPlan {
     val dropStueck get() = if (drop < 0) -1 else clips.indexOfFirst { it.drop }
     private var fertig: Takt? = null; private var fuer = ""
     /** Das Raster mit den Einstellungen von Hand */
-    val takt: Takt? get() { val r = roh ?: return null; val k = "${System.identityHashCode(r)}/$dBpm/$dMs/$musikAb/$drop/${r.bpm}/${r.eins}/${r.proTakt}/${r.fest}"; if (k != fuer) { fertig = r.kopie().also { if (dBpm != 0f) it.tempo(r.bpm + dBpm, if (drop >= 0) drop / 1000 else musikAb / 1000.0); it.schub = dMs / 1000.0 }; fuer = k }; return fertig }
+    val takt: Takt? get() { val r = roh ?: return null; val k = "${System.identityHashCode(r)}/$dBpm/$dMs/$musikAb/$drop/${r.bpm}/${r.eins}/${r.proTakt}/${r.fest}"; if (k != fuer) { fertig = r.kopie().also { if (dBpm != 0f) it.tempo(maxOf(20.0, r.bpm + dBpm), if (drop >= 0) drop / 1000 else musikAb / 1000.0); it.schub = dMs / 1000.0 }; fuer = k }; return fertig }
     val getaktet get() = imTakt && musik != null && roh != null
     /** Schlag, auf dem der Film beginnt */
     val erster: Int get() { val t = takt!!; val s = dropStueck; if (s < 0) return t.naechster(musikAb / 1000.0); var i = t.naechster(drop / 1000) - vorDrop(s); while (t.zeit(i) < -1e-6) i++; return i }
@@ -142,20 +162,23 @@ class FilmPlan {
     fun rate(lang: Int, hevc: Boolean): Int { val (w, h) = masse(lang); return ((w.toLong() * h * 6).coerceIn(4_000_000, 45_000_000) * (if (hevc) .6 else 1.0)).toInt() }
     fun kopie() = FilmPlan().also { it.nimm(this) }
     /** Alles von [p] übernehmen */
-    fun nimm(p: FilmPlan) { clips.clear(); p.clips.forEach { clips += it.kopie() }; format = p.format; fuellen = p.fuellen; balken = p.balken; kante = p.kante; klein = p.klein; feldB = p.feldB; feldH = p.feldH; weich = p.weich; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
+    fun nimm(p: FilmPlan) { clips.clear(); p.clips.forEach { clips += it.kopie() }; format = p.format; fuellen = p.fuellen; balken = p.balken; platz = p.platz; angleich = p.angleich; farben = p.farben; einzeln = p.einzeln; kante = p.kante; klein = p.klein; feldB = p.feldB; feldH = p.feldH; weich = p.weich; hartEnde = p.hartEnde; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; look = p.look?.kopie(); quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
 
     fun json(): String {
-        val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("ba", balken).put("we", weich).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
+        val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("ba", balken).put("we", weich).put("he", hartEnde).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
+        look?.let { j.put("lo", org.json.JSONObject(Looks.text(it))) }; if (platz) j.put("pl", true); if (angleich) { j.put("an", true); j.put("af", org.json.JSONObject().also { o -> farben.forEach { (k, v) -> o.put(k.toString(), org.json.JSONArray(v.map { it.toDouble() })) } }) }
         if (quellen.isNotEmpty()) j.put("aq", org.json.JSONArray(quellen.map { org.json.JSONArray(listOf(it.first, it.second, it.third)) }))
         roh?.let { t -> j.put("ta", org.json.JSONObject().put("b", t.bpm).put("e", t.erster).put("f", t.fest).put("1", t.eins).put("n", t.proTakt).also { q -> t.spur?.let { s -> q.put("s", org.json.JSONArray(s.map { Math.round(it * 10000) })) } }) }
-        return j.put("c", org.json.JSONArray(clips.map { k -> org.json.JSONObject().put("id", k.m.id).put("v", k.von).put("b", k.bis).put("t", k.tempo.toDouble()).put("s", k.schlaege).put("r", k.rampe).put("d", k.drop).put("u", k.ueber).put("fx", k.fx).put("la", k.laut.toDouble()).also { q -> k.titel?.let { q.put("x", it.json()) } } })).toString()
+        return j.put("c", org.json.JSONArray(clips.map { k -> org.json.JSONObject().put("id", k.m.id).put("v", k.von).put("b", k.bis).put("t", k.tempo.toDouble()).put("s", k.schlaege).put("r", k.rampe).put("d", k.drop).put("u", k.ueber).put("fx", k.fx).put("la", k.laut.toDouble()).also { q -> if (k.fest) q.put("fs", true); if (k.bewegt) q.put("z", k.zoom.toDouble()).put("zx", k.zx.toDouble()).put("zy", k.zy.toDouble()).put("fa", k.fahrt); if (k.kehr != 0) q.put("k", org.json.JSONObject().put("a", k.kehr).put("u", k.ur!!.id).put("v", k.urVon).put("b", k.urBis).put("f", k.m.datei!!.name).put("w", k.m.breite).put("h", k.m.hoehe).put("d", k.m.dauer)); k.titel?.let { q.put("x", it.json()) } } })).toString()
     }
     companion object {
         /** Stücke, die es nicht mehr gibt, fehlen einfach */
-        fun lies(c: Context, t: String): FilmPlan { val j = org.json.JSONObject(t); val p = FilmPlan(); p.format = j.optInt("fo"); p.fuellen = j.optBoolean("fu"); p.balken = j.optInt("ba").coerceIn(0, 2); p.weich = j.optBoolean("we", true); p.ueber = j.optInt("ue", if (p.weich) Wirkung.WEICH else Wirkung.HART).coerceIn(0, 7); p.fx = j.optInt("fx"); p.fxWo = j.optInt("fw", Wirkung.JE_TAKT).coerceIn(0, 2); p.fxKraft = j.optDouble("fk", .6).toFloat(); p.feuer = j.optDouble("fe", 0.0).toFloat(); p.spur = j.optDouble("sp", 0.0).toFloat(); j.optJSONArray("aq")?.let { a -> p.quellen = (0 until a.length()).map { a.getJSONArray(it).let { q -> Triple(q.getLong(0), q.getLong(1), q.getLong(2)) } } }; p.musikAb = j.optLong("ma"); p.musikLaut = j.optDouble("ml", .8).toFloat(); p.tonLaut = j.optDouble("tl", 1.0).toFloat(); p.ausblenden = j.optBoolean("au", true); p.imTakt = j.optBoolean("it"); p.dBpm = j.optDouble("db", 0.0).toFloat(); p.dMs = j.optDouble("dm", 0.0).toFloat(); p.drop = j.optDouble("dr", -1.0)
+        fun lies(c: Context, t: String): FilmPlan { val j = org.json.JSONObject(t); val p = FilmPlan(); p.format = j.optInt("fo"); p.fuellen = j.optBoolean("fu"); p.balken = j.optInt("ba").coerceIn(0, 2); p.weich = j.optBoolean("we", true); p.hartEnde = j.optBoolean("he"); p.ueber = j.optInt("ue", if (p.weich) Wirkung.WEICH else Wirkung.HART).coerceIn(0, 7); p.fx = j.optInt("fx"); p.fxWo = j.optInt("fw", Wirkung.JE_TAKT).coerceIn(0, 2); p.fxKraft = j.optDouble("fk", .6).toFloat(); p.feuer = j.optDouble("fe", 0.0).toFloat(); p.spur = j.optDouble("sp", 0.0).toFloat(); j.optJSONArray("aq")?.let { a -> p.quellen = (0 until a.length()).map { a.getJSONArray(it).let { q -> Triple(q.getLong(0), q.getLong(1), q.getLong(2)) } } }; p.musikAb = j.optLong("ma"); p.musikLaut = j.optDouble("ml", .8).toFloat(); p.tonLaut = j.optDouble("tl", 1.0).toFloat(); p.ausblenden = j.optBoolean("au", true); p.imTakt = j.optBoolean("it"); p.dBpm = j.optDouble("db", 0.0).toFloat(); p.dMs = j.optDouble("dm", 0.0).toFloat(); p.drop = j.optDouble("dr", -1.0)
+            j.optJSONObject("lo")?.let { o -> p.look = runCatching { Looks.lies(o.toString()) }.getOrNull()?.takeIf { !it.leer } }; p.platz = j.optBoolean("pl"); p.angleich = j.optBoolean("an"); j.optJSONObject("af")?.let { o -> p.farben = o.keys().asSequence().associate { k -> k.toLong() to o.getJSONArray(k).let { a -> FloatArray(3) { a.getDouble(it).toFloat() } } } }
             if (j.has("mu")) { p.musik = Lager.audio.firstOrNull { it.id == j.getLong("mu") }; if (p.musik == null) p.imTakt = false }
             j.optJSONObject("ta")?.let { q -> p.roh = Takt(q.getDouble("b"), q.getDouble("e"), q.optJSONArray("s")?.let { s -> DoubleArray(s.length()) { s.getLong(it) / 10000.0 } }, q.optBoolean("f", true), q.optInt("1"), q.optInt("n", 4)) }
-            val a = j.getJSONArray("c"); for (i in 0 until a.length()) { val q = a.getJSONObject(i); val id = q.getLong("id"); val m = if (id == Clip.TAFEL) Clip.tafel(c) else Lager.nachId[id] ?: continue; p.clips += Clip(m).also { it.von = q.getLong("v"); it.bis = q.getLong("b"); it.tempo = q.optDouble("t", 1.0).toFloat(); it.schlaege = q.optInt("s", 4); it.rampe = q.optInt("r"); it.drop = q.optBoolean("d"); it.ueber = q.optInt("u", -1).coerceIn(-1, 7); it.fx = q.optInt("fx", -1); it.laut = q.optDouble("la", 1.0).toFloat().coerceIn(0f, 2f); q.optJSONObject("x")?.let { x -> it.titel = Titel.lies(x) } } }
+            val a = j.getJSONArray("c"); for (i in 0 until a.length()) { val q = a.getJSONObject(i); val id = q.getLong("id"); val u = q.optJSONObject("k"); val zf = u?.let { File(Umkehr.ordner(c), it.getString("f")) }?.takeIf { it.isFile }; val ur = u?.let { Lager.nachId[it.getLong("u")] ?: null }; if (u != null && ur == null) continue
+                val m = if (id == Clip.TAFEL) Clip.tafel(c) else if (zf != null) Umkehr.medium(zf, ur!!.name, u.getInt("w"), u.getInt("h"), u.getLong("d")) else ur ?: Lager.nachId[id] ?: continue; p.clips += Clip(m).also { it.von = q.getLong("v"); it.bis = q.getLong("b"); if (u != null) { if (zf != null) { it.kehr = u.getInt("a"); it.ur = ur; it.urVon = u.getLong("v"); it.urBis = u.getLong("b") } else { it.von = u.getLong("v"); it.bis = u.getLong("b") } }; it.fest = q.optBoolean("fs"); it.zoom = q.optDouble("z", 1.0).toFloat().coerceIn(1f, 4f); it.zx = q.optDouble("zx", 0.0).toFloat().coerceIn(-1f, 1f); it.zy = q.optDouble("zy", 0.0).toFloat().coerceIn(-1f, 1f); it.fahrt = q.optInt("fa").coerceIn(0, 4); it.tempo = q.optDouble("t", 1.0).toFloat(); it.schlaege = q.optInt("s", 4); it.rampe = q.optInt("r"); it.drop = q.optBoolean("d"); it.ueber = q.optInt("u", -1).coerceIn(-1, 7); it.fx = q.optInt("fx", -1); it.laut = q.optDouble("la", 1.0).toFloat().coerceIn(0f, 2f); q.optJSONObject("x")?.let { x -> it.titel = Titel.lies(x) } } }
             return p }
     }
 }
@@ -185,6 +208,16 @@ object Entwuerfe {
 }
 
 /** Ton für den Film: alles wird auf 48 kHz Stereo gebracht, gemischt und als AAC verpackt. */
+/** Gibt dem Dekoder alles, was er gerade nehmen kann, damit er nie auf Nachschub wartet. 0 = war voll, 1 = etwas gegeben, 2 = Datei zu Ende */
+internal fun MediaCodec.fuettern(x: MediaExtractor): Int { var r = 0; while (true) { val i = dequeueInputBuffer(0); if (i < 0) return r; val n = x.readSampleData(getInputBuffer(i)!!, 0); if (n < 0) { queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); return 2 }; queueInputBuffer(i, 0, n, x.sampleTime, 0); x.advance(); r = 1 } }
+/** Rechnet etwas nebenher; [holen] wartet darauf und reicht auch Fehler weiter */
+internal class Spaeter<T>(name: String, private val tun: (halt: () -> Boolean) -> T) {
+    @Volatile private var ab = false; private var e: Result<T>? = null; private val f = Thread({ e = runCatching { tun { ab } } }, name).apply { start() }
+    val da get() = !f.isAlive
+    fun holen(abbruch: () -> Boolean): T { while (f.isAlive) { if (abbruch()) throw InterruptedException("abgebrochen"); f.join(50) }; return e!!.getOrThrow() }
+    fun ende() { ab = true; runCatching { f.join(4000) } }
+}
+
 object FilmTon {
     const val RATE = 48000
     class Stueck(val zeit: Long, val daten: ByteArray)
@@ -213,7 +246,7 @@ object FilmTon {
                 var li = FloatArray(3); var re = FloatArray(3); var gelesen = 0L
                 while (geschrieben < n) {
                     if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) break
-                    if (!rein) { val i = de.dequeueInputBuffer(2000); if (i >= 0) { val k = x.readSampleData(de.getInputBuffer(i)!!, 0); if (k < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, k, x.sampleTime, 0); x.advance() } } }
+                    if (!rein) when (de.fuettern(x)) { 2 -> { rein = true } }
                     val o = de.dequeueOutputBuffer(info, 2000)
                     if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { val of = de.outputFormat; sr = of.getInteger(MediaFormat.KEY_SAMPLE_RATE); ch = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT); gleit = of.containsKey(MediaFormat.KEY_PCM_ENCODING) && of.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT; continue }
                     if (o < 0) continue
@@ -279,7 +312,14 @@ object FilmTon {
     class Stimme(val f: File, val ende: LongArray, val laut: FloatArray)
     fun mischen(orig: File?, musik: File?, n: Long, tonLaut: Float, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean) = mischen(if (orig == null) emptyList() else listOf(Stimme(orig, longArrayOf(n), floatArrayOf(tonLaut))), musik, n, musikLaut, ausblenden, hart, abbruch)
     /** Mischt die [stimmen] und die Musik (Rohdateien mit bis zu [n] Abtastpaaren) und liefert die fertige AAC-Spur. */
-    fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean): Spur {
+    fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null): Spur {
+        // Ist das Handy voll ausgelastet, bleibt der Kodierer manchmal stehen. Mit einem frischen geht es weiter; die Rohdateien sind ja noch da.
+        for (v in 0..1) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: MediaCodec.CodecException) { android.util.Log.w("piks", "Tonkodierer", e) }
+        return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz)
+    }
+    private class Steht : IllegalStateException("Ton: es geht nicht weiter")
+    private fun einmal(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, platz: FloatArray?): Spur {
+        val je = (RATE * Vortritt.SCHRITT).toInt(); fun raum(q: Long): Float { if (platz == null || platz.isEmpty()) return 1f; val x = q / je.toFloat(); val i = x.toInt().coerceIn(0, platz.size - 1); val a = platz[i]; return a + (platz[minOf(i + 1, platz.size - 1)] - a) * (x - i).coerceIn(0f, 1f) }
         // Ganze Vorlauf-Pakete fallen weg, nur der Rest wird am Anfang übersprungen: so bleibt der erste Anschlag hörbar
         val f = format(); val weg = verzug / 1024; val vz = (verzug % 1024).toLong(); val rein0 = n + weg * 1024L
         val en = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC); val alle = stimmen.map { it.f } + listOfNotNull(musik); val ein0 = alle.map { DataInputStream(BufferedInputStream(FileInputStream(it), 1 shl 16)) }; val puffer = alle.map { ByteArray(8192) }; val rest = LongArray(alle.size) { alle[it].length() }
@@ -293,12 +333,12 @@ object FilmTon {
             val aus = if (ausblenden) minOf(n / 2f, RATE * 2.5f) else RATE * .3f; val ein = RATE * if (hart) .003f else .2f; val schluss = RATE * .15f
             fun wert(q: ByteArray, p: Int) = ((q[p].toInt() and 255) or (q[p + 1].toInt() shl 8)).toShort().toFloat()
             while (true) {
-                if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 20000) throw IllegalStateException("Ton: es geht nicht weiter")
+                if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 20000) throw Steht()
                 if (!rein) { val i = en.dequeueInputBuffer(2000); if (i >= 0) { val bb = en.getInputBuffer(i)!!; bb.clear(); bb.order(ByteOrder.LITTLE_ENDIAN)
                     val paare = minOf(rein0 - k, (minOf(bb.capacity(), 8192) / 4).toLong()).toInt()
                     if (paare <= 0) { en.queueInputBuffer(i, 0, 0, k * 1_000_000 / RATE, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true }
                     else { val da = (n - vz - k).coerceIn(0, paare.toLong()).toInt() * 4; for (i in ein0.indices) { val l = minOf(rest[i], da.toLong()).toInt(); ein0[i].readFully(puffer[i], 0, l); rest[i] -= l; java.util.Arrays.fill(puffer[i], l, paare * 4, 0) }
-                        for (j in 0 until paare) { val q = minOf(n, k + j + vz); val gm = musikLaut * minOf(1f, q / ein) * minOf(1f, (n - q) / aus); val ge = minOf(1f, (n - q) / schluss)
+                        for (j in 0 until paare) { val q = minOf(n, k + j + vz); val gm = musikLaut * raum(q) * minOf(1f, q / ein) * minOf(1f, (n - q) / aus); val ge = minOf(1f, (n - q) / schluss)
                             for (i in stimmen.indices) { val s = stimmen[i]; while (wo[i] < s.ende.size - 1 && q >= s.ende[wo[i]]) wo[i]++; gang[i] += (s.laut[wo[i]] - gang[i]) * .01f }
                             for (s in 0..1) { val p = j * 4 + s * 2; var v = 0f; for (i in stimmen.indices) v += wert(puffer[i], p) * gang[i]; if (musik != null) v += wert(puffer[stimmen.size], p) * gm; bb.putShort((grenze(v) * ge).toInt().coerceIn(-32768, 32767).toShort()) } }
                         en.queueInputBuffer(i, 0, paare * 4, k * 1_000_000 / RATE, 0); k += paare } } }
@@ -316,10 +356,13 @@ object FilmTon {
 }
 
 /** Setzt die Bilder zusammen: jedes Stück eingepasst (mit weichem Hintergrund) oder füllend, Übergänge über das letzte Bild des Vorgängers. */
-private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer: Float = 0f, private val spur: Float = 0f) {
+private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer: Float = 0f, private val spur: Float = 0f, private val ton: Farbe? = null) {
     private val dis = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); private val ctx: EGLContext; private val fl: EGLSurface; private val pVideo: Int; private val pBild: Int; private val pTitel: Int; private val pNach: Int; private var titelDa = false; private var look: Look? = null
     private val tex = IntArray(6); private val fbo = IntArray(3); val eingang: SurfaceTexture; private val st = FloatArray(16); private var jetzt = 0; var hatAlt = false; private set
-    private val kw = maxOf(16, w / 30); private val kh = maxOf(16, h / 30)
+    private val farbTafel = IntArray(1); private val kw = maxOf(16, w / 30); private val kh = maxOf(16, h / 30)
+    /** Die Plätze im Grafikprogramm einmal nachschlagen, nicht bei jedem Bild */
+    private val plaetze = HashMap<Int, HashMap<String, Int>>()
+    private fun wo(p: Int, n: String) = plaetze.getOrPut(p) { HashMap() }.getOrPut(n) { GLES20.glGetUniformLocation(p, n) }
     private val ecken = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); rewind() }
     init {
         val v = IntArray(2); check(EGL14.eglInitialize(dis, v, 0, v, 1)) { "EGL" }; val k = arrayOfNulls<EGLConfig>(1); val n = IntArray(1)
@@ -331,11 +374,13 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
         for (i in 0..2) { val b = if (i == 2) kw else w; val ho = if (i == 2) kh else h; GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[2 + i]); GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, b, ho, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo[i]); GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, tex[2 + i], 0); check(GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Bildspeicher" } }
         if (feuer > 0f) look = Look()
+        if (ton != null) { GLES20.glGenTextures(1, farbTafel, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, farbTafel[0]); for ((q, v) in listOf(GLES20.GL_TEXTURE_MIN_FILTER to GLES20.GL_LINEAR, GLES20.GL_TEXTURE_MAG_FILTER to GLES20.GL_LINEAR, GLES20.GL_TEXTURE_WRAP_S to GLES20.GL_CLAMP_TO_EDGE, GLES20.GL_TEXTURE_WRAP_T to GLES20.GL_CLAMP_TO_EDGE)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, q, v)
+            val b = Bitmap.createBitmap(ton.tabelle(), Farbe.N * Farbe.N, Farbe.N, Bitmap.Config.ARGB_8888); GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); b.recycle() }
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); GLES20.glClearColor(0f, 0f, 0f, 1f); eingang = SurfaceTexture(tex[0])
     }
-    private fun programm(punkt: String): Int { val p = GLES20.glCreateProgram(); for ((a, q) in listOf(GLES20.GL_VERTEX_SHADER to ECK, GLES20.GL_FRAGMENT_SHADER to punkt)) { val s = GLES20.glCreateShader(a); GLES20.glShaderSource(s, q); GLES20.glCompileShader(s); val o = IntArray(1); GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, o, 0); check(o[0] != 0) { GLES20.glGetShaderInfoLog(s) }; GLES20.glAttachShader(p, s) }; GLES20.glLinkProgram(p); return p }
+    private fun programm(punkt: String): Int { val p = GLES20.glCreateProgram(); for ((a, q) in listOf(GLES20.GL_VERTEX_SHADER to ECK, GLES20.GL_FRAGMENT_SHADER to punkt)) { val s = GLES20.glCreateShader(a); GLES20.glShaderSource(s, q); GLES20.glCompileShader(s); val o = IntArray(1); GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, o, 0); check(o[0] != 0) { GLES20.glGetShaderInfoLog(s) }; GLES20.glAttachShader(p, s) }; GLES20.glLinkProgram(p); GLES20.glUseProgram(p); GLES20.glGetUniformLocation(p, "farbe").let { if (it >= 0) GLES20.glUniform3f(it, 1f, 1f, 1f) }; return p }
     fun fotoLaden(b: Bitmap) { GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[1]); GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0) }
-    fun titelLaden(t: Titel?) { titelDa = t != null; if (t == null) return; val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); t.malen(android.graphics.Canvas(b), w, h); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[5]); GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); b.recycle() }
+    fun titelLaden(t: Titel?, worte: Int = -1) { titelDa = t != null; if (t == null) return; val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); t.malen(android.graphics.Canvas(b), w, h, worte = worte); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[5]); GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); b.recycle() }
     fun videoBild() { eingang.updateTexImage(); eingang.getTransformMatrix(st) }
     /** Lage des Bildes (bw×bh, so wie man es sieht) im Film; [dreh] Grad im Uhrzeigersinn */
     private fun lage(bw: Float, bh: Float, dreh: Int, fuellen: Boolean, zoom: Float): FloatArray {
@@ -343,14 +388,17 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
         val r = Math.toRadians(dreh.toDouble()); val c = Math.cos(r).toFloat(); val si = Math.sin(r).toFloat()
         return floatArrayOf(sx * c, -sy * si, sx * si, sy * c)
     }
-    private fun viereck(p: Int, m: FloatArray) { GLES20.glUniformMatrix2fv(GLES20.glGetUniformLocation(p, "m"), 1, false, m, 0); val a = GLES20.glGetAttribLocation(p, "ecke"); GLES20.glEnableVertexAttribArray(a); GLES20.glVertexAttribPointer(a, 2, GLES20.GL_FLOAT, false, 0, ecken); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4) }
+    private fun viereck(p: Int, m: FloatArray) { GLES20.glUniformMatrix2fv(wo(p, "m"), 1, false, m, 0); val a = GLES20.glGetAttribLocation(p, "ecke"); GLES20.glEnableVertexAttribArray(a); GLES20.glVertexAttribPointer(a, 2, GLES20.GL_FLOAT, false, 0, ecken); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4) }
     private fun bild(t: Int, m: FloatArray, hell: Float, deck: Float, kopf: Boolean) {
-        GLES20.glUseProgram(pBild); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t); GLES20.glUniform1i(GLES20.glGetUniformLocation(pBild, "bild"), 0)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(pBild, "hell"), hell); GLES20.glUniform1f(GLES20.glGetUniformLocation(pBild, "deck"), deck); GLES20.glUniform1f(GLES20.glGetUniformLocation(pBild, "kopf"), if (kopf) 1f else 0f); viereck(pBild, m)
+        GLES20.glUseProgram(pBild); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t); GLES20.glUniform1i(wo(pBild, "bild"), 0)
+        GLES20.glUniform1f(wo(pBild, "hell"), hell); GLES20.glUniform1f(wo(pBild, "deck"), deck); GLES20.glUniform1f(wo(pBild, "kopf"), if (kopf) 1f else 0f); viereck(pBild, m)
     }
-    private fun inhalt(video: Boolean, m: FloatArray) {
+    /** Verschiebung und Farbe des laufenden Stücks */
+    private val schub = FloatArray(2); private var farbe: FloatArray? = null
+    private fun inhalt(video: Boolean, m: FloatArray) { val p = if (video) pVideo else pBild; val f = farbe; GLES20.glUseProgram(p); setze(p, "v", schub[0], schub[1]); if (f != null) setze(p, "farbe", f[0], f[1], f[2]); inhalt0(video, m); setze(p, "v", 0f, 0f); if (f != null) setze(p, "farbe", 1f, 1f, 1f) }
+    private fun inhalt0(video: Boolean, m: FloatArray) {
         if (!video) { bild(tex[1], m, 1f, 1f, true); return }
-        GLES20.glUseProgram(pVideo); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex[0]); GLES20.glUniform1i(GLES20.glGetUniformLocation(pVideo, "bild"), 0); GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pVideo, "st"), 1, false, st, 0); viereck(pVideo, m)
+        GLES20.glUseProgram(pVideo); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex[0]); GLES20.glUniform1i(wo(pVideo, "bild"), 0); GLES20.glUniformMatrix4fv(wo(pVideo, "st"), 1, false, st, 0); viereck(pVideo, m)
     }
     /** Malt das aktuelle Stück in den Bildspeicher */
     /** Eigener Bildspeicher mit Textur */
@@ -358,8 +406,8 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
         init { val a = IntArray(1); GLES20.glGenTextures(1, a, 0); t = a[0]; GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t); for ((n, v) in listOf(GLES20.GL_TEXTURE_MIN_FILTER to GLES20.GL_LINEAR, GLES20.GL_TEXTURE_MAG_FILTER to GLES20.GL_LINEAR, GLES20.GL_TEXTURE_WRAP_S to GLES20.GL_CLAMP_TO_EDGE, GLES20.GL_TEXTURE_WRAP_T to GLES20.GL_CLAMP_TO_EDGE)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, n, v)
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, b, ho, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null); GLES20.glGenFramebuffers(1, a, 0); f = a[0]; GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, f); GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, t, 0)
             check(GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Bildspeicher" }; GLES20.glViewport(0, 0, b, ho); GLES20.glClearColor(0f, 0f, 0f, 1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT) } }
-    private fun setze(p: Int, n: String, vararg v: Float) { val o = GLES20.glGetUniformLocation(p, n); when (v.size) { 1 -> GLES20.glUniform1f(o, v[0]); 2 -> GLES20.glUniform2f(o, v[0], v[1]); 3 -> GLES20.glUniform3f(o, v[0], v[1], v[2]); else -> GLES20.glUniform4f(o, v[0], v[1], v[2], v[3]) } }
-    private fun lege(p: Int, n: String, platz: Int, t: Int) { GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + platz); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t); GLES20.glUniform1i(GLES20.glGetUniformLocation(p, n), platz) }
+    private fun setze(p: Int, n: String, vararg v: Float) { val o = wo(p, n); when (v.size) { 1 -> GLES20.glUniform1f(o, v[0]); 2 -> GLES20.glUniform2f(o, v[0], v[1]); 3 -> GLES20.glUniform3f(o, v[0], v[1], v[2]); else -> GLES20.glUniform4f(o, v[0], v[1], v[2], v[3]) } }
+    private fun lege(p: Int, n: String, platz: Int, t: Int) { GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + platz); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t); GLES20.glUniform1i(wo(p, n), platz) }
     /** Feuer-Look: Dunkles wird schwarz, Flammen leuchten nach außen, auf Wunsch ziehen sie Spuren */
     private inner class Look {
         val roh = Feld(w, h); private val a = Feld(maxOf(16, w / 4), maxOf(16, h / 4)); private val b = Feld(maxOf(16, w / 8), maxOf(16, h / 8)); private val c = Feld(b.b, b.ho); private val sp = Array(2) { Feld(w / 2, h / 2) }; private var s = 0; private var leer = true; private var vor = 0L
@@ -379,28 +427,30 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
     private var randSeite = 1f
     private fun raender(o: List<IntArray>, m: List<FloatArray>) { GLES20.glUseProgram(pVideo); GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
         for (i in 0..1) { val q = o[i]; val y = h - q[1] - q[3]; GLES20.glScissor(q[0], y, q[2], q[3]); val f = maxOf(q[2] / randSeite, q[3].toFloat()); val vb = Math.round(f * randSeite); val vh = Math.round(f); GLES20.glViewport(q[0] + (q[2] - vb) / 2, y + (q[3] - vh) / 2, vb, vh)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, randTex[i]); GLES20.glUniform1i(GLES20.glGetUniformLocation(pVideo, "bild"), 0); GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pVideo, "st"), 1, false, m[i], 0); viereck(pVideo, EINS) }
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, randTex[i]); GLES20.glUniform1i(wo(pVideo, "bild"), 0); GLES20.glUniformMatrix4fv(wo(pVideo, "st"), 1, false, m[i], 0); viereck(pVideo, EINS) }
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glViewport(0, 0, w, h) }
     fun randForm(v: Float) { randSeite = v }
     fun stueckAnfang() { look?.neu() }
-    fun szene(video: Boolean, bw: Int, bh: Int, dreh: Int, fuellen: Boolean, zoom: Float, zeitUs: Long, ohneLook: Boolean = false) {
+    fun szene(video: Boolean, bw: Int, bh: Int, dreh: Int, fuellen: Boolean, zoom: Float, zeitUs: Long, ohneLook: Boolean = false, /** aus [Ausschnitt] */ ort: DoubleArray? = null, gleich: FloatArray? = null) {
+        farbe = gleich; schub.fill(0f)
         GLES20.glDisable(GLES20.GL_BLEND); val voll = fuellen || Math.abs(Math.log((bw.toDouble() / bh) / (w.toDouble() / h))) < .13
         if (!voll) { GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo[2]); GLES20.glViewport(0, 0, kw, kh); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT); inhalt(video, lage(bw.toFloat(), bh.toFloat(), dreh, true, 1.15f)) }
         val l = if (ohneLook) null else look; GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, l?.roh?.f ?: fbo[jetzt]); GLES20.glViewport(0, 0, w, h); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         val fl = if (voll || ohneLook) null else rand?.let { Balken.flaechen(bw, bh, w, h) }?.takeIf { (it[0][3] == h) == (randSeite < w.toFloat() / h) }
         if (fl != null) raender(fl, rand!!(zeitUs)) else if (!voll && !schwarz) bild(tex[4], EINS, .36f, 1f, false)
-        inhalt(video, lage(bw.toFloat(), bh.toFloat(), dreh, voll, zoom))
+        if (ort != null) { schub[0] = ort[1].toFloat(); schub[1] = ort[2].toFloat() }
+        inhalt(video, lage(bw.toFloat(), bh.toFloat(), dreh, voll, if (ort != null) ort[0].toFloat() else zoom)); schub.fill(0f)
         l?.malen(fbo[jetzt], zeitUs)
     }
     /** Der Text liegt über allem und bleibt ruhig stehen, auch wenn das Bild darunter stößt oder wischt */
     private fun titelMalen(titel: Float) {
-        if (titelDa && titel > 0f) { GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glUseProgram(pTitel); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[5]); GLES20.glUniform1i(GLES20.glGetUniformLocation(pTitel, "bild"), 0); GLES20.glUniform1f(GLES20.glGetUniformLocation(pTitel, "deck"), titel); viereck(pTitel, EINS); GLES20.glDisable(GLES20.GL_BLEND) }
+        if (titelDa && titel > 0f) { GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glUseProgram(pTitel); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[5]); GLES20.glUniform1i(wo(pTitel, "bild"), 0); GLES20.glUniform1f(wo(pTitel, "deck"), titel); viereck(pTitel, EINS); GLES20.glDisable(GLES20.GL_BLEND) }
     }
     /** Gibt das Bild an den Film: [l] = Übergang und Effekte, [hell] unter 1 dunkelt ab, [titel] = Deckkraft des Texts */
     fun zeigen(zeitUs: Long, l: Lage, hell: Float, titel: Float) {
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); GLES20.glViewport(0, 0, w, h); GLES20.glDisable(GLES20.GL_BLEND); val ueber = l.deck < 1.0 && hatAlt
-        if (l.ruhig && !ueber) bild(tex[2 + jetzt], EINS, hell * l.hell.toFloat(), 1f, false)
-        else { val p = pNach; GLES20.glUseProgram(p); lege(p, "bild", 0, tex[2 + jetzt]); lege(p, "alt", 1, tex[2 + 1 - jetzt]); setze(p, "seite", w.toFloat() / h)
+        if (l.ruhig && !ueber && ton == null) bild(tex[2 + jetzt], EINS, hell * l.hell.toFloat(), 1f, false)
+        else { val p = pNach; GLES20.glUseProgram(p); lege(p, "bild", 0, tex[2 + jetzt]); lege(p, "alt", 1, tex[2 + 1 - jetzt]); if (ton != null) lege(p, "lut", 2, farbTafel[0]); setze(p, "mitLut", if (ton != null) 1f else 0f); setze(p, "seite", w.toFloat() / h)
             setze(p, "lage", l.x.toFloat(), l.y.toFloat(), l.zoom.toFloat(), l.winkel.toFloat()); setze(p, "weg", l.wX.toFloat(), l.wY.toFloat(), l.wZoom.toFloat(), l.wWinkel.toFloat())
             setze(p, "licht", l.weiss.toFloat(), hell * l.hell.toFloat(), l.farbe.toFloat()); setze(p, "deck", if (ueber) l.deck.toFloat() else 1f, if (l.glut) 1f else 0f); viereck(p, EINS); GLES20.glActiveTexture(GLES20.GL_TEXTURE0) }
         titelMalen(titel * hell)
@@ -410,8 +460,8 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
     fun ende() { runCatching { eingang.release(); EGL14.eglMakeCurrent(dis, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(dis, fl); EGL14.eglDestroyContext(dis, ctx); EGL14.eglReleaseThread() } }
     private companion object {
         val EINS = floatArrayOf(1f, 0f, 0f, 1f)
-        const val ECK = "attribute vec2 ecke; uniform mat2 m; varying vec2 roh; void main(){ roh = ecke * .5 + .5; gl_Position = vec4(m * ecke, 0., 1.); }"
-        const val VIDEO_PUNKT = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES bild; uniform highp mat4 st; varying vec2 roh; void main(){ gl_FragColor = vec4(texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb, 1.); }"
+        const val ECK = "attribute vec2 ecke; uniform mat2 m; uniform vec2 v; varying vec2 roh; void main(){ roh = ecke * .5 + .5; gl_Position = vec4(m * ecke + v, 0., 1.); }"
+        const val VIDEO_PUNKT = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES bild; uniform highp mat4 st; uniform vec3 farbe; varying vec2 roh; void main(){ vec3 c = texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb * farbe; gl_FragColor = vec4(c, 1.); }"
         const val TITEL_PUNKT = "precision mediump float; uniform sampler2D bild; uniform float deck; varying vec2 roh; void main(){ gl_FragColor = texture2D(bild, vec2(roh.x, 1. - roh.y)) * deck; }"
         /** Helles herauslösen, aus vier Nachbarn gemittelt */
         const val HELL_PUNKT = "precision highp float; uniform sampler2D bild; uniform vec2 px; varying vec2 roh; vec3 h(vec2 o){ vec3 c = texture2D(bild, roh + o * px).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(.5, .92, l) * (.45 + .55 * smoothstep(-.02, .22, c.r - c.b)); } void main(){ gl_FragColor = vec4((h(vec2(-1.)) + h(vec2(1., -1.)) + h(vec2(-1., 1.)) + h(vec2(1.))) * .25, 1.); }"
@@ -419,13 +469,14 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
         const val SPUR_PUNKT = "precision highp float; uniform sampler2D bild; uniform sampler2D alt; uniform float halt; varying vec2 roh; void main(){ vec3 c = texture2D(bild, roh).rgb; float l = max(c.r, max(c.g, c.b)); c *= smoothstep(.55, .85, l) * smoothstep(-.02, .12, c.r - c.b * .9); vec3 a = max(texture2D(alt, roh).rgb * halt - vec3(.004), 0.); gl_FragColor = vec4(max(c, a), 1.); }"
         const val LOOK_PUNKT = "precision highp float; uniform sampler2D bild; uniform sampler2D schein; uniform sampler2D spur; uniform float kraft; uniform float mitSpur; varying vec2 roh; void main(){ vec3 c = texture2D(bild, roh).rgb; vec3 g = texture2D(schein, roh).rgb; if (mitSpur > .5) c = max(c, texture2D(spur, roh).rgb * vec3(1., .86, .66)); float l = max(c.r, max(c.g, c.b)); float gl = max(g.r, max(g.g, g.b)); c *= mix(1., smoothstep(.06, .5, l + gl * .5), kraft); float warm = smoothstep(.0, .22, c.r - c.b) * smoothstep(.3, .75, l); c = mix(c, c * vec3(1.14, 1., .8), warm * kraft); c += g * vec3(1., .7, .38) * .6 * kraft; gl_FragColor = vec4(min(c, vec3(1.)), 1.); }"
         /** Übergänge und Effekte: Das Bild wird verschoben, vergrößert, gedreht und dabei entlang seiner Bewegung verwischt; über den Rand hinaus gespiegelt, damit nie Schwarz aufblitzt */
-        const val NACH_PUNKT = "precision highp float; uniform sampler2D bild; uniform sampler2D alt; uniform float seite; uniform vec4 lage; uniform vec4 weg; uniform vec3 licht; uniform vec2 deck; varying vec2 roh; " +
+        const val NACH_PUNKT = "precision highp float; uniform sampler2D bild; uniform sampler2D alt; uniform float seite; uniform vec4 lage; uniform vec4 weg; uniform vec3 licht; uniform vec2 deck; uniform sampler2D lut; uniform float mitLut; varying vec2 roh; " +
+            "vec3 tab(vec3 c){ c = clamp(c, 0., 1.); float b = c.b * 32.; float s = min(floor(b), 31.); float x = (c.r * 32. + .5) / 1089.; float y = (c.g * 32. + .5) / 33.; return mix(texture2D(lut, vec2(x + s / 33., y)).rgb, texture2D(lut, vec2(x + (s + 1.) / 33., y)).rgb, b - s); } " +
             "vec2 ort(vec4 a){ vec2 p = (roh - .5 - a.xy) * vec2(seite, 1.); float c = cos(a.w); float s = sin(a.w); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) / a.z; p = p / vec2(seite, 1.) + .5; return abs(mod(p + 1., 2.) - 1.); } " +
             "vec3 hol(vec4 a){ if (licht.z <= 0.) return texture2D(bild, ort(a)).rgb; vec4 v = vec4(licht.z, 0., 0., 0.); return vec3(texture2D(bild, ort(a + v)).r, texture2D(bild, ort(a)).g, texture2D(bild, ort(a - v)).b); } " +
             "void main(){ vec3 c; if (dot(abs(weg), vec4(1., 1., .5, .5)) < .0025) c = hol(lage); else { c = vec3(0.); float r = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5); for (int i = 0; i < 16; i++) c += hol(lage - weg * ((float(i) + r) / 16.)); c /= 16.; } " +
             "if (deck.x < 1.) { vec3 o = texture2D(alt, roh).rgb; float d = deck.x; if (deck.y > .5) { float l = max(dot(c, vec3(.4, .5, .1)), dot(o, vec3(.4, .5, .1))); d = smoothstep(0., 1., clamp((deck.x * 1.5 - (1. - l) * .5) , 0., 1.)); c += vec3(.9, .55, .2) * (1. - abs(d * 2. - 1.)) * l * .35; } c = mix(o, c, d); } " +
-            "c = mix(c, vec3(1., .985, .95), licht.x) * licht.y; gl_FragColor = vec4(min(c, vec3(1.)), 1.); }"
-        const val BILD_PUNKT = "precision mediump float; uniform sampler2D bild; uniform float hell; uniform float deck; uniform float kopf; varying vec2 roh; void main(){ gl_FragColor = vec4(texture2D(bild, vec2(roh.x, mix(roh.y, 1. - roh.y, kopf))).rgb * hell, deck); }"
+            "if (mitLut > .5) c = tab(c); c = mix(c, vec3(1., .985, .95), licht.x) * licht.y; gl_FragColor = vec4(min(c, vec3(1.)), 1.); }"
+        const val BILD_PUNKT = "precision mediump float; uniform sampler2D bild; uniform float hell; uniform float deck; uniform float kopf; uniform vec3 farbe; varying vec2 roh; void main(){ gl_FragColor = vec4(texture2D(bild, vec2(roh.x, mix(roh.y, 1. - roh.y, kopf))).rgb * farbe * hell, deck); }"
     }
 }
 
@@ -433,7 +484,11 @@ object FilmBau {
     /** Rechnet den Film nach [ziel]. Eigener Thread; dauert etwa so lange, wie der Film ist. */
     fun schreiben(c: Context, plan: FilmPlan, ziel: File, abbruch: () -> Boolean, kante: Int = plan.kante, fort: (String, Float) -> Unit): Int {
         if (plan.clips.isEmpty()) throw Arbeit.Grund("Der Film ist leer.")
-        val ton = ton(c, plan, abbruch, fort = fort)
+        // Bild und Ton entstehen gleichzeitig: Das Bild rechnet vor allem der Grafikchip, den Ton der Prozessor
+        val ab = android.os.SystemClock.elapsedRealtime(); val ton = Spaeter("filmton") { h -> ton(c, plan, { h() || abbruch() }) { _, _ -> } }
+        try { return groessen(c, plan, ziel, ton, abbruch, kante, fort).also { android.util.Log.i("piks", "Film: ${plan.dauer} ms in $it gerechnet in ${android.os.SystemClock.elapsedRealtime() - ab} ms") } } finally { ton.ende() }
+    }
+    private fun groessen(c: Context, plan: FilmPlan, ziel: File, ton: Spaeter<FilmTon.Spur?>, abbruch: () -> Boolean, kante: Int, fort: (String, Float) -> Unit): Int {
         if (kante < 1280) { bild(c, plan, ziel, ton, kante, false, abbruch, fort); return kante }
         // schafft das Handy die Größe nicht, wird es eine Stufe kleiner, ganz zum Schluss mit dem gewöhnlichen Verfahren
         val stufen = listOf(3840, 2560, 1920, 1280).filter { it <= kante }.ifEmpty { listOf(1280) }; var fehler: Exception? = null
@@ -448,7 +503,7 @@ object FilmBau {
     /** Ein Feld für das geteilte Bild: nur das Bild, in [FilmPlan.feldB] × [FilmPlan.feldH] */
     fun nurBild(c: Context, plan: FilmPlan, ziel: File, abbruch: () -> Boolean, fort: (String, Float) -> Unit) = bild(c, plan, ziel, null, maxOf(plan.feldB, plan.feldH), false, abbruch, fort)
     /** [stimmen]: woher der Originalton kommt und wie laut; bei der Videocollage mehrere Felder zugleich */
-    fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, stimmen: List<Pair<FilmPlan, Float>> = listOf(plan to plan.tonLaut), fort: (String, Float) -> Unit): FilmTon.Spur? {
+    fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, stimmen: List<Pair<FilmPlan, Float>> = listOf(plan to plan.tonLaut), /** µs: beginnt so viel später; nur von … bis … zu hören */ zeiten: Map<FilmPlan, LongArray> = emptyMap(), fort: (String, Float) -> Unit): FilmTon.Spur? {
         fun hoerbar(k: Clip, v: Float) = k.video && k.normal && k.laut * v > .005f
         val reden = stimmen.filter { (p, v) -> p.clips.any { hoerbar(it, v) } }; val orig = reden.isNotEmpty(); val mu = plan.musik?.takeIf { plan.musikLaut > .01f }
         if (!orig && mu == null) return null
@@ -456,15 +511,22 @@ object FilmBau {
         val g = plan.grenzen(); val stelle = { us: Long -> us * FilmTon.RATE / 1_000_000 }
         val n = stelle(g.last()); val fa = reden.map { File.createTempFile("film_a", ".pcm", c.cacheDir) }; val fb = File.createTempFile("film_b", ".pcm", c.cacheDir)
         try {
-            val fertig = reden.mapIndexed { r, (p, v) -> val h = p.grenzen()
-                BufferedOutputStream(FileOutputStream(fa[r]), 1 shl 16).use { o -> p.clips.forEachIndexed { i, k -> fort("Ton wird vorbereitet", -1f); val m = stelle(h[i + 1]) - stelle(h[i]); if (hoerbar(k, v)) FilmTon.lesen(c, k.m.uri, p.quelle(i).first * 1000, m, o, abbruch = abbruch) else FilmTon.stille(m, o) } }
-                FilmTon.Stimme(fa[r], LongArray(p.clips.size) { stelle(h[it + 1]) }, FloatArray(p.clips.size) { if (hoerbar(p.clips[it], v)) p.clips[it].laut * v else 0f }) }
+            val fertig = reden.mapIndexed { r, (p, v) -> val h = p.grenzen(); val z = zeiten[p]; val spaeter = minOf(n, stelle(z?.get(0) ?: 0L))
+                BufferedOutputStream(FileOutputStream(fa[r]), 1 shl 16).use { o -> if (spaeter > 0) FilmTon.stille(spaeter, o); p.clips.forEachIndexed { i, k -> fort("Ton wird vorbereitet", -1f); val m = minOf(stelle(h[i + 1]), n - spaeter) - stelle(h[i]); if (m <= 0) return@forEachIndexed; if (hoerbar(k, v)) FilmTon.lesen(c, k.m.uri, p.quelle(i).first * 1000, m, o, abbruch = abbruch) else FilmTon.stille(m, o) } }
+                val enden = LongArray(p.clips.size) { stelle(h[it + 1]) + spaeter }; val laut = FloatArray(p.clips.size) { if (hoerbar(p.clips[it], v)) p.clips[it].laut * v else 0f }
+                if (z == null) FilmTon.Stimme(fa[r], enden, laut) else { val auf = stelle(z[1]); val zu = stelle(z[2]); val alle = (enden.toList() + listOf(auf, zu)).filter { it in 1..n }.toSortedSet().toList().ifEmpty { listOf(n) }   // außerhalb des Fensters ist es still
+                    FilmTon.Stimme(fa[r], alle.toLongArray(), FloatArray(alle.size) { i -> val m = ((if (i == 0) 0L else alle[i - 1]) + alle[i]) / 2; if (m < auf || m >= zu) 0f else laut[enden.indexOfFirst { m < it }.let { if (it < 0) laut.size - 1 else it }] }) } }
             if (mu != null) { fort("Musik wird vorbereitet", -1f); BufferedOutputStream(FileOutputStream(fb), 1 shl 16).use { FilmTon.lesen(c, mu.uri, plan.musikAbUs, n, it, true, abbruch = abbruch) } }
             fort("Ton wird gemischt", -1f)
-            return FilmTon.mischen(fertig, fb.takeIf { mu != null }, n, plan.musikLaut, plan.ausblenden, plan.getaktet, abbruch)
+            return FilmTon.mischen(fertig, fb.takeIf { mu != null }, n, plan.musikLaut, plan.ausblenden, plan.getaktet, abbruch, if (plan.platz && mu != null) platz(fertig, n) else null)
         } finally { fa.forEach { it.delete() }; fb.delete() }
     }
-    private fun bild(c: Context, plan: FilmPlan, ziel: File, ton: FilmTon.Spur?, lang: Int, hevc: Boolean, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
+    /** Wie laut die Musik sein darf, damit der Originalton zu verstehen ist */
+    private fun platz(l: List<FilmTon.Stimme>, n: Long): FloatArray? { var o: FloatArray? = null
+        for (s in l) { val v = Vortritt(FilmTon.RATE); var q = 0L; var i = 0; val b = ByteArray(1 shl 14); java.io.DataInputStream(java.io.BufferedInputStream(java.io.FileInputStream(s.f), 1 shl 16)).use { e -> var rest = minOf(n * 4, s.f.length()); while (rest > 0) { val m = minOf(rest, b.size.toLong()).toInt(); e.readFully(b, 0, m); rest -= m; var p = 0; while (p < m) { while (i < s.ende.size - 1 && q >= s.ende[i]) i++; val w = ((b[p].toInt() and 255) or (b[p + 1].toInt() shl 8)).toShort() + ((b[p + 2].toInt() and 255) or (b[p + 3].toInt() shl 8)).toShort(); v.rein(w / 65536f * s.laut[i]); p += 4; q++ } } }
+            val x = v.verlauf(); val a = o; o = if (a == null) x else FloatArray(maxOf(a.size, x.size)) { minOf(a.getOrElse(it) { 1f }, x.getOrElse(it) { 1f }) } }
+        return o }
+    private fun bild(c: Context, plan: FilmPlan, ziel: File, ton: Spaeter<FilmTon.Spur?>?, lang: Int, hevc: Boolean, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
         val (w, h) = plan.masse(lang)
         // Ränder mit anderen Aufnahmen: zwei schmale Filme mit denselben Schnitten, vorweg gerechnet
         val raender = if (plan.balken == 2 && !plan.fuellen) plan.clips.indices.mapNotNull { i -> Balken.flaechen(plan, i, w, h)?.let { i to it } }.toMap() else emptyMap(); val streifen = ArrayList<File>()
@@ -472,32 +534,39 @@ object FilmBau {
             try { for (seite in 0..1) { val f = File.createTempFile("rand$seite", ".mp4", c.cacheDir); streifen += f; bild(c, Balken.film(c, plan, seite, nur.keys, (sb * m / 2).toInt() * 2, (sh * m / 2).toInt() * 2), f, null, maxOf(sb, sh), false, abbruch) { _, x -> fort("Ränder werden gefüllt", (seite + maxOf(0f, x)) / 6) } } } catch (e: Throwable) { streifen.forEach { it.delete() }; throw e } }
         try { bildMalen(c, plan, ziel, ton, lang, hevc, w, h, streifen, abbruch) { t, x -> fort(t, if (streifen.isEmpty() || x < 0) x else 1 / 3f + x * 2 / 3) } } finally { streifen.forEach { it.delete() } }
     }
-    private fun bildMalen(c: Context, plan: FilmPlan, ziel: File, ton: FilmTon.Spur?, lang: Int, hevc: Boolean, w: Int, h: Int, streifen: List<File>, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
+    private fun bildMalen(c: Context, plan: FilmPlan, ziel: File, ton: Spaeter<FilmTon.Spur?>?, lang: Int, hevc: Boolean, w: Int, h: Int, streifen: List<File>, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
         val faden = HandlerThread("filmbild").apply { start() }; val leser = ArrayList<FeldBau.Leser>()
         var enc: MediaCodec? = null; var gl: FilmMaler? = null; var mux: MediaMuxer? = null; var ein: Surface? = null; var los = false
         try {
-            val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC; val ef = MediaFormat.createVideoFormat(mime, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, plan.rate(lang, hevc)); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1); farbraum(this) }
+            val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC; val ef = MediaFormat.createVideoFormat(mime, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, if (plan.einzeln) minOf(60_000_000, plan.rate(lang, hevc) * 4) else plan.rate(lang, hevc)); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, if (plan.einzeln) 0 else 1); farbraum(this) }
             val en = MediaCodec.createEncoderByType(mime); enc = en; en.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); val es = en.createInputSurface(); ein = es; en.start()
-            val g = FilmMaler(es, w, h, plan.feuer, plan.spur); gl = g; g.schwarz = plan.balken == 1; streifen.forEachIndexed { i, f -> val vr = android.media.MediaMetadataRetriever(); try { vr.setDataSource(f.path); g.randForm((vr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toFloatOrNull() ?: 1f) / (vr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toFloatOrNull() ?: 1f)) } finally { vr.release() }; leser += FeldBau.Leser(f, g.randTextur(i), Handler(faden.looper)) }; if (leser.size == 2) g.rand = { z -> leser.forEach { it.bis(z, abbruch) }; leser.map { it.m } }; val schloss = Object(); var da = 0
+            val g = FilmMaler(es, w, h, plan.feuer, plan.spur, plan.look?.takeIf { !it.leer }); gl = g; g.schwarz = plan.balken == 1; streifen.forEachIndexed { i, f -> val vr = android.media.MediaMetadataRetriever(); try { vr.setDataSource(f.path); g.randForm((vr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toFloatOrNull() ?: 1f) / (vr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toFloatOrNull() ?: 1f)) } finally { vr.release() }; leser += FeldBau.Leser(f, g.randTextur(i), Handler(faden.looper)) }; if (leser.size == 2) g.rand = { z -> leser.forEach { it.bis(z, abbruch) }; leser.map { it.m } }; val schloss = Object(); var da = 0
             g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))
             val mu = MediaMuxer(ziel.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); mux = mu
             val info = MediaCodec.BufferInfo(); val tinfo = MediaCodec.BufferInfo(); var bi = -1; var ti = -1; var tn = 0; var letzte = -1L; val gr = plan.grenzen(); val gesamt = maxOf(1L, gr.last()); var stand = -1f
-            fun tonBis(z: Long) { if (ton == null || ti < 0) return; while (tn < ton.stuecke.size && ton.stuecke[tn].zeit <= z) { val s = ton.stuecke[tn++]; tinfo.set(0, s.daten.size, s.zeit, MediaCodec.BUFFER_FLAG_KEY_FRAME); mu.writeSampleData(ti, ByteBuffer.wrap(s.daten), tinfo) } }
+            var spur: FilmTon.Spur? = null; var bf: MediaFormat? = null; val warten = ArrayList<Triple<ByteArray, Long, Int>>(); var warteGr = 0L
+            fun tonBis(z: Long) { val sp = spur; if (sp == null || ti < 0) return; while (tn < sp.stuecke.size && sp.stuecke[tn].zeit <= z) { val s = sp.stuecke[tn++]; tinfo.set(0, s.daten.size, s.zeit, MediaCodec.BUFFER_FLAG_KEY_FRAME); mu.writeSampleData(ti, ByteBuffer.wrap(s.daten), tinfo) } }
+            /** Die Datei beginnt, sobald der Ton da ist; bis dahin warten die fertigen Bilder im Speicher */
+            fun beginnen(zwang: Boolean) { val f = bf; if (los || f == null || (ton != null && !ton.da && !zwang)) return; spur = try { ton?.holen(abbruch) } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Filmton", e); throw Arbeit.Grund("Der Ton ließ sich nicht rechnen. Vielleicht fehlt das Lied oder der Speicher ist voll.") }; bi = mu.addTrack(f); spur?.let { ti = mu.addTrack(it.format) }; mu.start(); los = true
+                val i = MediaCodec.BufferInfo(); for ((d, z, fl) in warten) { i.set(0, d.size, z, fl); mu.writeSampleData(bi, ByteBuffer.wrap(d), i); tonBis(z) }; warten.clear() }
             fun leeren(schluss: Boolean) {
-                var ruhe = System.currentTimeMillis()
+                beginnen(false); var ruhe = System.currentTimeMillis()
                 while (true) { val o = en.dequeueOutputBuffer(info, if (schluss) 2000 else 0)
                     if (o == MediaCodec.INFO_TRY_AGAIN_LATER) { if (!schluss) return; if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter"); continue }
-                    if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { bi = mu.addTrack(en.outputFormat); if (ton != null) ti = mu.addTrack(ton.format); mu.start(); los = true; continue }
+                    if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { bf = en.outputFormat; beginnen(false); continue }
                     if (o < 0) continue
                     ruhe = System.currentTimeMillis()
-                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0 && los) { mu.writeSampleData(bi, en.getOutputBuffer(o)!!, info); tonBis(info.presentationTimeUs) }
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0 && bf != null) { val b = en.getOutputBuffer(o)!!; if (los) { mu.writeSampleData(bi, b, info); tonBis(info.presentationTimeUs) } else { val d = ByteArray(info.size); b.position(info.offset); b.get(d); warten += Triple(d, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()); warteGr += d.size; if (warteGr > 48L shl 20) beginnen(true) } }
                     val s = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; en.releaseOutputBuffer(o, false); if (s) return }
             }
             var basis = 0L; var nr = 0; var seitZuletzt = -1L
-            val lage = Lage(); val hilf = Lage(); var wirk = plan.wirkung(0, gr); var titelK: Clip? = null; var titelL = 1L
+            val lage = Lage(); val hilf = Lage(); var wirk = plan.wirkung(0, gr); var titelK: Clip? = null; var titelL = 1L; var titelZ = DoubleArray(0); var titelN = -1
+            /** Ausschnitt und Kamerafahrt des Stücks zum Zeitpunkt [t] µs */
+            fun ort(k: Clip, bw: Int, bh: Int, t: Long): DoubleArray? { if (!k.bewegt) return null; val v = bw.toDouble() / bh; val voll = plan.fuellen || Math.abs(Math.log(v / (w.toDouble() / h))) < .13; val s = if (voll) maxOf(w / v, h.toDouble()) else minOf(w / v, h.toDouble()); return Ausschnitt.bei(k.zoom, k.zx, k.zy, k.fahrt, t / maxOf(1L, gr[nr + 1] - gr[nr]).toDouble(), s * v, s, w.toDouble(), h.toDouble()) }
             fun raus(seitStueck: Long) {
                 seitZuletzt = seitStueck; var t = basis + seitStueck; if (t <= letzte) t = letzte + 1000; letzte = t
-                val hell = if (plan.weich) minOf(1f, t / 300_000f, (gesamt - t) / 500_000f).coerceIn(0f, 1f) else 1f
+                titelK?.titel?.let { x -> if (x.takt) { val n = x.sichtbar(seitStueck, titelZ, titelL / 1e6); if (n != titelN) { titelN = n; g.titelLaden(x, n) } } }
+                val hell = if (plan.weich) minOf(1f, t / 300_000f, if (plan.hartEnde) 1f else (gesamt - t) / 500_000f).coerceIn(0f, 1f) else 1f
                 Wirkung.bei(wirk, seitStueck / 1e6, lage, hilf); g.zeigen(t, lage, hell, titelK?.titel?.deckkraft(seitStueck, titelL) ?: 0f); leeren(false)
                 val p = (t.toFloat() / gesamt).coerceIn(0f, 1f); if (p - stand >= .01f) { stand = p; fort("Stück ${nr + 1} von ${plan.clips.size}", p) }
             }
@@ -520,13 +589,13 @@ object FilmBau {
                     val i2 = MediaCodec.BufferInfo(); var rein = false; var vorher = Long.MIN_VALUE / 2; var ruhe = System.currentTimeMillis()
                     while (true) {
                         if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter")
-                        if (!rein) { val i = de.dequeueInputBuffer(2000); if (i >= 0) { val n = x.readSampleData(de.getInputBuffer(i)!!, 0); if (n < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, n, x.sampleTime, 0); x.advance() }; ruhe = System.currentTimeMillis() } }
+                        if (!rein) when (de.fuettern(x)) { 1 -> ruhe = System.currentTimeMillis(); 2 -> { rein = true; ruhe = System.currentTimeMillis() } }
                         val o = de.dequeueOutputBuffer(i2, 2000); if (o < 0) continue
                         ruhe = System.currentTimeMillis(); val z = i2.presentationTimeUs; val aus = i2.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         val neu = if (!gemalt) 0L else if (ra != null) (ra.film((z - von) / laenge.toDouble()) * laenge).toLong() else ((z - von) / k.tempo).toLong(); val zeigen = i2.size > 0 && z >= von && z < bis && neu < steht + (if (gemalt) 0 else 1) && (!gemalt || neu - vorher >= 15_500); val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
                         if (zeigen) { vorher = neu
                             synchronized(schloss) { val t = System.currentTimeMillis() + 3000; while (da == vor) { val rest = t - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }
-                            halten(neu); g.videoBild(); g.szene(true, if (quer) h0 else w0, if (quer) w0 else h0, dreh, plan.fuellen, 1f, basis + neu); raus(neu); gemalt = true; if (leser.isNotEmpty()) nochmal = { q -> g.szene(true, if (quer) h0 else w0, if (quer) w0 else h0, dreh, plan.fuellen, 1f, q) } }
+                            halten(neu); g.videoBild(); val vb = if (quer) h0 else w0; val vh = if (quer) w0 else h0; val fa = plan.farbe(k); g.szene(true, vb, vh, dreh, plan.fuellen, 1f, basis + neu, ort = ort(k, vb, vh, neu), gleich = fa); raus(neu); gemalt = true; if (leser.isNotEmpty() || k.fahrt != 0) nochmal = { q -> g.szene(true, vb, vh, dreh, plan.fuellen, 1f, q, ort = ort(k, vb, vh, q - basis), gleich = fa) } }
                         if (aus || z >= bis) break
                     }
                 } finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; runCatching { flaeche?.release() }; x.release(); fd.close() }
@@ -536,16 +605,16 @@ object FilmBau {
                 val q = if (k.m.datei != null) ImageDecoder.createSource(k.m.datei) else ImageDecoder.createSource(c.contentResolver, k.m.uri)
                 val b = ImageDecoder.decodeBitmap(q) { d, i, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; val f = lang.toFloat() / maxOf(i.size.width, i.size.height); if (f < 1) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt())) }
                 val laenge = gr[nr + 1] - gr[nr]; g.fotoLaden(b); val n = maxOf(1, Math.ceil(laenge * 30 / 1e6 - .3).toInt()); val ruhig = k.m.id == Clip.TAFEL
-                for (j in 0 until n) { if (abbruch()) throw InterruptedException("abgebrochen"); val p = j / n.toFloat(); val t = j * 1_000_000L / 30; g.szene(false, b.width, b.height, 0, plan.fuellen || ruhig, if (ruhig) 1f else 1.02f + .06f * (if (nr % 2 == 0) p else 1 - p), basis + t, ruhig); raus(t) }
+                for (j in 0 until n) { if (abbruch()) throw InterruptedException("abgebrochen"); val p = j / n.toFloat(); val t = j * 1_000_000L / 30; g.szene(false, b.width, b.height, 0, plan.fuellen || ruhig, if (ruhig) 1f else 1.02f + .06f * (if (nr % 2 == 0) p else 1 - p), basis + t, ruhig, if (ruhig) null else ort(k, b.width, b.height, t), plan.farbe(k)); raus(t) }
                 b.recycle(); return true
             }
             for (k in plan.clips) {
                 if (abbruch()) throw InterruptedException("abgebrochen")
-                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; g.stueckAnfang(); g.titelLaden(k.titel); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
+                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; titelZ = if (k.titel?.takt == true) plan.schlaege(nr) else DoubleArray(0); titelN = -1; g.stueckAnfang(); g.titelLaden(k.titel, if (k.titel?.takt == true) 0 else -1); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
                 g.stueckEnde(gemalt); nr++
             }
             if (letzte < 0) throw Arbeit.Grund("Keines der Stücke ließ sich lesen.")
-            en.signalEndOfInputStream(); leeren(true)
+            en.signalEndOfInputStream(); leeren(true); beginnen(true)
             if (!los) throw IllegalStateException("Der Film ist leer"); tonBis(Long.MAX_VALUE); mu.stop(); los = false
         } finally {
             leser.forEach { it.weg() }; runCatching { enc?.stop() }; runCatching { enc?.release() }; gl?.ende(); runCatching { ein?.release() }; runCatching { if (los) mux?.stop() }; runCatching { mux?.release() }; faden.quitSafely()

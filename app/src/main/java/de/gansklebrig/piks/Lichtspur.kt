@@ -46,7 +46,7 @@ object Lichtspur {
             val info = MediaCodec.BufferInfo(); var rein = false; var n = 0; val ende = minOf(bis, m.dauer * 1000 + 1_000_000); val lang = maxOf(1L, minOf(ende, m.dauer * 1000) - von); var ruhe = System.currentTimeMillis()
             while (true) {
                 if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter")
-                if (!rein) { val i = de.dequeueInputBuffer(2000); if (i >= 0) { val k = x.readSampleData(de.getInputBuffer(i)!!, 0); if (k < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, k, x.sampleTime, 0); x.advance() }; ruhe = System.currentTimeMillis() } }
+                if (!rein) when (de.fuettern(x)) { 1 -> ruhe = System.currentTimeMillis(); 2 -> { rein = true; ruhe = System.currentTimeMillis() } }
                 val o = de.dequeueOutputBuffer(info, 4000); if (o < 0) continue
                 ruhe = System.currentTimeMillis(); val t = info.presentationTimeUs; val zeigen = info.size > 0 && t >= von && t <= ende; val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
                 if (zeigen) { synchronized(schloss) { val z = System.currentTimeMillis() + 3000; while (da == vor) { val rest = z - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }; g.dazu(n == 0); n++; if (n % 5 == 0) fort(((t - von).toFloat() / lang).coerceIn(0f, 1f)) }
@@ -91,7 +91,7 @@ void main(){ vec3 c = texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb; float h 
             var vorher = -1L; var rein = false; var gemalt = false; var fertig = false; var stand = 0f; var ruhe = System.currentTimeMillis()
             while (!fertig) {
                 if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter")
-                if (!rein) { val i = de.dequeueInputBuffer(2000); if (i >= 0) { val n = bx.readSampleData(de.getInputBuffer(i)!!, 0); if (n < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, n, bx.sampleTime, 0); bx.advance() }; ruhe = System.currentTimeMillis() } }
+                if (!rein) when (de.fuettern(bx)) { 1 -> ruhe = System.currentTimeMillis(); 2 -> { rein = true; ruhe = System.currentTimeMillis() } }
                 if (!gemalt) { val o = de.dequeueOutputBuffer(info, 2000); if (o >= 0) { ruhe = System.currentTimeMillis(); val aus = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; val z = info.presentationTimeUs
                     val zeigen = info.size > 0 && z >= von && z <= ende && (vorher < 0 || z - vorher >= 15_500); val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
                     if (zeigen) { synchronized(schloss) { val t = System.currentTimeMillis() + 3000; while (da == vor) { val rest = t - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }
@@ -200,11 +200,11 @@ class SpurSeite(c: Context, private val m: Medium, private val von: Long, privat
             .zeile(R.drawable.ic_spur, "Langer Schweif", "Die Spur verblasst nach gut einer Sekunde") { film(1.2f) }.zeile(R.drawable.ic_spur, "Kurzer Schweif", "Wie ein Komet hinter dem Feuer") { film(.35f) }.zeigen()
     }
     private fun film(schweif: Float) {
-        filmt = true; alsVideo.text = "0 %"; val a = context.act; val (g0, g1) = STUFEN[stufe]; a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        filmt = true; alsVideo.text = "0 %"; val a = context.act; val (g0, g1) = STUFEN[stufe]; Wach.halten(this@SpurSeite, "rechnet", true)
         Thread {
             val f = File(a.cacheDir, "spur.mp4"); val lf = Rechnet.an("Lichtspur-Video wird gerechnet"); val e = runCatching { Lichtspur.film(a, m, von, bis, dreh, g0, g1, schweif, f, { ab }) { p -> lf.stand(p); haupt.post { if (filmt) alsVideo.text = "${(p * 100).toInt()} %" } }; Neu.video(a, f, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) }
             lf.ende(); f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Lichtspur-Video", it) }
-            haupt.post { filmt = false; alsVideo.text = "Als Video"; a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (e.isSuccess) { Lager.laden(); Meldung.zeigen(a, "Lichtspur als neues Video gespeichert") } else if (!ab) Meldung.zeigen(a, "Das Video ließ sich nicht rechnen.") }
+            haupt.post { filmt = false; alsVideo.text = "Als Video"; Wach.halten(this@SpurSeite, "rechnet", false); if (e.isSuccess) { Lager.laden(); Meldung.zeigen(a, "Lichtspur als neues Video gespeichert") } else if (!ab) Meldung.zeigen(a, "Das Video ließ sich nicht rechnen.") }
         }.start()
     }
     private companion object { val STUFEN = listOf(.42f to .72f, .26f to .5f, .12f to .3f) }

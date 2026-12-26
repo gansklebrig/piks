@@ -9,8 +9,8 @@ class Look(val id: Long, val name: String, val farbe: Farbe)
 
 object Looks {
     private fun feld(f: FloatArray) = JSONArray(f.map { it.toDouble() })
-    private fun text(f: Farbe) = JSONObject().put("l", feld(f.licht)).put("t", feld(f.ton)).put("e", feld(f.einzel)).put("f", f.filter).toString()
-    private fun lies(t: String) = Farbe().also { f -> val j = JSONObject(t); f.filter = j.optInt("f").coerceIn(0, Farbe.FILTER.size - 1); for ((n, z) in listOf("l" to f.licht, "t" to f.ton, "e" to f.einzel)) j.optJSONArray(n)?.let { for (i in z.indices) z[i] = it.optDouble(i, 0.0).toFloat() } }
+    fun text(f: Farbe) = JSONObject().put("l", feld(f.licht)).put("t", feld(f.ton)).put("e", feld(f.einzel)).put("f", f.filter).toString()
+    fun lies(t: String) = Farbe().also { f -> val j = JSONObject(t); f.filter = j.optInt("f").coerceIn(0, Farbe.FILTER.size - 1); for ((n, z) in listOf("l" to f.licht, "t" to f.ton, "e" to f.einzel)) j.optJSONArray(n)?.let { for (i in z.indices) z[i] = it.optDouble(i, 0.0).toFloat() } }
     fun alle(): List<Look> { val o = ArrayList<Look>(); Lager.db.rawQuery("SELECT id, name, werte FROM look ORDER BY id DESC", null).use { while (it.moveToNext()) { val t = it.getString(2); runCatching { lies(t) }.onSuccess { f -> o += Look(it.getLong(0), it.getString(1), f) } } }; return o }
     fun merken(name: String, f: Farbe) { Lager.db.insert("look", null, ContentValues().apply { put("name", name); put("werte", text(f)) }) }
     fun umbenennen(id: Long, n: String) = Lager.db.execSQL("UPDATE look SET name=? WHERE id=?", arrayOf<Any>(n, id))

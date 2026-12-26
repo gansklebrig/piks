@@ -42,7 +42,7 @@ object Wolke {
     private fun probeStand() { val l = Lager.alle; val g = l.filterIndexed { i, _ -> i % 3 != 0 }.mapTo(HashSet()) { it.id }; geprueft = l.mapTo(HashSet()) { it.id }; gesichert = g; status = "${zahl(g.size)} von ${zahl(l.size)} in OneDrive gesichert" }
 
     /** Nur im Emulator-Bau: ein nachgebauter OneDrive-Dienst auf dem Testrechner. Gibt es nur für Adressen auf dem Gerät selbst. */
-    fun testDienst(c: Context, u: String) { if (!u.startsWith("http://127.0.0.1:")) return; AUTH = "$u/auth"; GRAPH = "$u/v1.0"; if (p(c).getString("test", "") != u) { abmelden(c); p(c).edit().putString("test", u).putString("refresh", zu("probe")).commit() } }
+    fun testDienst(c: Context, u: String, schreiben: Boolean = false) { if (!u.startsWith("http://127.0.0.1:")) return; AUTH = "$u/auth"; GRAPH = "$u/v1.0"; if (p(c).getString("test", "") != u) { abmelden(c); p(c).edit().putString("test", u).putString("refresh", zu("probe")).commit() }; p(c).edit().putBoolean("schreiben", schreiben).commit() }
 
     // ---------- Schlüssel ----------
     private fun schluessel(): SecretKey { val k = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }; (k.getKey("piks_wolke", null) as? SecretKey)?.let { return it }
@@ -80,7 +80,7 @@ object Wolke {
         auf(p(c).getString("access", null))?.let { val bis = p(c).getLong("ablauf", 0); if (System.currentTimeMillis() < bis) { zugang = it to bis; return it } }
         val r = auf(p(c).getString("refresh", null)) ?: throw Fehler("Bitte neu bei OneDrive anmelden.")
         val a = frage("$AUTH/token", mapOf("grant_type" to "refresh_token", "client_id" to ID, "refresh_token" to r, "scope" to recht(c)))
-        if (a.code != 200) { if (a.j.optString("error") == "invalid_grant") abmelden(c); throw Fehler("Bitte neu bei OneDrive anmelden.") }
+        if (a.code != 200) { if (a.code == 429 || a.code >= 500) throw Fehler("OneDrive antwortet gerade nicht."); if (a.j.optString("error") == "invalid_grant") abmelden(c); throw Fehler("Bitte neu bei OneDrive anmelden.") }
         merken(c, a.j); return a.j.getString("access_token")
     }
     fun abmelden(c: Context) { probe = false; zugang = null; p(c).edit().clear().apply(); liste(c).delete(); Online.vergessen(c); gesichert = null; geprueft = emptySet(); status = "" }
@@ -165,6 +165,12 @@ object Wolke {
         c.contentResolver.openInputStream(u)!!.use { i -> val b = ByteArray(1 shl 17); while (true) { val k = i.read(b); if (k < 0) break; q.update(b, 0, k); n += k } }
         if (n != m.groesse) null else q.base64()
     }.getOrNull()
+    /** Android hat alle Bilder neu nummeriert: Der gemerkte Stand gilt nicht mehr, beim nächsten Abgleich wird neu verglichen (die Prüfsummen sind mit umgezogen) */
+    /** Nach jedem Einlesen: Wer sich seit der Prüfung geändert hat, gilt nicht mehr als gesichert */
+    fun geaendertes(c: Context, l: List<Medium>) { val g = gesichert ?: return; if (g.isEmpty() || probe) return; val alt = HashSet<Long>(); val da = HashMap<Long, Medium>(l.size * 2); for (m in l) da[m.id] = m
+        Lager.db.rawQuery("SELECT * FROM wolke", null).use { while (it.moveToNext()) { val m = da[it.getLong(0)] ?: continue; if (m.id in g && (m.groesse != it.getLong(1) || m.geaendert != it.getLong(2))) alt += m.id } }
+        if (alt.isEmpty()) return; val n = HashSet(g); n -= alt; gesichert = n; geprueft = geprueft - alt; status = "${zahl(l.count { it.id in n })} von ${zahl(l.count { it.art != AUDIO })} in OneDrive gesichert"; p(c).edit().putStringSet("gut", n.mapTo(HashSet()) { it.toString() }).putString("status", status).apply() }
+    fun neueZaehlung(c: Context) { gesichert = null; geprueft = emptySet(); status = ""; p(c).edit().remove("gut").remove("status").putLong("stand", 0).apply() }
     fun bereit(c: Context) { marke = Einst.an(c, "wolke_marke", true); if (gesichert == null && angemeldet(c)) { val s = p(c).getStringSet("gut", null); if (s != null) { gesichert = s.mapTo(HashSet()) { it.toLong() }; geprueft = Lager.alle.filter { it.geaendert < zuletzt(c) }.mapTo(HashSet()) { it.id }; status = p(c).getString("status", "") ?: "" } } }
     /** null = unbekannt (nicht angemeldet oder noch nicht geprüft) */
     fun stand(m: Medium): Boolean? { val g = gesichert ?: return null; return if (m.id in g) true else if (m.id in geprueft) false else null }
@@ -225,7 +231,13 @@ object Wolke {
         val h = summe(c, m) ?: throw Fehler("Eine Datei ließ sich nicht lesen.")
         if ("$h|${m.groesse}" in bekannt) return false
         val name = m.name.replace(Regex("[\"*:<>?/\\\\|]"), "_").trim().trimEnd('.').ifEmpty { "Datei" }
-        val u = "$GRAPH/me/drive/special/approot:/Piks/${Tag.jahr(m.datum)}/${wort(name)}:/createUploadSession"; var a: Antwort; var v = 0
+        val id = schicken(c, "Piks/${Tag.jahr(m.datum)}/${wort(name)}", m.groesse, h, abbruch, fort) { c.contentResolver.openInputStream(Exif.original(c, m))!! }
+        bekannt += "$h|${m.groesse}"; if (id.isNotEmpty()) runCatching { liste(c).appendText("$id\t$h|${m.groesse}\n") }
+        return true
+    }
+    /** Lädt [groesse] Byte nach [ziel0] im App-Ordner und prüft Größe und Prüfsumme gegen. Vorhandenes wird nie überschrieben. Liefert die Kennung in OneDrive. */
+    private fun schicken(c: Context, ziel0: String, groesse: Long, h: String, abbruch: () -> Boolean, fort: (Long) -> Unit, auf: () -> java.io.InputStream): String {
+        val u = "$GRAPH/me/drive/special/approot:/$ziel0:/createUploadSession"; var a: Antwort; var v = 0
         while (true) {
             a = senden(u, "POST", token(c), "{\"item\":{\"@microsoft.graph.conflictBehavior\":\"rename\"}}")
             if (a.code == 200) break
@@ -241,14 +253,14 @@ object Wolke {
         var fertig: JSONObject? = null
         try {
             val stueck = 320 * 1024 * 16; val b = ByteArray(stueck); var pos = 0L
-            c.contentResolver.openInputStream(Exif.original(c, m))!!.use { ein ->
-                while (pos < m.groesse) {
+            auf().use { ein ->
+                while (pos < groesse) {
                     var n = 0; while (n < stueck) { val k = ein.read(b, n, stueck - n); if (k < 0) break; n += k }
-                    if (n == 0 || pos + n > m.groesse) throw Fehler("Eine Datei hat sich beim Hochladen geändert.")
+                    if (n == 0 || pos + n > groesse) throw Fehler("Eine Datei hat sich beim Hochladen geändert.")
                     var w = 0
                     while (true) {
                         if (abbruch()) throw InterruptedException("abgebrochen")
-                        val r = senden(ziel, "PUT", null, null, b, n, "bytes $pos-${pos + n - 1}/${m.groesse}")
+                        val r = senden(ziel, "PUT", null, null, b, n, "bytes $pos-${pos + n - 1}/${groesse}")
                         if (r.code == 202) break
                         if (r.code == 200 || r.code == 201) { fertig = r.j; break }
                         if ((r.code == -1 || r.code == 429 || r.code >= 500) && w++ < 6) { Thread.sleep(maxOf(r.warten, 3 * w) * 1000L); continue }
@@ -259,11 +271,24 @@ object Wolke {
             }
             val j = fertig ?: throw Fehler("OneDrive hat die Datei nicht bestätigt.")
             val hh = j.optJSONObject("file")?.optJSONObject("hashes")?.optString("quickXorHash", "") ?: ""
-            if (j.optLong("size", -1) != m.groesse || hh != h) throw Fehler("Bei einer Datei stimmt die Prüfsumme in OneDrive nicht. Sie gilt nicht als gesichert.")
-            bekannt += "$h|${m.groesse}"; val id = j.optString("id"); if (id.isNotEmpty()) runCatching { liste(c).appendText("$id\t$h|${m.groesse}\n") }
-            return true
+            if (j.optLong("size", -1) != groesse || hh != h) throw Fehler("Bei einer Datei stimmt die Prüfsumme in OneDrive nicht. Sie gilt nicht als gesichert.")
+            return j.optString("id")
         } finally { if (fertig == null) runCatching { senden(ziel, "DELETE", null, null) } }   // angefangenes Hochladen bei OneDrive wieder freigeben
     }
+
+    // ---------- Tresor ----------
+    /** Eine fertige (verschlüsselte) Datei in den Ordner [ordner] von Piks */
+    fun dateiHoch(c: Context, f: java.io.File, ordner: String, abbruch: () -> Boolean, fort: (Long) -> Unit) { val n = f.length(); val q = QuickXor(); f.inputStream().use { i -> val b = ByteArray(1 shl 17); while (true) { val k = i.read(b); if (k < 0) break; q.update(b, 0, k) } }; if (probe) { fort(n); return }; schicken(c, "Piks/$ordner/${wort(f.name)}", n, q.base64(), abbruch, fort) { f.inputStream() } }
+    class DateiOben(val name: String, val groesse: Long, val pfad: String)
+    class TresorOben(val kennung: String, val schluessel: List<DateiOben>, val dateien: List<DateiOben>)
+    private fun kinder(c: Context, pfad: String): List<JSONObject> { val o = ArrayList<JSONObject>(); var u = "$GRAPH$pfad?\$select=id,name,size,file,folder,createdDateTime&\$top=200"; var v = 0
+        while (true) { val a = frage(u, token = token(c)); when { a.code == 200 -> { a.j.optJSONArray("value")?.let { l -> for (i in 0 until l.length()) o += l.getJSONObject(i) }; u = a.j.optString("@odata.nextLink", ""); if (u.isEmpty()) return o }; a.code == 404 -> return o; a.code == 401 && v++ < 2 -> zugangWeg(c); (a.code == 429 || a.code >= 500) && v++ < 5 -> Thread.sleep(maxOf(a.warten, 3) * 1000L); a.code == 401 || a.code == 403 -> throw Fehler("Dafür braucht Piks seinen eigenen Ordner. Wähle bei OneDrive „Hochladen erlauben“."); else -> throw Fehler("OneDrive meldet Fehler ${a.code}.") } } }
+    /** Alle Tresor-Sicherungen in OneDrive. Neueste Schlüsseldatei zuerst (nach einem neuen Passwort gibt es mehrere). */
+    fun tresore(c: Context): List<TresorOben> = if (probe) emptyList() else kinder(c, "/me/drive/special/approot:/Piks/Tresor:/children").filter { it.has("folder") }.map { d -> val l = kinder(c, "/me/drive/items/${d.getString("id")}/children").sortedByDescending { it.optString("createdDateTime") }.map { DateiOben(it.optString("name"), it.optLong("size"), "/me/drive/items/${it.getString("id")}/content") }
+        TresorOben(d.getString("name"), l.filter { it.name.startsWith("schluessel") }, l.filter { it.name.matches(Regex("[0-9a-f-]{36}\\.piks")) }) }.filter { it.schluessel.isNotEmpty() && it.dateien.isNotEmpty() }
+    /** Wo genau dieser Inhalt offen in OneDrive liegt (Stand des letzten Abgleichs) */
+    fun kopien(m: Medium): List<String> = runCatching { val o = ArrayList<String>(); Lager.db.rawQuery("SELECT o.ordner, o.name FROM online o JOIN wolke w ON o.hash=w.hash AND o.groesse=w.groesse WHERE w.id=? AND w.geaendert=?", arrayOf(m.id.toString(), m.geaendert.toString())).use { while (it.moveToNext()) o += listOf(it.getString(0), it.getString(1)).filter { s -> s.isNotEmpty() }.joinToString("/") }; o }.getOrDefault(emptyList())
+
     /** Startet das Hochladen als Arbeit im Hintergrund. */
     fun hochladenStart(a: MainActivity, l: List<Medium>, nurWlan: Boolean) {
         if (l.isEmpty()) { Meldung.zeigen(a, "Es fehlt nichts in OneDrive."); return }

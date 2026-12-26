@@ -266,8 +266,9 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
         if (speichert || sucht || bild == null) return
         speichert = true; sichern.text = "Speichert …"; val a = context.act
         if (r.leer) { speichert = false; weg(); if (origId != null) Aktionen.zumOriginal(a, m); return }
+        val fest = Rezept().also { it.lies(r.json()) }   // wer jetzt noch weitermalt, ändert das Bild nicht mitten im Rechnen
         Lager.io.execute {
-            val e = runCatching { Rechnet.mit("Bild wird gespeichert") { Fotos.schreiben(a, m, r) } }
+            val e = runCatching { Rechnet.mit("Bild wird gespeichert") { Fotos.schreiben(a, m, fest) } }
             haupt.post {
                 speichert = false; sichern.text = "Speichern"
                 e.onSuccess { id -> weg(); fertig(id); Fertig.zeigen(a, "Gespeichert, das Original bleibt erhalten", listOf(id), ansehen = false, ms = 5000) }.onFailure { Meldung.zeigen(a, "Speichern ging nicht: ${it.message ?: "unbekannter Fehler"}") }
@@ -366,7 +367,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
                         if (griff == 0) griff = 16 }
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = (e.x - lx) / z.width(); val dy = (e.y - ly) / z.height(); lx = e.x; ly = e.y; val min = .06f; val v = soll()
+                    val dx = (e.x - lx) / z.width(); val dy = (e.y - ly) / z.height(); lx = e.x; ly = e.y; val min = minOf(.06f, s.width(), s.height()); val v = soll()
                     if (griff == 16) { val x = dx.coerceIn(-s.left, 1 - s.right); val y = dy.coerceIn(-s.top, 1 - s.bottom); s.offset(x, y) }
                     else if (griff != 0) {
                         if (v == 0f) {
@@ -377,7 +378,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
                             val zw = if (griff and 5 != 0) (if (griff and 1 != 0) -dx else dx) else (if (griff and 2 != 0) -dy else dy) * q
                             val fx = if (griff and 1 != 0) s.right else if (griff and 4 != 0) s.left else s.centerX(); val fy = if (griff and 2 != 0) s.bottom else if (griff and 8 != 0) s.top else s.centerY()
                             val maxB = when { griff and 1 != 0 -> fx; griff and 4 != 0 -> 1 - fx; else -> 2 * minOf(fx, 1 - fx) }; val maxH = when { griff and 2 != 0 -> fy; griff and 8 != 0 -> 1 - fy; else -> 2 * minOf(fy, 1 - fy) }
-                            val b = (s.width() + zw).coerceIn(minOf(min, maxB), minOf(maxB, maxH * q)); val ho = b / q
+                            val b = (s.width() + zw).coerceIn(minOf(min, maxB, maxH * q), minOf(maxB, maxH * q)); val ho = b / q
                             val l = if (griff and 1 != 0) fx - b else if (griff and 4 != 0) fx else fx - b / 2; val t = if (griff and 2 != 0) fy - ho else if (griff and 8 != 0) fy else fy - ho / 2; s.set(l, t, l + b, t + ho)
                         }
                     }
@@ -411,7 +412,7 @@ object Fotos {
         val id = ContentUris.parseId(u); Lager.datumMerken(id, quelle.datum); Lager.bearbeitet(id, quelle.id, r.json())
         if (m.id != quelle.id) {   // vorherige Bearbeitung ablösen; sie gehört dieser App und darf ohne Rückfrage weg
             Lager.tat { Lager.db.execSQL("INSERT OR IGNORE INTO albumbild SELECT album, ? FROM albumbild WHERE medium=?", arrayOf<Any>(id, m.id)); Lager.db.execSQL("DELETE FROM bearb WHERE kopie=?", arrayOf<Any>(m.id)) }
-            if (m.id in Lager.fav) Lager.favorit(listOf(id), true)
+            if (m.id in Lager.fav) Lager.favorit(listOf(id), true); Spuren.eins(m.id, id)
             runCatching { cr.delete(m.uri, null, null) }
         }
         return id

@@ -19,8 +19,8 @@ class Takt(var bpm: Double, var erster: Double, var spur: DoubleArray?, var fest
     /** Die Eins, die [t] am nächsten liegt */
     fun naechsteEins(t: Double): Int { val i = naechster(t); var b = i; var d = Double.MAX_VALUE; for (j in i - proTakt..i + proTakt) if (istEins(j) && zeit(j) >= -1e-6 && Math.abs(zeit(j) - t) < d) { d = Math.abs(zeit(j) - t); b = j }; return b }
     fun istEins(i: Int) = Math.floorMod(i - eins, proTakt) == 0
-    fun halbieren() { bpm /= 2; val s = spur; if (s != null) { val a = Math.floorMod(eins, 2); spur = s.filterIndexed { i, _ -> i % 2 == a }.toDoubleArray(); if (spur!!.size < 2) { spur = null; fest = true } }; if (Math.floorMod(eins, 2) == 1) erster += 30 / bpm; eins = Math.floorDiv(eins, 2) % proTakt }
-    fun verdoppeln() { bpm *= 2; spur = spur?.let { s -> DoubleArray(s.size * 2 - 1) { if (it % 2 == 0) s[it / 2] else (s[it / 2] + s[it / 2 + 1]) / 2 } }; eins = Math.floorMod(eins * 2, proTakt) }
+    fun halbieren() { if (bpm < 50) return; bpm /= 2; val s = spur; if (s != null) { val a = Math.floorMod(eins, 2); spur = s.filterIndexed { i, _ -> i % 2 == a }.toDoubleArray(); if (spur!!.size < 2) { spur = null; fest = true } }; if (Math.floorMod(eins, 2) == 1) erster += 30 / bpm; eins = Math.floorDiv(eins, 2) % proTakt }
+    fun verdoppeln() { if (bpm > 300) return; bpm *= 2; spur = spur?.let { s -> DoubleArray(s.size * 2 - 1) { if (it % 2 == 0) s[it / 2] else (s[it / 2] + s[it / 2 + 1]) / 2 } }; eins = Math.floorMod(eins * 2, proTakt) }
     /** Tempo ändern und dabei den Schlag bei [halt] (Sekunden) stehen lassen */
     fun tempo(neu: Double, halt: Double) { val i = naechster(halt); val t = zeit(i); bpm = neu; fest = true; erster = t - schub - i * 60 / bpm }
 

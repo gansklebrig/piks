@@ -26,17 +26,19 @@ object Aufraeumen {
     @Volatile private var halt = false
     private fun lesen() { if (gelesen) return; Lager.db.rawQuery("SELECT id, geaendert, schaerfe, klein FROM guete", null).use { while (it.moveToNext()) werte[it.getLong(0)] = Guete(it.getLong(1), it.getFloat(2), it.getBlob(3)) }; gelesen = true }
     fun halten() { halt = true }
+    /** Wer zuletzt fragt, bekommt den Stand, auch wenn der Lauf schon vorher begann */
+    @Volatile private var fort: (Int, Int) -> Unit = { _, _ -> }; @Volatile private var fertig: () -> Unit = {}
     fun start(fort: (Int, Int) -> Unit, fertig: () -> Unit) {
-        halt = false; if (laeuft) return; laeuft = true
+        this.fort = fort; this.fertig = fertig; halt = false; if (laeuft) return; laeuft = true
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             try {
                 lesen(); val offen = Lager.alle.filter { it.art == BILD && !it.gif && werte[it.id]?.geaendert != it.geaendert }; val neu = ArrayList<Pair<Long, Guete>>()
                 fun sichern() { if (neu.isEmpty()) return; val t = ArrayList(neu); neu.clear(); Lager.tat { t.forEach { (id, g) -> Lager.db.execSQL("INSERT OR REPLACE INTO guete VALUES(?,?,?,?)", arrayOf<Any>(id, g.geaendert, g.schaerfe, g.klein)) } } }
-                for ((i, m) in offen.withIndex()) { if (halt) break; runCatching { Vorschau.lesen(m, 400)?.let { messen(it, m.geaendert) } }.getOrNull()?.let { werte[m.id] = it; neu += m.id to it }; if (neu.size >= 100) sichern(); if (i % 10 == 0) haupt.post { fort(i, offen.size) } }
+                for ((i, m) in offen.withIndex()) { if (halt) break; runCatching { Vorschau.lesen(m, 400)?.let { messen(it, m.geaendert) } }.getOrNull()?.let { werte[m.id] = it; neu += m.id to it }; if (neu.size >= 100) sichern(); if (i % 10 == 0) haupt.post { this.fort(i, offen.size) } }
                 sichern()
             } catch (e: Exception) { android.util.Log.w("piks", "Aufräumen", e) }
-            laeuft = false; haupt.post(fertig)
+            laeuft = false; haupt.post { this.fertig() }
         }, "guete").start()
     }
     private fun messen(b0: Bitmap, geaendert: Long): Guete {
@@ -120,9 +122,12 @@ class AehnlichSeite(c: Context) : FrameLayout(c), Schicht {
     private fun lesen() = Lager.io.execute { val g = Aufraeumen.gruppen(); haupt.post { reihen = g; val da = g.flatten().map { it.id }.toHashSet(); weg.retainAll(da); leer.visibility = if (g.isEmpty()) VISIBLE else GONE; leer.text = "Keine fast gleichen Bilder"; neu() } }
     private fun neu() { knopf.text = if (weg.isEmpty()) "Nichts markiert" else "${zahl(weg.size)} löschen"; knopf.alpha = if (weg.isEmpty()) .4f else 1f; anpasser.notifyDataSetChanged() }
     private fun loeschen() { val l = reihen.flatten().filter { it.id in weg }; if (l.isEmpty()) return; val t = bytes(l.sumOf { it.groesse }); Blatt.frage(context, if (l.size == 1) "1 Bild löschen?" else "${zahl(l.size)} Bilder löschen?", "Zusammen $t. Sie liegen noch 30 Tage im Papierkorb.", "In den Papierkorb") { Aktionen.loeschen(context.act, l) { weg.clear(); neu() } } }
+    private val lagen = HashMap<Long, Int>()
     private fun reihe(r: List<Medium>): View { val c = context; val s = c.spalte()
         s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(6), dp(8), 0); addView(c.text(Tag.voll(r[0].datum), 14f, Stil.MATT), lin(0, INHALT, 1f)); addView(c.text("Nur das beste", 14f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { nurBestes(r); neu() } }) })
-        s.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(c).apply { setPadding(dp(16), 0, dp(16), dp(8)); r.forEachIndexed { i, m -> addView(Karte(c, m, r, i == 0), lin(dp(128), dp(150)).apply { marginEnd = dp(6) }) } }) }); return s }
+        s.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(c).apply { setPadding(dp(16), 0, dp(16), dp(8)); r.forEachIndexed { i, m -> addView(Karte(c, m, r, i == 0), lin(dp(128), dp(150)).apply { marginEnd = dp(6) }) } })
+            // nach einer Aktion steht die Reihe wieder genau dort, wo sie war
+            val k = r[0].id; val x = lagen[k] ?: 0; if (x > 0) addOnLayoutChangeListener(object : View.OnLayoutChangeListener { override fun onLayoutChange(v: View, a: Int, b: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int) { v.removeOnLayoutChangeListener(this); v.scrollTo(x, 0) } }); setOnScrollChangeListener { _, n, _, _, _ -> lagen[k] = n } }); return s }
     private inner class Karte(c: Context, val m: Medium, val r: List<Medium>, val bestes: Boolean) : View(c) {
         private val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         init { val an = m.id in weg; contentDescription = (if (bestes) "Bestes Bild" else "Ähnliches Bild") + if (an) ", wird gelöscht" else ", bleibt"

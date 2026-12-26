@@ -48,6 +48,12 @@ object Lieder {
     private const val AB = -5_000_000_000L
     private fun ordner(c: Context) = File(c.filesDir, "lieder").apply { mkdirs() }
     fun alle(): List<Medium> = runCatching { val o = ArrayList<Medium>(); Lager.db.rawQuery("SELECT id, datei, name, album, dauer FROM lied ORDER BY id DESC", null).use { while (it.moveToNext()) { val f = File(ordner(Lager.ctx), it.getString(1)); if (f.isFile) o += Medium(AB - it.getLong(0), AUDIO, Uri.fromFile(f), it.getString(2) + ".mp3", it.getString(3) + "/", f.lastModified(), 0, 0, f.length(), it.getLong(4), "audio/*", f.lastModified(), f) } }; o }.getOrDefault(emptyList())
+    // Zusammengefügte Lieder haben zwei Tempi; ihr Raster liegt neben der Datei
+    fun taktMerken(m: Medium, t: Takt) { File(m.datei!!.path + ".takt").writeText("${t.bpm} ${t.eins} ${t.proTakt} " + t.spur!!.joinToString(" ")) }
+    /** Das gemerkte Raster eines zusammengefügten Lieds */
+    fun gemerkt(m: Medium?): Takt? { val f = m?.datei?.let { File(it.path + ".takt") } ?: return null; if (!f.exists()) return null; return runCatching { val s = f.readText().split(' '); val z = s.drop(3).map { it.toDouble() }.toDoubleArray(); Takt(s[0].toDouble(), z[0], z, false, s[1].toInt(), s[2].toInt()) }.getOrNull() }
+    /** Das Taktraster eines Lieds */
+    fun takt(m: Medium?, h: Takt.Companion.Huelle): Takt? = gemerkt(m) ?: Takt.finden(h)
     fun da(quelle: String): Medium? = Lager.db.rawQuery("SELECT id FROM lied WHERE quelle=?", arrayOf(quelle)).use { if (it.moveToFirst()) it.getLong(0) else null }?.let { id -> alle().firstOrNull { it.id == AB - id } }
     fun ablegen(c: Context, l: MukkeLied, teil: File): Medium {
         val dauer = android.media.MediaMetadataRetriever().let { r -> try { r.setDataSource(teil.path); r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() } catch (e: Exception) { null } finally { r.release() } } ?: throw MukkeBib.Fehler("Dieses Lied lässt sich auf dem Handy nicht lesen.")
@@ -55,6 +61,6 @@ object Lieder {
         val id = Lager.db.insert("lied", null, ContentValues().apply { put("quelle", l.id); put("datei", f.name); put("name", "${l.kuenstler} - ${l.name}".trim(' ', '-')); put("album", l.album); put("dauer", dauer) }); Lager.liederNeu()
         return alle().first { it.id == AB - id } }
     /** Platz schaffen: alles weg, was in keinem angefangenen Film steckt */
-    fun aufraeumen(c: Context): Long { val plaene = Entwuerfe.alle().map { it.plan }; var frei = 0L; for (m in alle()) if (plaene.none { it.contains("\"mu\":${m.id}") }) { frei += m.groesse; m.datei?.delete(); Lager.db.execSQL("DELETE FROM lied WHERE id=?", arrayOf<Any>(AB - m.id)) }; val da = alle().map { it.datei!!.name }; ordner(c).listFiles()?.forEach { if (it.name !in da) it.delete() }; Lager.liederNeu(); return frei }
+    fun aufraeumen(c: Context): Long { val plaene = Entwuerfe.alle().map { it.plan }; var frei = 0L; for (m in alle()) if (plaene.none { it.contains("\"mu\":${m.id}") }) { frei += m.groesse; m.datei?.delete(); Lager.db.execSQL("DELETE FROM lied WHERE id=?", arrayOf<Any>(AB - m.id)) }; val da = alle().map { it.datei!!.name }; ordner(c).listFiles()?.forEach { if (it.name.removeSuffix(".takt") !in da) it.delete() }; Lager.liederNeu(); return frei }
     fun groesse() = alle().sumOf { it.groesse }
 }

@@ -24,10 +24,11 @@ import de.gansklebrig.piks.AutoSchnitt.Moment
 /** Die besten Momente in Videos (Tabelle `moment`). Nur vom Hauptfaden; geschrieben wird im Hintergrund. */
 object Momente {
     private var da: HashMap<Long, List<Moment>>? = null
-    private fun alle(): HashMap<Long, List<Moment>> = da ?: HashMap<Long, List<Moment>>().also { h -> runCatching { Lager.db.rawQuery("SELECT medium, zeit, art, aufdrop FROM moment ORDER BY zeit", null).use { while (it.moveToNext()) h[it.getLong(0)] = (h[it.getLong(0)] ?: emptyList()) + Moment(it.getLong(1), it.getInt(2), it.getInt(3) != 0) } }; da = h }
+    private fun alle(): HashMap<Long, List<Moment>> = da ?: HashMap<Long, List<Moment>>().also { h -> runCatching { Lager.db.rawQuery("SELECT medium, zeit, art, aufdrop, wo FROM moment ORDER BY zeit", null).use { while (it.moveToNext()) h[it.getLong(0)] = (h[it.getLong(0)] ?: emptyList()) + Moment(it.getLong(1), it.getInt(2), it.getInt(3) != 0, it.getInt(4)) } }; da = h }
+    fun vergessen() { haupt.post { da = null } }
     fun von(id: Long): List<Moment> = alle()[id] ?: emptyList()
     fun setzen(id: Long, l: List<Moment>) { val s = l.sortedBy { it.zeit }.distinctBy { it.zeit }; if (s.isEmpty()) alle().remove(id) else alle()[id] = s
-        Lager.io.execute { runCatching { Lager.tat { Lager.db.execSQL("DELETE FROM moment WHERE medium=?", arrayOf<Any>(id)); for (m in s) Lager.db.execSQL("INSERT INTO moment VALUES(?,?,?,?)", arrayOf<Any>(id, m.zeit, m.art, if (m.drop) 1 else 0)) } }.onFailure { android.util.Log.w("piks", "Momente", it) } } }
+        Lager.io.execute { runCatching { Lager.tat { Lager.db.execSQL("DELETE FROM moment WHERE medium=?", arrayOf<Any>(id)); for (m in s) Lager.db.execSQL("INSERT INTO moment(medium, zeit, art, aufdrop, wo) VALUES(?,?,?,?,?)", arrayOf<Any>(id, m.zeit, m.art, if (m.drop) 1 else 0, m.wo)) } }.onFailure { android.util.Log.w("piks", "Momente", it) } } }
 }
 
 /**
@@ -56,7 +57,7 @@ class MomentSeite(c: Context, private val videos: List<Medium>, start: Int = 0, 
             if (videos.size > 1) addView(c.symbol(R.drawable.ic_zurueck, "Voriges Video") { if (nr > 0) video(nr - 1) }) else addView(View(c), lin(dp(48), 1))
             addView(c.knopf("Moment markieren", true) { markieren() }, lin(0, INHALT, 1f).apply { setMargins(dp(8), 0, dp(8), 0) })
             if (videos.size > 1) addView(c.symbol(R.drawable.ic_vor, "Nächstes Video") { if (nr < videos.size - 1) video(nr + 1) }) else addView(View(c), lin(dp(48), 1)) })
-        v.addView(unten.apply { minimumHeight = dp(170); setPadding(0, dp(6), 0, dp(6) + Rand.unten) })
+        v.addView(unten.apply { minimumHeight = dp(176); setPadding(0, dp(6), 0, dp(6) + Rand.unten) })
         flaeche.surfaceTextureListener = object : TextureView.SurfaceTextureListener { override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { schirm = Surface(t); oeffnen() }; override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {}
             override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { anhalten(); sp?.release(); sp = null; bereit = false; schirm?.release(); schirm = null; return true }; override fun onSurfaceTextureUpdated(t: SurfaceTexture) {} }
         stand()
@@ -77,31 +78,43 @@ class MomentSeite(c: Context, private val videos: List<Medium>, start: Int = 0, 
     private fun aendern(f: (Moment) -> Moment): Moment? { val a = momente.getOrNull(wahl) ?: return null; val n = f(a); if (n.zeit != a.zeit && momente.any { it !== a && it.zeit == n.zeit }) return a; setze(momente.filter { it !== a } + n, n); return n }
     private fun stand() {
         val c = context; val l = momente; val w = l.getOrNull(wahl); wort.text = if (videos.size > 1) "Video ${nr + 1} von ${videos.size}" else "Beste Momente"
-        info.text = if (w != null) "Moment ${wahl + 1} von ${l.size} bei ${zehntel(w.zeit)}" + (if (w.drop) ", liegt auf dem Drop" else "") else if (l.isEmpty()) "Spiel das Video ab und tippe, wenn etwas Gutes passiert. Das geht auch, während es läuft." else (if (l.size == 1) "1 Moment markiert" else "${l.size} Momente markiert") + ". Tippe einen goldenen Strich an, um ihn einzustellen."
-        unten.removeAllViews(); band.invalidate(); if (w == null) return
+        info.text = if (w != null) "Moment ${wahl + 1} von ${l.size} bei ${zehntel(w.zeit)}" + (if (w.drop) ", liegt auf dem Drop" else if (w.wo == AutoSchnitt.ANFANG) ", eröffnet den Film" else if (w.wo == AutoSchnitt.ENDE) ", beendet den Film" else "") else if (l.isEmpty()) "Spiel das Video ab und tippe, wenn etwas Gutes passiert. Das geht auch, während es läuft." else (if (l.size == 1) "1 Moment markiert" else "${l.size} Momente markiert") + ". Tippe einen goldenen Strich an, um ihn einzustellen."
+        unten.removeAllViews(); band.invalidate(); if (w == null) { val v = vorschlaege; if (v != null && offene().isNotEmpty()) info.text = "Hohle Kreise sind Vorschläge von Piks. Tippe einen an, um ihn zu übernehmen."
+            if (v == null) unten.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(10), dp(16), 0); addView(c.knopf(if (sucht) "Piks sucht …" else "Piks schlägt Stellen vor") { vorschlagen() }) }); return }
         unten.addView(c.chips(listOf("Wie es passt", "Normal", "Zeitlupe", "Kurz abbremsen"), w.art) { a -> aendern { it.copy(art = a) }?.let { vorspielen(it) } })
         unten.addView(LinearLayout(c).apply { setPadding(dp(10), 0, dp(10), 0); for ((t, d) in listOf("−1 s" to -1000L, "−0,1 s" to -100L, "+0,1 s" to 100L, "+1 s" to 1000L)) addView(c.text(t, 14f, Stil.GOLD, 500).apply { gravity = Gravity.CENTER; minHeight = dp(44); background = welle(); setOnClickListener { if (laeuft) anhalten(); aendern { it.copy(zeit = (it.zeit + d).coerceIn(0, maxOf(0, m.dauer - 50))) }?.let { hin(it.zeit) } } }, lin(0, INHALT, 1f)) })
         unten.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, dp(8), 0)
-            addView(c.schalter("Auf den Drop", "", w.drop) { an -> if (an) for (v in videos) if (v.id != m.id && Momente.von(v.id).any { it.drop }) Momente.setzen(v.id, Momente.von(v.id).map { it.copy(drop = false) })
-                val a = momente.getOrNull(wahl); if (a != null) { val n = a.copy(drop = an); setze(momente.filter { it !== a }.map { it.copy(drop = false) } + n, n) } }, lin(0, INHALT, 1f)); addView(c.symbol(R.drawable.ic_muell, "Moment entfernen", Stil.MATT) { val a = momente.getOrNull(wahl); if (a != null) setze(momente.filter { it !== a }, null) }) })
+            // Anfang, Drop und Ende gibt es im Film je nur einmal: der alte Platz wird wieder frei
+            addView(c.chips(listOf("Irgendwo", "Am Anfang", "Auf den Drop", "Am Ende"), if (w.drop) 2 else if (w.wo == AutoSchnitt.ANFANG) 1 else if (w.wo == AutoSchnitt.ENDE) 3 else 0) { k -> fun frei(x: Moment) = if (k == 2 && x.drop) x.copy(drop = false) else if (k == 1 && x.wo == AutoSchnitt.ANFANG || k == 3 && x.wo == AutoSchnitt.ENDE) x.copy(wo = 0) else x
+                val a = momente.getOrNull(wahl); if (a != null) { if (k > 0) for (v in videos) if (v.id != m.id) { val l0 = Momente.von(v.id); val l1 = l0.map { frei(it) }; if (l1 != l0) Momente.setzen(v.id, l1) }
+                    val n = a.copy(drop = k == 2, wo = if (k == 1) AutoSchnitt.ANFANG else if (k == 3) AutoSchnitt.ENDE else 0); setze(momente.filter { it !== a }.map { frei(it) } + n, n) } }, lin(0, INHALT, 1f)); addView(c.symbol(R.drawable.ic_muell, "Moment entfernen", Stil.MATT) { val a = momente.getOrNull(wahl); if (a != null) setze(momente.filter { it !== a }, null) }) })
     }
+    // ---------- Vorschläge ----------
+    private var vorschlaege: Map<Long, List<Long>>? = null; private var sucht = false
+    private fun offene(): List<Long> = vorschlaege?.get(m.id)?.filter { z -> momente.none { Math.abs(it.zeit - z) < 350 } } ?: emptyList()
+    /** Dieselbe Suche wie im Autoschnitt; was gefunden wird, ist nur ein Vorschlag und erst nach einem Tipp ein Moment */
+    private fun vorschlagen() { if (sucht) return; sucht = true; stand(); val app = context.applicationContext; val l = videos
+        Thread { val e = runCatching { Rechnet.mit("Piks sieht sich das Video an") { lf -> AutoQuellen.holen(app, l.map { Triple(it.id, 0L, it.dauer) }, l, l.map { emptyList() }, lf) { weg } } }
+            haupt.post { sucht = false; if (weg) return@post; val q = e.getOrNull(); if (q == null) { android.util.Log.w("piks", "Vorschläge", e.exceptionOrNull()); Meldung.zeigen(context.act, "Dieses Video ließ sich nicht ansehen."); stand(); return@post }
+                vorschlaege = l.indices.associate { i -> l[i].id to q[i].spitzen.indices.sortedByDescending { q[i].staerke[it] }.take(8).map { q[i].spitzen[it] }.sorted() }; val n = vorschlaege!!.values.sumOf { it.size }; android.util.Log.i("piks", "Vorschläge ${vorschlaege!!.values}"); if (n == 0) Meldung.zeigen(context.act, "Piks hat keine Stelle gefunden, die heraussticht.") else if (offene().isEmpty()) Meldung.zeigen(context.act, "In diesem Video ist nichts Neues dabei, aber in den anderen."); stand() } }.start() }
     private fun waehle(i: Int) { anhalten(); wahl = i; momente.getOrNull(i)?.let { hin(it.zeit) }; stand() }
     private fun hin(z: Long) { stelle = z; if (bereit) runCatching { sp?.seekTo(z, MediaPlayer.SEEK_CLOSEST) }; band.invalidate() }
 
     // ---------- Abspielen ----------
     private fun tempo(v: Float) { if (Math.abs(v - gang) < .05f) return; gang = v; runCatching { sp?.playbackParams = PlaybackParams().setSpeed(v).setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_MUTE) } }
-    private fun spielen(ab: Long) { if (weg) return; laeuft = true; spielKnopf.visibility = GONE; lauf.los(if (ab >= m.dauer - 150) 0 else ab); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 40); context.act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    private fun anhalten() { val lief = laeuft; laeuft = false; lauf.halt(); haupt.removeCallbacks(takt); probe = null; probeTempo = 1f; if (lief && bereit) runCatching { sp?.pause() }; spielKnopf.visibility = VISIBLE; context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    private fun spielen(ab: Long) { if (weg) return; laeuft = true; spielKnopf.visibility = GONE; lauf.los(if (ab >= m.dauer - 150) 0 else ab); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 40); Wach.halten(this@MomentSeite, "spielt", true) }
+    private fun anhalten() { val lief = laeuft; laeuft = false; einzeln = false; lauf.halt(); haupt.removeCallbacks(takt); probe = null; probeTempo = 1f; if (lief && bereit) runCatching { sp?.pause() }; spielKnopf.visibility = VISIBLE; Wach.halten(this@MomentSeite, "spielt", false) }
     /** So sieht der Moment im Film aus: zwei Sekunden Film rund um die Stelle */
     private fun vorspielen(w: Moment) { anhalten(); val r = if (w.art == AutoSchnitt.BREMSEN) Rampe(Rampe.MITTE, .5) else null; probeTempo = if (w.art == AutoSchnitt.ZEITLUPE) AutoSchnitt.LANGSAM else 1f
         val lang = 2000.0; val davor = if (r != null) r.video(.5) * lang else lang * .4 * probeTempo; probeVon = maxOf(0, w.zeit - davor.toLong()); probeBis = minOf(m.dauer, probeVon + (lang * (r?.mittel ?: probeTempo.toDouble())).toLong()); probe = r; probeAb = 0; einzeln = true; spielen(probeVon) }
+    override fun pausieren() { if (laeuft) anhalten() }
     private var einzeln = false
     private val takt = object : Runnable { override fun run() { if (!laeuft) return; if (sp == null || !bereit || !lauf.laeuft()) { haupt.postDelayed(this, 30); return }
         val p = runCatching { sp!!.currentPosition.toLong() }.getOrDefault(stelle); if (lauf.ende || (einzeln && p >= probeBis)) { val z = momente.getOrNull(wahl)?.zeit; val e = einzeln; einzeln = false; anhalten(); hin(if (e && z != null) z else 0); return }
         stelle = p; if (einzeln) probe?.let { r -> tempo(r.tempo(r.film((p - probeVon) / 2000.0)).toFloat()) }; band.invalidate(); haupt.postDelayed(this, 30) } }
 
     override fun zurueck(): Boolean { anhalten(); context.act.schichtAb(this, true); fertig?.invoke(); return true }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); sp?.release(); sp = null; band.ende(); context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); sp?.release(); sp = null; band.ende(); Wach.halten(this@MomentSeite, "spielt", false) }
 
     /** Das ganze Video als Bilderstreifen mit goldenen Strichen für die Momente. Tippen und Ziehen spult, ein Tipp auf einen Strich wählt ihn. */
     private inner class Band(c: Context) : View(c) {
@@ -116,11 +129,12 @@ class MomentSeite(c: Context, private val videos: List<Medium>, start: Int = 0, 
             for ((i, q) in bilder.withIndex()) if (q != null) { cv.save(); cv.clipRect(b * i, o, b * (i + 1), u); val f = maxOf(b / q.width, (u - o) / q.height); val w = q.width * f; val h = q.height * f; val mx = b * (i + .5f); val my = (o + u) / 2; r.set(mx - w / 2, my - h / 2, mx + w / 2, my + h / 2); cv.drawBitmap(q, null, r, p); cv.restore() }
             p.color = 0x66000000; cv.drawRect(0f, o, width.toFloat(), u, p)
             for ((i, w) in momente.withIndex()) { val x = x(w.zeit).coerceIn(dpf(2f), width - dpf(2f)); val an = i == wahl; p.color = Stil.GOLD; val d = dpf(if (an) 2f else 1.2f); cv.drawRect(x - d, dpf(6f), x + d, u, p); cv.drawCircle(x, dpf(7f), dpf(if (an) 6.5f else 4.5f), p); if (w.drop) { p.color = Stil.grund; cv.drawCircle(x, dpf(7f), dpf(2f), p) } }
+            p.style = Paint.Style.STROKE; p.strokeWidth = dpf(1.5f); p.color = Stil.GOLD; for (z in offene()) { val x = x(z).coerceIn(dpf(6f), width - dpf(6f)); cv.drawCircle(x, dpf(7f), dpf(5f), p); cv.drawLine(x, dpf(12f), x, dpf(20f), p) }; p.style = Paint.Style.FILL
             val x = x(stelle).coerceIn(dpf(1f), width - dpf(1f)); p.color = Stil.TEXT; cv.drawRect(x - dpf(1f), o - dpf(3f), x + dpf(1f), height.toFloat(), p) }
         override fun onTouchEvent(e: MotionEvent): Boolean { val z = (m.dauer * (e.x / width).coerceIn(0f, 1f)).toLong().coerceAtMost(maxOf(0, m.dauer - 50))
             when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { x0 = e.x; bewegt = false }
                 MotionEvent.ACTION_MOVE -> { if (!bewegt && Math.abs(e.x - x0) < dpf(6f)) return true; if (!bewegt) { bewegt = true; parent.requestDisallowInterceptTouchEvent(true); if (laeuft) anhalten(); if (wahl >= 0) { wahl = -1; this@MomentSeite.stand() } }; stelle = z; val t = SystemClock.uptimeMillis(); if (bereit && t - sprung > 70) { sprung = t; runCatching { sp?.seekTo(z, MediaPlayer.SEEK_CLOSEST) } }; invalidate() }
-                MotionEvent.ACTION_UP -> if (bewegt) hin(z) else { val i = momente.indices.minByOrNull { Math.abs(x(momente[it].zeit) - e.x) }; if (i != null && Math.abs(x(momente[i].zeit) - e.x) < dpf(16f)) waehle(i) else { val lief = laeuft; anhalten(); wahl = -1; this@MomentSeite.stand(); if (lief) spielen(z) else hin(z) } } }
+                MotionEvent.ACTION_UP -> if (bewegt) hin(z) else { val i = momente.indices.minByOrNull { Math.abs(x(momente[it].zeit) - e.x) }; if (i != null && Math.abs(x(momente[i].zeit) - e.x) < dpf(16f)) waehle(i) else offene().minByOrNull { Math.abs(x(it) - e.x) }?.takeIf { Math.abs(x(it) - e.x) < dpf(16f) }?.let { t -> anhalten(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); val n = Moment(t); hin(t); setze(momente + n, n) } ?: run { val lief = laeuft; anhalten(); wahl = -1; this@MomentSeite.stand(); if (lief) spielen(z) else hin(z) } } }
             return true }
     }
 }

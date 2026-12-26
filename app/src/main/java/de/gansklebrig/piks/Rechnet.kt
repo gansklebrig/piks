@@ -29,6 +29,8 @@ object Rechnet {
     /** Was gerade zu zeigen ist: das zuletzt Begonnene, sonst die Hintergrundarbeit. Ganz Kurzes blitzt nicht auf. */
     fun jetzt(): Triple<String, Float, Boolean>? { val n = SystemClock.uptimeMillis(); synchronized(alle) { alle.lastOrNull { n - it.seit > 350 } }?.let { return Triple(it.text, it.anteil, false) }
         val s = Arbeit.stand; return if (s != null && s.laeuft) Triple(s.titel, s.anteil, true) else null }
+    /** Jemand wartet am Bildschirm darauf; Hintergrundarbeit zählt nicht */
+    val wartet get() = synchronized(alle) { alle.isNotEmpty() }
     val etwas get() = synchronized(alle) { alle.isNotEmpty() } || Arbeit.laeuft
 }
 

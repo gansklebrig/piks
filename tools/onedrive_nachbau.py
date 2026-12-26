@@ -16,7 +16,7 @@ def quickxor(b):
 
 class Dienst:
     def __init__(self, ordner, port=8099):
-        self.dinge = []; self.log = []; self.fehler = []; self.dort = ordner; self.port = port; self.einmal = {"401": 1, "429": 1}; os.makedirs(ordner, exist_ok=True)
+        self.dinge = []; self.log = []; self.fehler = []; self.dort = ordner; self.port = port; self.hoch = False; self.offen = {}; self.einmal = {"401": 1, "429": 1}; os.makedirs(ordner, exist_ok=True)
         aussen = self
         class H(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -27,11 +27,23 @@ class Dienst:
                 for a, w in k.items(): self.send_header(a.replace("_", "-"), w)
                 self.end_headers(); self.wfile.write(daten)
             def do_POST(self):
-                self.rfile.read(int(self.headers.get("Content-Length") or 0)); aussen.log.append(("POST", self.path))
+                r = self.rfile.read(int(self.headers.get("Content-Length") or 0)); aussen.log.append(("POST", self.path))
                 if self.path == "/auth/token": return self.aus(200, {"access_token": "probe", "refresh_token": "probe", "expires_in": 3600})
+                m = re.match(r"/v1\.0/me/drive/special/approot:/(Piks/.+)/([^/]+):/createUploadSession$", urllib.parse.unquote(self.path))
+                if m and aussen.hoch:
+                    if json.loads(r)["item"]["@microsoft.graph.conflictBehavior"] != "rename": aussen.fehler.append("würde überschreiben")
+                    k = str(len(aussen.offen)); aussen.offen[k] = [m[1], m[2], b""]; return self.aus(200, {"uploadUrl": f"http://127.0.0.1:{port}/hoch/{k}"})
                 aussen.fehler.append("schreibender Zugriff: POST " + self.path); self.aus(403, {})
             def anders(self): aussen.fehler.append(f"schreibender Zugriff: {self.command} {self.path}"); self.aus(403, {})
-            do_PUT = do_PATCH = do_DELETE = anders
+            def do_PUT(self):
+                if not self.path.startswith("/hoch/"): return self.anders()
+                o = aussen.offen[self.path.split("/")[2]]; ab, bis, n = map(int, re.match(r"bytes (\d+)-(\d+)/(\d+)", self.headers["Content-Range"]).groups()); b = self.rfile.read(int(self.headers["Content-Length"]))
+                if self.headers.get("Authorization"): aussen.fehler.append("Schlüssel an die Hochlade-Adresse geschickt")
+                if ab != len(o[2]) or bis - ab + 1 != len(b): aussen.fehler.append("Stück passt nicht")
+                o[2] += b
+                if len(o[2]) < n: return self.aus(202, {})
+                self.aus(201, aussen.dazu(o[1], o[2], "application/octet-stream", ordner="Apps/Probe/" + o[0]))
+            do_PATCH = do_DELETE = anders
             def do_GET(self):
                 try: aussen.holen(self)
                 except (BrokenPipeError, ConnectionResetError): pass
@@ -63,6 +75,9 @@ class Dienst:
             if ab + 10 < len(self.dinge): n["@odata.nextLink"] = f"http://127.0.0.1:{self.port}/v1.0/me/drive/root/delta?seite={ab + 10}"
             else: n["value"] = l + [{"id": "ABC123DEF!9", "name": "Ordner", "folder": {}}, {"id": "ABC123DEF!101", "deleted": {}}]; n["@odata.deltaLink"] = f"http://127.0.0.1:{self.port}/v1.0/me/drive/root/delta?stand=1"
             return h.aus(200, n)
+        t = [d for d, _ in self.dinge if "/Piks/Tresor/" in urllib.parse.unquote(d["parentReference"]["path"])]; ort = lambda d: urllib.parse.unquote(d["parentReference"]["path"]).split("/")[-1]
+        if w == "/v1.0/me/drive/special/approot:/Piks/Tresor:/children": return h.aus(200, {"value": [{"id": "T-" + k, "name": k, "folder": {}} for k in sorted({ort(d) for d in t})]}) if t else h.aus(404, {})
+        if w.startswith("/v1.0/me/drive/items/T-") and w.endswith("/children"): return h.aus(200, {"value": [d for d in t if ort(d) == w.split("/")[5][2:]]})
         m = re.match(r"/v1\.0/me/drive/items/([^/]+)/(content|thumbnails/0/(\w+)/content)$", w)
         nr = next((i for i, (d, _) in enumerate(self.dinge) if m and d["id"] == m[1]), None)
         if nr is None: return h.aus(404, {})

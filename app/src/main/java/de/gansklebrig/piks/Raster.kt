@@ -38,6 +38,8 @@ class Raster(c: Context, private val merke: String) : View(c) {
     var nurWaehlen: ((Medium) -> Unit)? = null
     val gewaehlt = LinkedHashSet<Medium>()
     var auswahlAn = false; private set
+    /** Die Seite ist nur zum Auswählen da: auch ohne Gewähltes bleibt die Auswahl an */
+    var immer = false
 
     private var xs = FloatArray(0); private var ys = FloatArray(0); private var bs = FloatArray(0); private var hs = FloatArray(0)
     private var kopfY = FloatArray(0)
@@ -66,6 +68,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
 
     fun setze(l: List<Medium>, tage: Boolean = true) {
         if (l === liste && tage == this.tage) { invalidate(); return }
+        if (l.size != liste.size) { if (zieht) zieht = false; gedrueckt = -1; removeCallbacks(lang); removeCallbacks(kante) }   // Plätze der alten Liste gelten nicht mehr
         val anker = if (liste.isNotEmpty() && ys.size == liste.size && pos > 1f) erstes().let { liste[it].id to ys[it] - pos } else null
         liste = l; this.tage = tage
         if (gewaehlt.isNotEmpty()) { val da = l.toHashSet(); if (gewaehlt.retainAll(da)) auswahlNeu?.invoke() }
@@ -377,7 +380,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
         playSoundEffect(android.view.SoundEffectConstants.CLICK)
         val m = liste[i]
         nurWaehlen?.let { it(m); return }
-        if (auswahlAn) { if (!gewaehlt.remove(m)) gewaehlt += m; if (gewaehlt.isEmpty()) auswahlAn = false; auswahlNeu?.invoke(); invalidate() }
+        if (auswahlAn) { if (!gewaehlt.remove(m)) gewaehlt += m; if (gewaehlt.isEmpty() && !immer) auswahlAn = false; auswahlNeu?.invoke(); invalidate() }
         else platz(i, false)?.let { oeffnen?.invoke(i, it) }
     }
     private fun fadenZu(y: Float) { val o = fadenOben() + dpf(17f); val u = fadenUnten() - dpf(17f); pos = grenze((y - o) / (u - o) * max()); invalidate() }
@@ -395,7 +398,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
             if (id !in liste.indices || ys.size != liste.size) return null
             val m = liste[id]; val n = AccessibilityNodeInfo.obtain(this@Raster, id)
             n.packageName = context.packageName; n.className = "android.widget.ImageView"; n.setParent(this@Raster)
-            n.contentDescription = (if (m.art == VIDEO) "Video " else "Bild ") + (id + 1) + ", " + Tag.voll(m.datum) + (if (m.id in Lager.fav) ", Favorit" else "") + if (Wolke.marke && Wolke.stand(m) == false) ", nicht in OneDrive" else ""
+            n.contentDescription = (if (m.art == VIDEO) "Video " else "Bild ") + (id + 1) + ", " + Tag.voll(m.datum) + (if (m.art == VIDEO) ", " + dauer(m.dauer) else "") + (if (m.id in Lager.fav) ", Favorit" else "") + if (Wolke.marke && Wolke.stand(m) == false) ", nicht in OneDrive" else ""
             val r = Rect(xs[id].toInt(), (ys[id] - pos).toInt(), (xs[id] + bs[id]).toInt(), (ys[id] - pos + hs[id]).toInt())
             @Suppress("DEPRECATION") n.setBoundsInParent(r)
             val o = IntArray(2); getLocationOnScreen(o); r.offset(o[0], o[1]); r.intersect(o[0], o[1], o[0] + width, o[1] + height); n.setBoundsInScreen(r)

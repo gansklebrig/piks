@@ -128,8 +128,9 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
     // ---------- Vorschau ----------
     private fun lautstaerke() { val u = musik ?: return; sp?.let { Laut.setzen(it, u.ton) } }
     private fun spielen(ab: Long = -1) { if (weg) return; val jetzt = if (bereit) runCatching { sp?.currentPosition?.toLong() }.getOrNull() ?: von else von; val z = if (ab >= 0) von + ab else if (jetzt >= bis - 150 || jetzt < von) von else jetzt
-        laeuft = true; frischGestellt = true; spielKnopf.visibility = GONE; begleiter.still(); lauf.los(z); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 40); context.act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    private fun anhalten() { laeuft = false; lauf.halt(); haupt.removeCallbacks(takt); runCatching { if (bereit) sp?.pause() }; begleiter.still(); spielKnopf.visibility = VISIBLE; context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        laeuft = true; frischGestellt = true; spielKnopf.visibility = GONE; begleiter.still(); lauf.los(z); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 40); Wach.halten(this@MusikSeite, "spielt", true) }
+    override fun pausieren() { if (laeuft) anhalten() }
+    private fun anhalten() { laeuft = false; lauf.halt(); haupt.removeCallbacks(takt); runCatching { if (bereit) sp?.pause() }; begleiter.still(); spielKnopf.visibility = VISIBLE; Wach.halten(this@MusikSeite, "spielt", false) }
     private var gemeldet = 0L
     private val takt = object : Runnable { override fun run() { if (!laeuft) return; val s = sp; if (s == null || !bereit || !lauf.laeuft()) { begleiter.still(); haupt.postDelayed(this, 40); return }
         val z = s.currentPosition; if (z >= bis - 60 || lauf.ende) { anhalten(); runCatching { s.seekTo(von, MediaPlayer.SEEK_CLOSEST) }; bahn?.steht(0); band?.kopf(-1); android.util.Log.i("piks", "Vorschau zu Ende"); return }
@@ -165,5 +166,5 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
             try { Musik.schreiben(app, m, f, von * 1000, if (bis >= m.dauer) Long.MAX_VALUE else bis * 1000, u, ab) { melde("Video wird gespeichert", it) }; Arbeit.ergebnis = listOf(Neu.video(app, f, m.name.substringBeforeLast('.') + "_Musik", m.datum, if (m.pfad.substringBefore('/') in listOf("DCIM", "Movies")) m.pfad else "Movies/Piks")); "Video mit Musik gespeichert, das Original ist noch da" }
             catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Musik", e); throw Arbeit.Grund("Die Musik ließ sich nicht unterlegen.") } finally { f.delete() } }) a.schichtAb(this, true) }
     override fun zurueck(): Boolean { val a = context.act; if ((musik?.schluessel ?: "") == (start0?.schluessel ?: "")) a.schichtAb(this, true) else Blatt(context).titel("Musik verwerfen?", "Das Video bleibt unverändert.").knoepfe("Verwerfen", "Weiter bearbeiten") { a.schichtAb(this, true) }.zeigen(); return true }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); Laut.weg(sp); sp?.release(); sp = null; begleiter.weg(); context.act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); Laut.weg(sp); sp?.release(); sp = null; begleiter.weg(); Wach.halten(this@MusikSeite, "spielt", false) }
 }
