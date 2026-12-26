@@ -93,7 +93,7 @@ object FeldBau {
         fun bis(t: Long, abbruch: () -> Boolean) { var ruhe = System.currentTimeMillis()
             while (true) {
                 if (bereit < 0 && !ende) { if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Feld: es geht nicht weiter")
-                    if (!rein) { val i = de.dequeueInputBuffer(1000); if (i >= 0) { val k = x.readSampleData(de.getInputBuffer(i)!!, 0); if (k < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, k, x.sampleTime, 0); x.advance() } } }
+                    if (!rein) when (de.fuettern(x)) { 2 -> { rein = true } }
                     val o = de.dequeueOutputBuffer(info, 1000); if (o < 0) continue; ruhe = System.currentTimeMillis(); if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) ende = true; if (info.size > 0) { bereit = o; zeit = info.presentationTimeUs } else de.releaseOutputBuffer(o, false); continue }
                 if (bereit < 0 || (gemalt && zeit > t)) return
                 val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(bereit, true); bereit = -1; synchronized(schloss) { val z = System.currentTimeMillis() + 3000; while (da == vor) { val r = z - System.currentTimeMillis(); if (r <= 0) throw IllegalStateException("Feld: Bild kam nicht an"); schloss.wait(r) } }

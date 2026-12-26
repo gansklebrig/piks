@@ -142,6 +142,7 @@ class FeldSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, basis: Fi
     private fun musikWaehlen(danach: () -> Unit = {}) { hoerWeg(); val a = context.act; a.mitAudio { a.schichtAuf(MusikWahl(context) { m -> if (p.musik?.id != m.id) { p.loesen(); p.musik = m; p.musikAb = 0 }; teil = 2; alles(); verlauf.merken(); danach() }) } }
     private var mp: android.media.MediaPlayer? = null; private val hoerEnde = Runnable { hoerWeg() }
     private fun hoeren() { val m = p.musik ?: return; hoerWeg(); mp = runCatching { android.media.MediaPlayer().apply { setDataSource(context, m.uri); prepare(); seekTo(p.musikStart, android.media.MediaPlayer.SEEK_CLOSEST); setVolume(p.musikLaut, p.musikLaut); start() } }.getOrNull(); haupt.postDelayed(hoerEnde, 5000) }
+    override fun pausieren() = hoerWeg()
     private fun hoerWeg() { haupt.removeCallbacks(hoerEnde); mp?.release(); mp = null }
 
     // ---------- Ansehen und speichern ----------

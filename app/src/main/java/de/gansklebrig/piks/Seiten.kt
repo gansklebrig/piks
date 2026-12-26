@@ -412,6 +412,7 @@ class SuchSeite(c: Context, vor: String) : FrameLayout(c), Schicht {
 class AudioSeite(c: Context) : FrameLayout(c), Schicht {
     override val leisten get() = true
     private var sp: MediaPlayer? = null; private var jetzt: Medium? = null; private val leiste = c.spalte(); private val titel = c.text("", 15.5f, Stil.TEXT, 500); private val regler = SeekBar(c); private val knopf = c.symbol(R.drawable.ic_pause, "Pause oder weiter") { sp?.let { if (it.isPlaying) it.pause() else it.start(); stand() } }
+    override fun tonWeg() { sp?.let { if (it.isPlaying) it.pause(); stand() } }
     private val anpasser = object : android.widget.BaseAdapter() { override fun getCount() = Lager.audio.size; override fun getItem(i: Int) = Lager.audio[i]; override fun getItemId(i: Int) = Lager.audio[i].id
         override fun getView(i: Int, alt: View?, p: ViewGroup): View { val m = Lager.audio[i]; val v = alt as? LinearLayout ?: context.zeile(R.drawable.ic_ton, "x", "x", "x"); v.findViewWithTag<TextView>("t").apply { text = m.name.substringBeforeLast('.'); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(if (m.id == jetzt?.id) Stil.GOLD else Stil.TEXT) }; v.findViewWithTag<TextView>("z").text = Ordner.schoen(m.pfad.substringAfterLast('/')) + ", " + Tag.tagLang(m.datum); v.findViewWithTag<TextView>("r").text = dauer(m.dauer); return v } }
     init {
@@ -421,9 +422,9 @@ class AudioSeite(c: Context) : FrameLayout(c), Schicht {
         s.addView(leiste); regler.max = 1000; regler.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(b: SeekBar, p: Int, ich: Boolean) { if (ich) sp?.let { it.seekTo((it.duration.toLong() * p / 1000).toInt()) } }; override fun onStartTrackingTouch(b: SeekBar) {}; override fun onStopTrackingTouch(b: SeekBar) {} })
     }
     private val takt = object : Runnable { override fun run() { val s = sp ?: return; if (!regler.isPressed) regler.progress = (s.currentPosition * 1000L / maxOf(1, s.duration)).toInt(); haupt.postDelayed(this, 300) } }
-    private fun stand() { knopf.setImageResource(if (sp?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play) }
+    private fun stand() { Wach.halten(this, Wach.TON, sp?.isPlaying == true); knopf.setImageResource(if (sp?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play) }
     private fun spiele(m: Medium) { sp?.release(); haupt.removeCallbacks(takt); jetzt = m; titel.text = m.name.substringBeforeLast('.'); leiste.visibility = VISIBLE; sp = runCatching { MediaPlayer().apply { setDataSource(context, m.uri); prepare(); setOnCompletionListener { val i = Lager.audio.indexOfFirst { it.id == m.id }; Lager.audio.getOrNull(i + 1)?.let { spiele(it) } ?: stand() }; start() } }.getOrNull(); if (sp == null) Meldung.zeigen(context.act, "Diese Datei lässt sich nicht abspielen."); stand(); haupt.post(takt); anpasser.notifyDataSetChanged() }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); Wach.weg(this); haupt.removeCallbacks(takt); sp?.release(); sp = null }
     override fun datenNeu() = anpasser.notifyDataSetChanged()
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
 }

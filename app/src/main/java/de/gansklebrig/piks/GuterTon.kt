@@ -114,7 +114,8 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
         Lager.io.execute { val b = runCatching { Vorschau.lesen(m, 1000) }.getOrNull(); haupt.post { if (b != null) standbild.setImageBitmap(b) } }
         neu()
     }
-    private fun still() { sp?.release(); sp = null }
+    private fun still() { sp?.release(); sp = null; Wach.halten(this, "spielt", false) }
+    override fun pausieren() { if (sp != null) { still(); spielKnopf.visibility = VISIBLE } }
     private fun zeit(s: Double) = (if (s < 0) "−" else "") + dauer(Math.abs(Math.round(s * 1000)))
     private fun neu() {
         val c = context; unten.removeAllViews(); statusText = null; val a = medium; val s = aus; sichern.alpha = if (s != null && !speichert) 1f else .4f
@@ -151,10 +152,10 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
             haupt.post { if (!halt()) { if (e.isSuccess) los(probe, 0) else Meldung.zeigen(context.act, "Die Vorschau ließ sich nicht bauen.") } } }
     }
     private fun los(f: File?, ab: Long) { val fl = schirm ?: return; still()
-        sp = MediaPlayer().apply { setSurface(fl); setOnPreparedListener { it.seekTo(ab, MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { if (sp === this) { standbild.visibility = GONE; start() } }; setOnCompletionListener { if (sp === this) { spielKnopf.visibility = VISIBLE } }
+        sp = MediaPlayer().apply { setSurface(fl); setOnPreparedListener { it.seekTo(ab, MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { if (sp === this) { standbild.visibility = GONE; start(); Wach.halten(this@TonSeite, "spielt", true) } }; setOnCompletionListener { if (sp === this) { spielKnopf.visibility = VISIBLE; Wach.halten(this@TonSeite, "spielt", false) } }
             runCatching { if (f != null) setDataSource(f.path) else setDataSource(context, m.uri); prepareAsync() } }
         haupt.removeCallbacks(ende); if (f == null) haupt.postDelayed(ende, lang + 800) }
-    private val ende = Runnable { if (!neuerTon) { runCatching { sp?.pause() }; spielKnopf.visibility = VISIBLE } }
+    private val ende = Runnable { if (!neuerTon) { runCatching { sp?.pause() }; Wach.halten(this, "spielt", false); spielKnopf.visibility = VISIBLE } }
 
     private fun speichern() {
         val a = context.act; val s = aus; if (speichert) return; if (s == null) { Meldung.zeigen(a, if (medium == null) "Wähl erst eine Aufnahme." else "Piks sucht noch die Stelle. Einen Moment."); return }
@@ -163,6 +164,6 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
         speichert = Arbeit.start(a, "Guter Ton", Arbeit.MEDIEN) { melde, ab -> try { Arbeit.ergebnis = listOf(GuterTon.sichern(app, m, s, h, v, ab) { melde("Video wird gespeichert", it) }); "Video mit gutem Ton gespeichert, das Original ist noch da" } catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton", e); throw Arbeit.Grund("Der Ton ließ sich nicht austauschen.") } finally { s.weg() } }
         if (speichert) { aus = null; a.schichtAb(this, true) }
     }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; haupt.removeCallbacks(ende); still(); if (!speichert) aus?.weg(); arbeiter.execute { auf?.weg(); probe.delete() }; arbeiter.shutdown() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; Wach.weg(this); haupt.removeCallbacks(ende); still(); if (!speichert) aus?.weg(); arbeiter.execute { auf?.weg(); probe.delete() }; arbeiter.shutdown() }
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
 }

@@ -27,7 +27,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        Stil.laden(this); Lager.start(this)
+        Stil.laden(this); Lager.start(this); Wach.neu(this)
         window.setDecorFitsSystemWindows(false); window.statusBarColor = 0; window.navigationBarColor = 0; window.isNavigationBarContrastEnforced = false
         window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
         wurzel = FrameLayout(this); wurzel.setBackgroundColor(Stil.grund); setContentView(wurzel); seite = b?.getInt("seite") ?: 0
@@ -45,7 +45,9 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("seite", blaetter?.seite ?: 0) }
     override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; Arbeit.hoerer -= arbeitHoerer; Arbeit.hoerer -= balkenHoerer; if (Rechnet.hoerer === balkenRuf) Rechnet.hoerer = null; if (isFinishing) Analyse.halt() }
     override fun onResume() { super.onResume(); vorn = true; Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
-    override fun onPause() { super.onPause(); vorn = false; schichten.forEach { (it as? Betrachter)?.pausieren() } }
+    override fun onPause() { super.onPause(); vorn = false; ArrayList(schichten).forEach { (it as? Schicht)?.pausieren() } }
+    /** Der Kopfhörer wurde herausgezogen, oder ein anderes Programm spielt Ton ab */
+    fun tonWeg() { ArrayList(schichten).forEach { (it as? Schicht)?.tonWeg() } }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) tresorZu(); if (rechtDa()) Analyse.nachtsWeiter(this) }
 
     // ---------- Aufbau ----------
@@ -106,7 +108,7 @@ class MainActivity : Activity() {
     fun mitAudio(tun: () -> Unit) { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) { nachAudio = tun; requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 4) } else tun() }
     /** Für die Fortschrittsanzeige langer Arbeiten; ohne die Erlaubnis laufen sie genauso, nur ohne Benachrichtigung */
     fun notizRecht() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.POST_NOTIFICATIONS) && !Einst.an(this, "notiz_gefragt", false)) { Einst.setze(this, "notiz_gefragt", true); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5) } }
-    private var vorn = false
+    var vorn = false; private set
     private val arbeitHoerer: (Arbeit.Stand) -> Unit = { arbeitZeigen() }
     private fun arbeitZeigen() { val s = Arbeit.stand ?: return; if (s.laeuft || !vorn || isDestroyed) return; Arbeit.quittieren(); getSystemService(android.app.NotificationManager::class.java).cancel(8); Lager.laden(); Fertig.zeigen(this, s.text, if (s.fehler) emptyList() else Arbeit.ergebnis, ms = 9000) }
     fun audioOeffnen() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 2) else schichtAuf(AudioSeite(this)) }
@@ -135,7 +137,7 @@ class MainActivity : Activity() {
     // ---------- Anzeige, dass Piks rechnet ----------
     private var balken: RechenBalken? = null; private var balkenAn = false
     private val balkenRuf: () -> Unit = { balkenZeigen() }; private val balkenHoerer: (Arbeit.Stand) -> Unit = { if (it.laeuft != balkenAn) { balkenAn = it.laeuft; balkenZeigen() } }
-    private fun balkenZeigen() { if (isDestroyed || !gebaut) return; val b = balken; if (b == null || b.parent !== wurzel) { if (!Rechnet.etwas) return; balken = RechenBalken(this).also { it.tag = "meldung"; wurzel.addView(it, rahmen(INHALT, INHALT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Rand.oben + dp(62) }) } } else b.schlag() }
+    private fun balkenZeigen() { if (isDestroyed || !gebaut) return; Wach.halten(this, Wach.RECHNET, Rechnet.wartet); val b = balken; if (b == null || b.parent !== wurzel) { if (!Rechnet.etwas) return; balken = RechenBalken(this).also { it.tag = "meldung"; wurzel.addView(it, rahmen(INHALT, INHALT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Rand.oben + dp(62) }) } } else b.schlag() }
 
     // ---------- Schichten ----------
     fun schichtAuf(v: View) {

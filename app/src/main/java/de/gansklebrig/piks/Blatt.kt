@@ -24,6 +24,9 @@ interface Schicht {
     /** Statusleiste sichtbar? null = egal */
     val leisten: Boolean? get() = null
     fun datenNeu() {}
+    /** Piks verschwindet vom Bildschirm oder ein anderes Programm will den Ton: alles Laufende anhalten */
+    fun pausieren() {}
+    fun tonWeg() = pausieren()
 }
 
 /** Blatt von unten: Menüs, Fragen, Eingaben. Nach unten wischen oder daneben tippen schließt es. */
@@ -54,13 +57,14 @@ class Blatt(c: Context, private val zu: (() -> Unit)? = null) : FrameLayout(c), 
         }
     }
     private val rolle = ScrollView(c).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
+    private val stapel = c.spalte(); private val fuss = c.spalte()
     private var offen = true
 
     init {
         setBackgroundColor(0xB3000000.toInt()); alpha = 0f
         setOnClickListener { schliessen() }
         rolle.addView(inhalt)
-        tafel.addView(rolle, rahmen(VOLL, INHALT))
+        stapel.addView(rolle, lin(VOLL, INHALT, 1f)); tafel.addView(stapel, rahmen(VOLL, INHALT))
         tafel.background = GradientDrawable().apply { setColor(Stil.BLATT) }
         tafel.addView(View(c).apply { setBackgroundColor(Stil.GOLD_DUNKEL) }, rahmen(VOLL, maxOf(1, dp(1))))
         tafel.isClickable = true
@@ -76,12 +80,19 @@ class Blatt(c: Context, private val zu: (() -> Unit)? = null) : FrameLayout(c), 
     fun zeile(res: Int?, t: String, zusatz: String = "", rechts: String = "", farbe: Int = Stil.TEXT, offenLassen: Boolean = false, tun: () -> Unit): Blatt {
         inhalt.addView(context.zeile(res, t, zusatz, rechts, farbe) { if (!offenLassen) schliessen(); tun() }); return this
     }
-    fun knoepfe(ja: String, nein: String = "Abbrechen", tun: () -> Unit): Blatt {
-        inhalt.addView(LinearLayout(context).apply {
-            setPadding(dp(20), dp(14), dp(20), dp(8))
+    /** [fest] = bleiben unten stehen, auch wenn das Blatt länger ist als der Bildschirm */
+    fun knoepfe(ja: String, nein: String = "Abbrechen", fest: Boolean = false, tun: () -> Unit): Blatt {
+        if (fest) { inhalt.setPadding(0, dp(14), 0, dp(6)); if (fuss.parent == null) stapel.addView(fuss.apply { setBackgroundColor(Stil.BLATT) }, lin()) }
+        (if (fest) fuss else inhalt).addView(LinearLayout(context).apply {
+            setPadding(dp(20), dp(if (fest) 8 else 14), dp(20), if (fest) dp(12) + Rand.unten else dp(8))
             addView(context.knopf(nein) { schliessen() }, lin(0, INHALT, 1f).apply { marginEnd = dp(10) })
             addView(context.knopf(ja, true) { schliessen(); tun() }, lin(0, INHALT, 1f))
         }); return this
+    }
+    /** Seltenes: erst nach einem Tipp auf [t] zu sehen */
+    fun klappe(t: String, zusatz: String, auf: Boolean, merken: (Boolean) -> Unit, bauen: (LinearLayout) -> Unit): Blatt {
+        val s = context.spalte().apply { visibility = if (auf) VISIBLE else GONE }; bauen(s); val z = context.zeile(null, t, zusatz, if (auf) "Zuklappen" else "Aufklappen"); inhalt.addView(z); inhalt.addView(s)
+        z.setOnClickListener { val an = s.visibility != VISIBLE; s.visibility = if (an) VISIBLE else GONE; z.findViewWithTag<TextView>("r")?.text = if (an) "Zuklappen" else "Aufklappen"; merken(an); if (an) rolle.post { rolle.smoothScrollTo(0, z.top) } }; return this
     }
     fun dazu(v: View, p: LinearLayout.LayoutParams = lin()): Blatt { inhalt.addView(v, p); return this }
 

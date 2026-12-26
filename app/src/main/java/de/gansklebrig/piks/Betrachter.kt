@@ -196,20 +196,22 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         // Aus OneDrive läuft das Video direkt aus dem Netz; über mobile Daten nur mit Erlaubnis
         if (m.online != null && !(spieler != null && fuer == m.id) && adresse?.first != m.id) { Online.mitFunk(context.act, if (Online.schonDa(m)) 0 else maxOf(m.groesse, 1), "Das Video", 1) { stromHolen(m) }; return }
         spielKnopf.visibility = GONE; pause.setImageResource(R.drawable.ic_pause); pause.contentDescription = "Pause"
-        context.act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val s = spieler
-        if (s != null && fuer == m.id) { if (bereit) s.start(); return }
-        stopp(); fuer = m.id; bereit = false
+        if (s != null && fuer == m.id) { Wach.halten(this, Wach.BILD, true); if (bereit) { tonDa(s); s.start() }; return }
+        stopp(); fuer = m.id; bereit = false; Wach.halten(this, Wach.BILD, true)   // erst nach stopp(), das nimmt es weg
         video.visibility = VISIBLE; flaeche.videoPlatz()
         spieler = MediaPlayer().apply {
             setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            setOnPreparedListener { bereit = true; it.start(); haupt.post(takt) }
+            setOnPreparedListener { bereit = true; tonDa(it); it.start(); haupt.post(takt) }
             setOnCompletionListener { anhalten(); it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
             setOnErrorListener { _, _, _ -> stopp(); spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
             if (schirm != null) setSurface(schirm) else if (video.isAvailable) { schirm = Surface(video.surfaceTexture); setSurface(schirm) }
             runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(Tresor.quelle(m.datei)) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
     }
+    /** Nur ein Video mit Ton hält fremde Musik an */
+    private fun tonDa(s: MediaPlayer) { if (runCatching { s.trackInfo.any { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO } }.getOrDefault(true)) Wach.halten(this, Wach.SPIELT, true) }
+    private fun ausgespielt() { Wach.halten(this, Wach.BILD, false); Wach.halten(this, Wach.SPIELT, false) }
     /** Kurzzeit-Adresse des Videos aus OneDrive, gilt für genau ein Abspielen */
     private var adresse: Pair<Long, Wolke.Ziel>? = null; private var holt = 0L
     private fun stromHolen(m: Medium) {
@@ -222,18 +224,18 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private fun anhalten() {
         runCatching { if (bereit) spieler?.pause() }; pause.setImageResource(R.drawable.ic_play); pause.contentDescription = "Weiter abspielen"
         if (!dia) spielKnopf.visibility = VISIBLE
-        context.act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ausgespielt()
     }
     private fun stopp() {
         haupt.removeCallbacks(takt); spieler?.release(); spieler = null; bereit = false; fuer = 0; video.visibility = GONE
-        if (!dia) context.act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ausgespielt()
     }
-    fun pausieren() { if (spieler != null && bereit && spieler!!.isPlaying) anhalten(); if (dia) diaEnde() }
+    override fun pausieren() { if (spieler != null) { if (!bereit) { stopp(); neuesBild() } else if (spieler!!.isPlaying) anhalten() }; if (dia) diaEnde() }   // noch am Laden: sonst liefe es im Hintergrund los
 
     // ---------- Diashow ----------
     private val diaTakt = Runnable { if (dia) { if (jetzt?.art == VIDEO) abspielen() else flaeche.weiter() } }
-    fun diashow() { zeigeKnoepfe(false); dia = true; spielKnopf.visibility = GONE; context.act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); haupt.postDelayed(diaTakt, 3500) }
-    private fun diaEnde() { dia = false; haupt.removeCallbacks(diaTakt); context.act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); neuesBild(); Meldung.zeigen(context.act, "Diashow beendet", ms = 1500) }
+    fun diashow() { zeigeKnoepfe(false); dia = true; spielKnopf.visibility = GONE; Wach.halten(this, "dia", true); haupt.postDelayed(diaTakt, 3500) }
+    private fun diaEnde() { dia = false; haupt.removeCallbacks(diaTakt); Wach.halten(this, "dia", false); neuesBild(); Meldung.zeigen(context.act, "Diashow beendet", ms = 1500) }
 
     // ---------- Aktionen ----------
     private fun bearbeiten() {
@@ -294,7 +296,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         if (i < 0) { flaeche.zoomWeg(); neuesBild() } else beschriften()
         flaeche.invalidate()
     }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); stopp(); lader.shutdownNow() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); stopp(); Wach.weg(this); lader.shutdownNow() }
 
     private val lader = Executors.newFixedThreadPool(2)
 

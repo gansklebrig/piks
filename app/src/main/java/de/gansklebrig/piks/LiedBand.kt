@@ -13,10 +13,18 @@ object Wellen {
     fun zuLang(m: Medium) = m.dauer > HOECHSTENS
     fun da(m: Medium): Takt.Companion.Huelle? = da[m.id]
     fun merken(m: Medium, h: Takt.Companion.Huelle) { da.remove(m.id); da[m.id] = h; while (da.size > 3) da.remove(da.keys.first()) }
+    // Einmal angehörte Lieder bleiben im Zwischenspeicher, damit ein Entwurf sofort wieder offen ist
+    private fun ordner(c: Context) = java.io.File(c.cacheDir, "wellen").apply { mkdirs() }
+    private fun datei(c: Context, m: Medium) = java.io.File(ordner(c), "${m.id}_${m.geaendert}_${m.groesse}_1")
+    private fun lesen(f: java.io.File): Takt.Companion.Huelle? { if (!f.exists()) return null; return runCatching { val b = java.nio.ByteBuffer.wrap(f.readBytes()); val a = Array(4) { FloatArray(b.int.also { n -> require(n in 0..20_000_000) }) { b.float } }; require(!b.hasRemaining() && a[0].isNotEmpty()); f.setLastModified(System.currentTimeMillis()); Takt.Companion.Huelle(a[0], a[1], a[2], a[3]) }.getOrElse { f.delete(); null } }
+    private fun ablegen(c: Context, m: Medium, h: Takt.Companion.Huelle) { runCatching { val l = listOf(h.alles, h.tief, h.bass, h.voll); val b = java.nio.ByteBuffer.allocate(l.sumOf { 4 + it.size * 4 }); for (a in l) { b.putInt(a.size); a.forEach { b.putFloat(it) } }
+        val z = datei(c, m); val t = java.io.File(z.path + ".neu"); t.writeBytes(b.array()); t.renameTo(z); ordner(c).listFiles()?.sortedByDescending { it.lastModified() }?.drop(40)?.forEach { it.delete() } } }
+    /** Hört ein Lied an oder holt das Ergebnis vom letzten Mal. Hintergrund-Faden */
+    fun untersuchen(c: Context, m: Medium, fort: (Float) -> Unit, halt: () -> Boolean): Takt.Companion.Huelle { lesen(datei(c, m))?.let { return it }; val t0 = android.os.SystemClock.elapsedRealtime(); return Takt.huelle(FilmTon.mono(c, m, fort, halt)).also { android.util.Log.i("piks", "Lied angehört in ${android.os.SystemClock.elapsedRealtime() - t0} ms"); ablegen(c, m, it) } }
     /** Nur vom Hauptfaden. [halt] = niemand braucht es mehr */
     fun holen(c: Context, m: Medium, halt: () -> Boolean, fertig: () -> Unit) {
         if (da(m) != null || zuLang(m) || m.id in kaputt) return; dran[m.id]?.let { it += fertig; return }; dran[m.id] = arrayListOf(fertig); val app = c.applicationContext
-        Thread { val e = runCatching { Rechnet.mit("Piks hört sich das Lied an") { l -> Takt.huelle(FilmTon.mono(app, m, { l.stand(it * .9f) }, halt)) } }
+        Thread { val e = runCatching { Rechnet.mit("Piks hört sich das Lied an") { l -> untersuchen(app, m, { l.stand(it * .9f) }, halt) } }
             haupt.post { val w = dran.remove(m.id); e.onSuccess { merken(m, it) }.onFailure { if (it !is InterruptedException) { kaputt += m.id; android.util.Log.w("piks", "Wellenform", it) } }; w?.forEach { it() } } }.start()
     }
 }
