@@ -65,6 +65,9 @@ def runter(s, n=6):
         if k and k[2][3] < H * .9: return
         wisch(.5, .7, .5, .35, 400)
     if finde(s, t=1): return   # letzte Zeile: weiter nach oben geht es nicht
+    for _ in range(n):   # Seiten merken sich ihre Stelle: Dann steht das Gesuchte weiter oben
+        wisch(.5, .62, .5, .85, 400)
+        if finde(s, t=1): return
     raise RuntimeError(f"beim Rollen nicht gefunden: „{s}“")
 def lebt(): return adb(f"pidof {PKG}").strip() != ""
 def start(): adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
