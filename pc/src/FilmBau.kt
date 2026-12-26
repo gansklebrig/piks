@@ -186,14 +186,14 @@ object FilmBau {
         return t }
 
     /** Rechnet den ganzen Film. [genau] = zum Speichern, sonst schnelle Vorschau mit denselben Schnitten und Wirkungen */
-    fun schreiben(p: Plan, ziel: File, kante: Int, klein: Boolean, genau: Boolean, ab: () -> Boolean, fps: Int = 30, melde: (String, Float) -> Unit) {
+    fun schreiben(p: Plan, ziel: File, kante: Int, klein: Boolean, genau: Boolean, ab: () -> Boolean, fps: Int = 30, /** Zwischenfilm für eine Collage: ohne Ton, dafür fast verlustfrei */ stumm: Boolean = false, melde: (String, Float) -> Unit) {
         if (p.l.isEmpty()) throw Grund("Im Film ist noch nichts."); p.l.firstOrNull { it.d.id != Bestand.KARTE && !it.d.datei.exists() }?.let { throw Grund("„${it.d.name}“ ist nicht mehr da.") }; p.l.firstOrNull { it.d.fern }?.let { throw Grund("„${it.d.name}“ liegt nur in OneDrive. Hol die Datei zuerst auf den PC.") }
         val (w, h) = p.masse(kante); val g = p.grenzen(); val wav = File.createTempFile("ton", ".wav", Orte.temp); val mitte = File(ziel.parentFile, ziel.name + ".teil.mp4"); val log = File.createTempFile("ffm", ".txt", Orte.temp); var en: Process? = null; val offen = HashMap<Int, Quelle>(); var tonFehler: Throwable? = null; var mitTon = false; var ende = false; var schreiber: Thread? = null
-        val halt = { ende || ab() }; val tonFaden = Thread({ try { mitTon = ton(p, g, wav, halt) } catch (e: Throwable) { tonFehler = e } }, "ton")
+        val halt = { ende || ab() }; val tonFaden = Thread({ try { mitTon = !stumm && ton(p, g, wav, halt) } catch (e: Throwable) { tonFehler = e } }, "ton")
         try {
             melde("Der Film wird vorbereitet", -1f); tonFaden.start(); val gewinn = if (p.angleich) Farbmittel.rechnen(p, melde) else emptyMap(); val tabellen = HashMap<String, IntArray?>(); tonFaden.join(); tonFehler?.let { throw it }
             val a = arrayListOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${w}x$h", "-r", "$fps", "-i", "EIN"); if (mitTon) a += listOf("-i", wav.path); a += listOf("-map", "0:v"); if (mitTon) a += listOf("-map", "1:a", "-c:a", "aac", "-b:a", "192k")
-            a += if (klein && genau) listOf("-c:v", "libx265", "-preset", "fast", "-crf", "23", "-tag:v", "hvc1", "-x265-params", "log-level=error") else listOf("-c:v", "libx264", "-preset", if (genau) "medium" else "ultrafast", "-crf", if (genau) "18" else "25", "-g", if (genau) "${fps * 4}" else "15", "-profile:v", "high")
+            a += if (stumm) listOf("-c:v", "libx264", "-preset", "ultrafast", "-crf", if (genau) "10" else "20", "-g", "$fps") else if (klein && genau) listOf("-c:v", "libx265", "-preset", "fast", "-crf", "23", "-tag:v", "hvc1", "-x265-params", "log-level=error") else listOf("-c:v", "libx264", "-preset", if (genau) "medium" else "ultrafast", "-crf", if (genau) "18" else "25", "-g", if (genau) "${fps * 4}" else "15", "-profile:v", "high")
             a += listOf("-vf", "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mitte.path)
             val rohr = Rohr.auf(log) { u -> a.map { if (it == "EIN") u else it } }; en = rohr.p
             // Schreiben läuft neben dem Malen her

@@ -98,7 +98,7 @@ object VideoFarbe {
             fun zahl(k: String) = runCatching { if (bf.containsKey(k)) bf.getInteger(k) else 0 }.getOrDefault(0)
             val mime = bf.getString(MediaFormat.KEY_MIME)!!; val fps = zahl(MediaFormat.KEY_FRAME_RATE).takeIf { it in 5..240 } ?: 30; val fps2 = (fps * tempo).toInt().coerceIn(10, if (tempo == 1f) 240 else 60)
             var rate = zahl(MediaFormat.KEY_BIT_RATE).toLong(); if (rate <= 0) rate = m.groesse * 8000 / maxOf(1, m.dauer); if (mime.contains("hevc") || mime.contains("av01")) rate = rate * 3 / 2; rate = (rate * sk * sk).toLong().coerceIn(3_000_000, 100_000_000)
-            val ef = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, rate.toInt()); setInteger(MediaFormat.KEY_FRAME_RATE, fps2); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1) }
+            val ef = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, rate.toInt()); setInteger(MediaFormat.KEY_FRAME_RATE, fps2); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1); FilmBau.farbraum(this) }
             val en = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); enc = en; en.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); val es = en.createInputSurface(); ein = es; en.start()
             val g = GlMaler(es); gl = g; g.faerben(f); val schloss = Object(); var da = 0
             g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))
@@ -113,7 +113,7 @@ object VideoFarbe {
             var vorher = Long.MIN_VALUE / 2; var rein = false; var gemalt = false; var fertig = false; var stand = 0f; var ruhe = System.currentTimeMillis()
             while (!fertig) {
                 if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter")
-                if (!rein) { val i = de.dequeueInputBuffer(2000); if (i >= 0) { val n = bx.readSampleData(de.getInputBuffer(i)!!, 0); if (n < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, n, bx.sampleTime, 0); bx.advance() }; ruhe = System.currentTimeMillis() } }
+                if (!rein) when (de.fuettern(bx)) { 1 -> ruhe = System.currentTimeMillis(); 2 -> { rein = true; ruhe = System.currentTimeMillis() } }
                 if (!gemalt) { val o = de.dequeueOutputBuffer(info, 2000); if (o >= 0) { ruhe = System.currentTimeMillis(); val aus = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; val z = info.presentationTimeUs; val neuZ = ((z - von) / tempo).toLong(); val zeigen = info.size > 0 && z >= von && z <= ende && (tempo <= 1f || neuZ - vorher >= 15_500); if (zeigen) vorher = neuZ   // Zeitraffer: höchstens 60 Bilder je Sekunde
                     val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
                     if (zeigen) { synchronized(schloss) { val t = System.currentTimeMillis() + 3000; while (da == vor) { val rest = t - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }; g.male(w, h, w, h, neuZ * 1000, ruhe = korr?.let { k -> val j = k.stelle(z); floatArrayOf(k.x[j], k.y[j], k.a[j], k.zoom) }) }

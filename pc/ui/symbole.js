@@ -1,5 +1,6 @@
 // Aus den Symbolen der Handy-App erzeugt
 const SYMBOLE = {
+ "collage": "<path d=\"M3.5,4.5h17v15h-17zM12,4.5v15M12,12h8.5\" stroke-width=\"1.6\"/>",
  "ok": "<path d=\"M5 12.5l5 5L19 7\"/>",
  "album": "<path d=\"M4,8h16v12h-16z\" stroke-width=\"1.6\"/><path d=\"M6.5,5h11\" stroke-width=\"1.6\"/><path d=\"M8.5,2.5h7\" stroke-width=\"1.6\"/>",
  "ausschnitt": "<path d=\"M4,9v-5h5M15,4h5v5M20,15v5h-5M9,20h-5v-5M9.5,9.5h5v5h-5z\" stroke-width=\"1.6\"/>",

@@ -10,6 +10,7 @@ import android.view.Gravity
 object Titelbild {
     private var karte: HashMap<String, Long>? = null
     private fun alle() = synchronized(this) { karte ?: HashMap<String, Long>().also { m -> Lager.db.rawQuery("SELECT art, medium FROM titel", null).use { while (it.moveToNext()) m[it.getString(0)] = it.getLong(1) }; karte = m } }
+    fun vergessen() = synchronized(this) { karte = null }
     /** Das gewählte Titelbild; gibt es das nicht (mehr), das übliche */
     fun von(art: String, sonst: Medium?): Medium? = alle()[art]?.let { Lager.nachId[it] } ?: sonst
     fun hat(art: String) = alle().containsKey(art)
@@ -51,17 +52,17 @@ object NamensRunde {
         fun chips() { vorschlag.removeAllViews(); val t = feld.text.toString().trim(); val l = namen.filter { t.isEmpty() || it.name.contains(t, true) }.take(20); vorschlag.visibility = if (l.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE; if (l.isNotEmpty()) vorschlag.addView(a.chips(l.map { it.name }, -1) { k -> fragen(l[k]) }) }
         fun weiter() = naechste(a, offen, { ++i }, ::ende) { zeig(it, bild, zahl, feld, i, offen.size); chips() }
         // Zusammenlegen lässt sich nicht zurücknehmen, deshalb erst beide Gesichter zeigen und fragen
-        fragen = { gl -> val p = offen[i]; feld.clearFocus(); a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(feld.windowToken, 0)   // sonst läge die Frage hinter der Tastatur
+        fragen = fr@{ gl -> val p = offen.getOrNull(i) ?: return@fr; feld.clearFocus(); a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(feld.windowToken, 0)   // sonst läge die Frage hinter der Tastatur
             Blatt(a) { chips() }.titel("Ist das auch ${gl.name}?", "Dann legt Piks beide zusammen. Das lässt sich nicht zurücknehmen.")
             .dazu(LinearLayout(a).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)); for (x in listOf(p, gl)) addView(rund(a).also { v -> v.contentDescription = if (x === gl) "Gesicht von ${gl.name}" else "Neues Gesicht"; Lager.io.execute { val g = Gesichter.bild(x); haupt.post { v.setImageBitmap(g) } } }, LinearLayout.LayoutParams(dp(92), dp(92)).apply { setMargins(dp(10), 0, dp(10), 0) }) })
             .knoepfe("Ja, zusammenlegen", "Nein") { Analyse.personZusammen(gl.id, p.id); gut++; weiter() }.zeigen() }
-        fun speichern() { val n = feld.text.toString().trim(); if (n.isEmpty()) { Meldung.zeigen(a, "Tippe einen Namen ein oder geh mit „Weiter“ zur nächsten Person."); return }; val p = offen[i]; val gl = namen.firstOrNull { it.name.equals(n, true) }
+        fun speichern() { val n = feld.text.toString().trim(); if (n.isEmpty()) { Meldung.zeigen(a, "Tippe einen Namen ein oder geh mit „Weiter“ zur nächsten Person."); return }; val p = offen.getOrNull(i) ?: return; val gl = namen.firstOrNull { it.name.equals(n, true) }
             if (gl != null) { fragen(gl); return }; gut++; Analyse.personName(p.id, n); namen.add(0, Person(p.id, n, p.anzahl, p.gesicht)); weiter() }
         feld.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {}; override fun onTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {}; override fun afterTextChanged(s: android.text.Editable?) { chips() } })
         feld.setOnEditorActionListener { _, k, _ -> if (k == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { speichern(); true } else false }
         b.dazu(bild, LinearLayout.LayoutParams(a.dp(132), a.dp(132)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = a.dp(4) }).dazu(zahl).dazu(vorschlag).dazu(feld, lin().apply { setMargins(a.dp(20), a.dp(4), a.dp(20), 0) })
         b.dazu(LinearLayout(a).apply { setPadding(dp(20), dp(14), dp(20), dp(4)); addView(a.knopf("Weiter") { weiter() }, lin(0, INHALT, 1f).apply { marginEnd = dp(10) }); addView(a.knopf("Speichern", true) { speichern() }, lin(0, INHALT, 1f)) })
-        b.zeile(R.drawable.ic_zu, "Diese Person nicht anzeigen", offenLassen = true) { Analyse.personWeg(offen[i].id); weiter() }
+        b.zeile(R.drawable.ic_zu, "Diese Person nicht anzeigen", offenLassen = true) { offen.getOrNull(i)?.let { p -> Analyse.personWeg(p.id); weiter() } }
         zeig(offen[0], bild, zahl, feld, 0, offen.size); chips(); b.zeigen(); feld.post { feld.requestFocus(); a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(feld, 0) }
     }
     private fun rund(a: MainActivity) = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: android.view.View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) } } }

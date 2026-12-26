@@ -160,16 +160,23 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
                     b.zeile(if (alleFav) R.drawable.ic_herz else R.drawable.ic_herz_voll, if (alleFav) "Aus den Favoriten nehmen" else "Zu den Favoriten") { Lager.favorit(l.map { it.id }, !alleFav); ende() }
                     if (album != null && album.regel == null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(album.id, l.map { it.id }); ende() }
                     if (person != null) b.zeile(R.drawable.ic_zu, "Das ist nicht $name") { Analyse.nichtDiese(person.id, l.map { it.id }); ende() }
-                    if (l.size <= FilmSeite.MAX && (l.size >= 2 || l.any { it.art == VIDEO })) b.zeile(R.drawable.ic_film, "Film schneiden", "Kürzen, ordnen, Musik darunterlegen") { ende(); a.schichtAuf(FilmSeite(c, l)) }
-                    if (l.size <= FilmSeite.MAX && l.any { it.art == VIDEO }) b.zeile(R.drawable.ic_auto, "Autoschnitt", "Piks schneidet die besten Stellen auf ein Lied") { ende(); a.schichtAuf(FilmSeite(c, l, auto = true)) }
-                    if (l.size in 2..FilmSeite.MAX && l.any { it.art == VIDEO }) b.zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { ende(); a.schichtAuf(FeldSeite(c, l)) }
-                    if (l.all { it.art == VIDEO }) b.zeile(R.drawable.ic_ton, "Guter Ton", if (l.size == 1) "Handyton durch eine saubere Aufnahme ersetzen" else "Eine Aufnahme für alle, Piks findet die Stellen") { if (l.size == 1) { ende(); a.schichtAuf(TonSeite(c, l[0])) } else GuterTon.viele(a, l, ende) }
-                    if (Wolke.darfHochladen(c) && l.any { Wolke.stand(it) != true }) b.zeile(R.drawable.ic_hoch, "Nach OneDrive hochladen") { Wolke.hochladenStart(a, l.filter { Wolke.stand(it) != true }, Einst.an(c, "hoch_wlan", true)); ende() }
-                    if (l.size in 2..CollageSeite.MAX) b.zeile(R.drawable.ic_bild, "Collage im goldenen Rahmen") { a.schichtAuf(CollageSeite(c, l, ende)) }
-                    if (l.any { it.art == BILD }) b.zeile(R.drawable.ic_filter, "Look anwenden", "Eigener Look oder Filter, Originale bleiben") { Looks.anwenden(a, l, ende) }
-                    b.zeile(R.drawable.ic_drehen, "Drehen ohne Verlust") { Drehen.fragen(a, l, ende) }
-                    b.zeile(R.drawable.ic_stift, "Umbenennen", if (l.size > 1) "Gemeinsamer Name mit Nummer" else "") { Aktionen.umbenennen(a, l, ende) }
-                    b.zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, l, ende) }; b.dazu(c.zeile(R.drawable.ic_info, "Zusammen " + bytes(l.sumOf { it.groesse }))); b.zeigen() }
+                    b.gruppe("Film und Ton") {
+                        if (l.size <= FilmSeite.MAX && (l.size >= 2 || l.any { it.art == VIDEO })) zeile(R.drawable.ic_film, "Film schneiden", "Kürzen, ordnen, Musik darunterlegen") { ende(); a.schichtAuf(FilmSeite(c, l)) }
+                        if (l.size <= FilmSeite.MAX && l.any { it.art == VIDEO }) zeile(R.drawable.ic_auto, "Autoschnitt", "Piks schneidet die besten Stellen auf ein Lied") { ende(); a.schichtAuf(FilmSeite(c, l, auto = true)) }
+                        if (l.size in 2..FilmSeite.MAX && l.any { it.art == VIDEO }) zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { ende(); a.schichtAuf(FeldSeite(c, l)) }
+                        if (l.all { it.art == VIDEO }) zeile(R.drawable.ic_ton, "Guter Ton", if (l.size == 1) "Handyton durch eine saubere Aufnahme ersetzen" else "Eine Aufnahme für alle, Piks findet die Stellen") { if (l.size == 1) { ende(); a.schichtAuf(TonSeite(c, l[0])) } else GuterTon.viele(a, l, ende) }
+                    }
+                    b.gruppe("Bilder verändern") {
+                        if (l.any { it.art == BILD }) zeile(R.drawable.ic_filter, "Look anwenden", "Eigener Look oder Filter, Originale bleiben") { Looks.anwenden(a, l, ende) }
+                        if (l.size in 2..CollageSeite.MAX) zeile(R.drawable.ic_bild, "Collage im goldenen Rahmen") { a.schichtAuf(CollageSeite(c, l, ende)) }
+                        zeile(R.drawable.ic_drehen, "Drehen ohne Verlust") { Drehen.fragen(a, l, ende) }
+                    }
+                    b.gruppe("Ordnen und sichern") {
+                        zeile(R.drawable.ic_stift, "Umbenennen", if (l.size > 1) "Gemeinsamer Name mit Nummer" else "") { Aktionen.umbenennen(a, l, ende) }
+                        if (Wolke.darfHochladen(c) && l.any { Wolke.stand(it) != true }) zeile(R.drawable.ic_hoch, "Nach OneDrive hochladen") { Wolke.hochladenStart(a, l.filter { Wolke.stand(it) != true }, Einst.an(c, "hoch_wlan", true)); ende() }
+                        zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, l, ende) }
+                    }
+                    b.dazu(c.zeile(R.drawable.ic_info, "Zusammen " + bytes(l.sumOf { it.groesse }))); b.zeigen() }
             }
         }
     }
@@ -288,7 +295,7 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
         inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
         inhalt.addView(c.bereich("Privat und Papierkorb"))
         inhalt.addView(c.zeile(R.drawable.ic_schloss, "Tresor", "Mit eigenem Passwort verschlüsselt") { a.tresorOeffnen() })
-        inhalt.addView(c.zeile(R.drawable.ic_muell, "Papierkorb", "Gelöschtes bleibt hier 30 Tage") { a.schichtAuf(RasterSeite(c, "Papierkorb", { Lager.abfragen(true).filter { it.art != AUDIO }.sortedBy { it.ablauf }.reversed() }, RasterSeite.PAPIERKORB)) })
+        inhalt.addView(c.zeile(R.drawable.ic_muell, "Papierkorb", "Gelöschtes bleibt hier 30 Tage") { a.schichtAuf(RasterSeite(c, "Papierkorb", { runCatching { Lager.abfragen(true) }.getOrDefault(emptyList()).filter { it.art != AUDIO }.sortedBy { it.ablauf }.reversed() }, RasterSeite.PAPIERKORB)) })
     }
     companion object { fun neuesAlbum(a: MainActivity) = Blatt(a).titel("Neues Album")
         .zeile(R.drawable.ic_album, "Selbst zusammenstellen", "Du legst Bilder hinein") { Blatt.eingabe(a, "Neues Album", "", "Name des Albums", "Anlegen") { n -> Lager.albumNeu(n, null) { id -> Lager.alben.firstOrNull { it.id == id }?.let { a.albumOeffnen(it) } } } }
@@ -326,7 +333,10 @@ fun OrdnerSeite(c: Context, o: Ordner): RasterSeite {
 
 class DingeSeite(c: Context) : Sammelseite(c, "Personen & Dinge") {
     private val fort = c.text("", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(6)); visibility = GONE }
-    init { kopf.addView(c.symbol(R.drawable.ic_suche, "Suchen in Personen und Dingen") { c.act.sucheOeffnen("") }); ((kopf.parent) as LinearLayout).addView(fort, 1); Analyse.hoerer += { stand(); if (!Analyse.laeuft || Analyse.fertig % 5 == 0) neu() } }
+    init { kopf.addView(c.symbol(R.drawable.ic_suche, "Suchen in Personen und Dingen") { c.act.sucheOeffnen("") }); ((kopf.parent) as LinearLayout).addView(fort, 1) }
+    private val hoerer: () -> Unit = { stand(); if (!Analyse.laeuft || Analyse.fertig % 5 == 0) neu() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Analyse.hoerer += hoerer; stand() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); Analyse.hoerer -= hoerer }
     fun stand() { val l = Analyse.laeuft && Analyse.gesamt > 0 && Analyse.fertig < Analyse.gesamt; fort.visibility = if (l) VISIBLE else GONE; if (l) fort.text = "Piks schaut sich deine Bilder an: ${zahl(Analyse.fertig)} von ${zahl(Analyse.gesamt)}. Alles bleibt auf dem Handy." }
     override fun sammeln(): Pair<String, () -> Unit> {
         val pe = Analyse.personen(); val titel = { art: String, l: List<Analyse.Ding> -> l.map { d -> val t = Titelbild.von("$art:${d.name}", d.bild); if (t == null || t === d.bild) d else Analyse.Ding(d.name, d.anzahl, t) } }; val di = titel("ding", Analyse.dinge()); val or = titel("ort", Analyse.orte()); val g = pe.take(24).map { it to Gesichter.bild(it) }; val vi = Lager.alle.count { it.art == VIDEO }; val gi = Lager.alle.count { it.gif }; val sc = Lager.alle.count { it.pfad.contains("screenshot", true) }; Wolke.bereit(context)
@@ -412,6 +422,7 @@ class SuchSeite(c: Context, vor: String) : FrameLayout(c), Schicht {
 class AudioSeite(c: Context) : FrameLayout(c), Schicht {
     override val leisten get() = true
     private var sp: MediaPlayer? = null; private var jetzt: Medium? = null; private val leiste = c.spalte(); private val titel = c.text("", 15.5f, Stil.TEXT, 500); private val regler = SeekBar(c); private val knopf = c.symbol(R.drawable.ic_pause, "Pause oder weiter") { sp?.let { if (it.isPlaying) it.pause() else it.start(); stand() } }
+    override fun tonWeg() { sp?.let { if (it.isPlaying) it.pause(); stand() } }
     private val anpasser = object : android.widget.BaseAdapter() { override fun getCount() = Lager.audio.size; override fun getItem(i: Int) = Lager.audio[i]; override fun getItemId(i: Int) = Lager.audio[i].id
         override fun getView(i: Int, alt: View?, p: ViewGroup): View { val m = Lager.audio[i]; val v = alt as? LinearLayout ?: context.zeile(R.drawable.ic_ton, "x", "x", "x"); v.findViewWithTag<TextView>("t").apply { text = m.name.substringBeforeLast('.'); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(if (m.id == jetzt?.id) Stil.GOLD else Stil.TEXT) }; v.findViewWithTag<TextView>("z").text = Ordner.schoen(m.pfad.substringAfterLast('/')) + ", " + Tag.tagLang(m.datum); v.findViewWithTag<TextView>("r").text = dauer(m.dauer); return v } }
     init {
@@ -421,9 +432,9 @@ class AudioSeite(c: Context) : FrameLayout(c), Schicht {
         s.addView(leiste); regler.max = 1000; regler.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(b: SeekBar, p: Int, ich: Boolean) { if (ich) sp?.let { it.seekTo((it.duration.toLong() * p / 1000).toInt()) } }; override fun onStartTrackingTouch(b: SeekBar) {}; override fun onStopTrackingTouch(b: SeekBar) {} })
     }
     private val takt = object : Runnable { override fun run() { val s = sp ?: return; if (!regler.isPressed) regler.progress = (s.currentPosition * 1000L / maxOf(1, s.duration)).toInt(); haupt.postDelayed(this, 300) } }
-    private fun stand() { knopf.setImageResource(if (sp?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play) }
+    private fun stand() { Wach.halten(this, Wach.TON, sp?.isPlaying == true); knopf.setImageResource(if (sp?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play) }
     private fun spiele(m: Medium) { sp?.release(); haupt.removeCallbacks(takt); jetzt = m; titel.text = m.name.substringBeforeLast('.'); leiste.visibility = VISIBLE; sp = runCatching { MediaPlayer().apply { setDataSource(context, m.uri); prepare(); setOnCompletionListener { val i = Lager.audio.indexOfFirst { it.id == m.id }; Lager.audio.getOrNull(i + 1)?.let { spiele(it) } ?: stand() }; start() } }.getOrNull(); if (sp == null) Meldung.zeigen(context.act, "Diese Datei lässt sich nicht abspielen."); stand(); haupt.post(takt); anpasser.notifyDataSetChanged() }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); Wach.weg(this); haupt.removeCallbacks(takt); sp?.release(); sp = null }
     override fun datenNeu() = anpasser.notifyDataSetChanged()
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
 }

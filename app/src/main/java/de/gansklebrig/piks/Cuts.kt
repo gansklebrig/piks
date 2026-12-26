@@ -75,7 +75,7 @@ class CutSeite(c: Context, private val m: Medium, von: Long, bis: Long, private 
         flaeche.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { schirm = Surface(t); sp = MediaPlayer().apply { setSurface(schirm); setOnPreparedListener { bereit = true; it.seekTo(stelle, MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { gesprungen = 0 }; setOnCompletionListener { if (laeuft) anhalten() }; setOnErrorListener { _, _, _ -> Meldung.zeigen(context.act, "Dieses Video lässt sich nicht öffnen."); true }; runCatching { setDataSource(context, m.uri); prepareAsync() } } }
             override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {}
-            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { laeuft = false; bereit = false; sp?.release(); sp = null; schirm?.release(); schirm = null; return true }
+            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { if (laeuft) anhalten(); bereit = false; sp?.release(); sp = null; schirm?.release(); schirm = null; return true }
             override fun onSurfaceTextureUpdated(t: SurfaceTexture) {} }
         stand()
     }
@@ -92,9 +92,10 @@ class CutSeite(c: Context, private val m: Medium, von: Long, bis: Long, private 
         verlauf.merken(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); stand() }
     private fun umschalten() { if (s.teile.size < 2) return; s.umschalten(s.bei(stelle)); verlauf.merken(); stand() }
     private fun hin(ms: Long, sicher: Boolean) { stelle = ms.coerceIn(s.von, s.bis); val n = SystemClock.uptimeMillis(); if (bereit && (sicher || n - sprung > 60)) { sprung = n; sp?.seekTo(stelle, MediaPlayer.SEEK_CLOSEST) }; stand() }
-    private fun anhalten() { laeuft = false; haupt.removeCallbacks(takt); runCatching { sp?.pause() }; wort(spiel, R.drawable.ic_play, "Abspielen"); stand() }
+    override fun pausieren() { if (laeuft) anhalten() }
+    private fun anhalten() { laeuft = false; Wach.halten(this, "spielt", false); haupt.removeCallbacks(takt); runCatching { sp?.pause() }; wort(spiel, R.drawable.ic_play, "Abspielen"); stand() }
     private fun wechseln() { val p = sp ?: return; if (!bereit) return; if (laeuft) { anhalten(); return }; if (s.an.isEmpty()) return
-        if (stelle >= s.an.last().bis - 60) hin(s.an.first().von, true); laeuft = true; p.start(); wort(spiel, R.drawable.ic_pause, "Pause"); haupt.postDelayed(takt, 60) }
+        if (stelle >= s.an.last().bis - 60) hin(s.an.first().von, true); laeuft = true; Wach.halten(this, "spielt", true); p.start(); wort(spiel, R.drawable.ic_pause, "Pause"); haupt.postDelayed(takt, 60) }
     private val takt = object : Runnable { override fun run() { val p = sp ?: return; if (!laeuft) return
         if (gesprungen == 0L || SystemClock.uptimeMillis() - gesprungen > 1500) { stelle = p.currentPosition.toLong().coerceIn(s.von, s.bis); val i = s.bei(stelle)
             if (!s.teile[i].an || stelle >= s.bis - 30) { val n = if (stelle >= s.bis - 30) null else s.teile.drop(i).firstOrNull { it.an }; if (n == null) { anhalten(); return }; gesprungen = SystemClock.uptimeMillis(); stelle = n.von; p.seekTo(n.von, MediaPlayer.SEEK_CLOSEST) } }
@@ -114,7 +115,7 @@ class CutSeite(c: Context, private val m: Medium, von: Long, bis: Long, private 
 
     private fun ende() { val l = s.an; if (l.isEmpty()) { Meldung.zeigen(context.act, "Ein Schnipsel muss bleiben."); return }; if (laeuft) anhalten(); context.act.schichtAb(this, true); fertig(l) }
     override fun zurueck(): Boolean { if (verlauf.leer) context.act.schichtAb(this, true) else Blatt(context).titel("Cuts verwerfen?", "Das Video bleibt unverändert.").knoepfe("Verwerfen", "Weiter schneiden") { context.act.schichtAb(this, true) }.zeigen(); return true }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); sp?.release(); sp = null; leiste.ende() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; Wach.weg(this); haupt.removeCallbacks(takt); sp?.release(); sp = null; leiste.ende() }
 
     /** Filmstreifen unter der festen Mittellinie. Ziehen spult, zwei Finger ändern den Maßstab, Antippen springt hin. */
     private inner class Leiste(c: Context) : View(c) {

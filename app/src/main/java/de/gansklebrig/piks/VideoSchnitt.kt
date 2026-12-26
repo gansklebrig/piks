@@ -87,7 +87,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private fun tempoSetzen() { val s = sp ?: return; runCatching { s.playbackParams = android.media.PlaybackParams().setSpeed(tempo).setAudioFallbackMode(android.media.PlaybackParams.AUDIO_FALLBACK_MODE_MUTE) }; val v = if (tempo == 1f) musik?.ton ?: 1f else 0f; s.setVolume(v, v) }
     /** Ein Lied frei darunterlegen: keine Takt-Automatik, die Stelle bestimmt der Nutzer. Gerechnet wird erst beim Speichern. */
     private fun musikDazu() { if (schreibt) return; if (laeuft) wechseln(); val a = context.act
-        a.schichtAuf(MusikSeite(context, m, musik, (von * m.dauer).toLong(), (bis * m.dauer).toLong()) { u -> musik = u; begleiter.weg(); merken(); zeigeTeil(teil) }) }
+        a.schichtAuf(MusikSeite(context, m, musik?.let { it.copy(ein = (it.ein * tempo).toLong(), lang = (it.lang * tempo).toLong()) }, (von * m.dauer).toLong(), (bis * m.dauer).toLong()) { u -> musik = u?.let { it.copy(ein = (it.ein / tempo).toLong(), lang = (it.lang / tempo).toLong()) }; begleiter.weg(); merken(); zeigeTeil(teil) }) }
     private fun musikMit() { val u = musik ?: return; val s = sp ?: return; begleiter.mit(u, ((s.currentPosition - von * m.dauer) / tempo).toLong(), ((bis - von) * m.dauer / tempo).toLong(), frischGestellt); frischGestellt = false }
     /** Das Video in Schnipsel zerlegen; weiter geht es im Film mit Musik und Takt */
     private fun cuts() { if (schreibt) return; if (laeuft) wechseln(); val a = context.act; val geaendert = !farbe.leer || tempo != 1f || ruhig > 0 || dreh != 0 || musik != null
@@ -109,15 +109,16 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     }
     private fun zeiten() { info.text = "${dauer((von * m.dauer).toLong())} bis ${dauer((bis * m.dauer).toLong())}, Länge ${dauer(((bis - von) * m.dauer).toLong())}" }
     private val takt = object : Runnable { override fun run() { if (!laeuft) return; val s = sp; if (s == null || !bereit || !lauf.laeuft()) { begleiter.still(); haupt.postDelayed(this, 40); return }; val p = s.currentPosition.toFloat() / maxOf(1, m.dauer); val zuEnde = p >= bis - .001f || lauf.ende; if (!zuEnde) { band.stelle = p; band.invalidate(); musikMit() }; if (zuEnde) { s.pause(); s.seekTo((von * m.dauer).toLong(), MediaPlayer.SEEK_CLOSEST); band.stelle = von; band.invalidate(); laufen(false) } else haupt.postDelayed(this, 40) } }
-    private fun laufen(an: Boolean) { laeuft = an; if (!an) { lauf.halt(); begleiter.still() }; (spiel.getChildAt(0) as android.widget.ImageView).setImageResource(if (an) R.drawable.ic_pause else R.drawable.ic_play); (spiel.getChildAt(1) as android.widget.TextView).text = if (an) "Pause" else "Abspielen" }
+    private fun laufen(an: Boolean) { laeuft = an; Wach.halten(this, "spielt", an); if (!an) { lauf.halt(); begleiter.still() }; (spiel.getChildAt(0) as android.widget.ImageView).setImageResource(if (an) R.drawable.ic_pause else R.drawable.ic_play); (spiel.getChildAt(1) as android.widget.TextView).text = if (an) "Pause" else "Abspielen" }
     private fun wechseln() { if (laeuft) { runCatching { sp?.pause() }; laufen(false) } else { laufen(true); frischGestellt = true; lauf.los(((if (band.stelle < von || band.stelle >= bis - .01f) von else band.stelle) * m.dauer).toLong()); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 80) } }
+    override fun pausieren() { if (laeuft) wechseln() }
     private var ab = false; private var stumm = false
     override fun zurueck(): Boolean {
         if (schreibt) { Blatt(context).titel("Speichern abbrechen?", "Das Original ist unverändert.").knoepfe("Abbrechen", "Weiter speichern") { ab = true }.zeigen(); return true }
-        if (!farbe.leer || tempo != 1f || ruhig > 0 || musik != null) Blatt(context).titel("Änderungen verwerfen?").knoepfe("Verwerfen", "Weiter bearbeiten") { zu() }.zeigen() else zu(); return true
+        if (!verlauf.leer || !farbe.leer || tempo != 1f || ruhig > 0 || musik != null) Blatt(context).titel("Änderungen verwerfen?").knoepfe("Verwerfen", "Weiter bearbeiten") { zu() }.zeigen() else zu(); return true
     }
     private fun zu() = context.act.schichtAb(this, true)
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); haupt.removeCallbacks(takt); sp?.release(); sp = null; begleiter.weg(); bereit = false; schau?.ende(); schau = null }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); if (!schreibt) Wach.weg(this) else Wach.halten(this, "spielt", false); haupt.removeCallbacks(takt); sp?.release(); sp = null; begleiter.weg(); bereit = false; schau?.ende(); schau = null }
 
     private fun einzelbild() {
         val us = (band.stelle * m.dauer * 1000).toLong(); val a = context.act; val f0 = farbe.kopie()
@@ -143,18 +144,18 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
         if (schreibt) return
         if (von <= 0f && bis >= 1f && dreh == 0 && farbe.leer && tempo == 1f && ruhig == 0 && musik == null) { Meldung.zeigen(context.act, "Noch nichts geändert. Schieb die goldenen Griffe ändere Farben oder leg Musik darunter."); return }
         schreibt = true; ab = false; if (laeuft) wechseln(); val a = context.act; sichern.text = "0 %"; val f0 = farbe.kopie(); val t0 = tempo; val ru = ruhig; val rechnen = !f0.leer || t0 != 1f || ru > 0; val v = (von * m.dauer * 1000).toLong(); val b = if (bis >= 1f) Long.MAX_VALUE else (bis * m.dauer * 1000).toLong(); val d = dreh; val kurz = von > 0f || bis < 1f
-        a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Wach.halten(this@VideoSchnitt, "rechnet", true)
         if (rechnen) Meldung.zeigen(a, "Das Video wird neu berechnet. Lass Piks solange offen.", ms = 6000)
         val mu = musik
         Thread {
             val lf = Rechnet.an("Video wird gerechnet"); var f = File(a.cacheDir, "schnitt.mp4"); val teilP = if (mu != null) .7f else 1f; val ganz = { p: Float -> lf.stand(p); haupt.post { if (schreibt) sichern.text = "${(p * 100).toInt()} %" }; Unit }; val melde = { p: Float -> ganz(p * teilP) }
-            val e = runCatching { if (!rechnen) Exif.umpacken(a, m, f, v, b, d, fortschritt = melde) else {
+            val e = runCatching { var frueher = 0L; if (!rechnen && mu != null && d == 0) Musik.schreiben(a, m, f, v, b, mu, { ab }) { ganz(it) } else { if (!rechnen) frueher = maxOf(0, v - Exif.umpacken(a, m, f, v, b, d, fortschritt = melde)) / 1000 else {   // ohne Neuberechnung beginnt das Video am Schlüsselbild davor
                 var k: Ruhe.Korrektur? = null; if (ru > 0) { k = Beruhigen.messen(a, m, v, b, { ab }) { melde(it * .4f) }.korrektur(if (ru == 1) 0f else 1f); android.util.Log.i("piks", "Ruck ${k?.vorher} -> ${k?.nachher}") }
                 VideoFarbe.schreiben(a, m, f, v, b, d, f0, t0, k, { ab }) { melde(if (ru > 0) .4f + it * .6f else it) } }
-                if (mu != null) { lf.text = "Musik wird unterlegt"; val g = File(a.cacheDir, "schnitt_musik.mp4"); val z = Musik.ausDatei(f); try { Musik.schreiben(a, z, g, 0, Long.MAX_VALUE, mu, { ab }) { ganz(.7f + it * .3f) } } catch (x: Throwable) { g.delete(); throw x }; f.delete(); f = g }
+                if (mu != null) { lf.text = "Musik wird unterlegt"; val mu = mu.copy(ein = mu.ein + frueher); val g = File(a.cacheDir, "schnitt_musik.mp4"); val z = Musik.ausDatei(f); try { Musik.schreiben(a, z, g, 0, Long.MAX_VALUE, mu, { ab }) { ganz(.7f + it * .3f) } } catch (x: Throwable) { g.delete(); throw x }; f.delete(); f = g } }
                  ablegen(a, f, m.name.substringBeforeLast('.') + (if (t0 < 1) "_Zeitlupe" else if (t0 > 1) "_Zeitraffer" else if (ru > 0) "_ruhig" else if (mu != null) "_Musik" else if (f0.leer && kurz) "_gekürzt" else "_bearbeitet") + ".mp4", "video/mp4", true) }
             lf.ende(); f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Video speichern", it) }
-            haupt.post { schreibt = false; sichern.text = "Speichern"; a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (e.isSuccess) { zu(); Lager.laden(); Fertig.zeigen(a, "Als neues Video gespeichert", listOf(e.getOrThrow())) } else Meldung.zeigen(a, if (ab) "Abgebrochen, das Original ist unverändert" else "Dieses Video lässt sich hier nicht bearbeiten.") }
+            haupt.post { schreibt = false; sichern.text = "Speichern"; Wach.halten(this@VideoSchnitt, "rechnet", false); if (e.isSuccess) { zu(); Lager.laden(); Fertig.zeigen(a, "Als neues Video gespeichert", listOf(e.getOrThrow())) } else Meldung.zeigen(a, if (ab) "Abgebrochen, das Original ist unverändert" else "Dieses Video lässt sich hier nicht bearbeiten.") }
         }.start()
     }
 

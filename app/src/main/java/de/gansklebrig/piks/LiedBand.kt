@@ -11,12 +11,20 @@ object Wellen {
     private const val HOECHSTENS = 20 * 60_000L
     private val da = LinkedHashMap<Long, Takt.Companion.Huelle>(); private val kaputt = HashSet<Long>(); private val dran = HashMap<Long, ArrayList<() -> Unit>>()
     fun zuLang(m: Medium) = m.dauer > HOECHSTENS
-    fun da(m: Medium): Takt.Companion.Huelle? = da[m.id]
-    fun merken(m: Medium, h: Takt.Companion.Huelle) { da.remove(m.id); da[m.id] = h; while (da.size > 3) da.remove(da.keys.first()) }
+    @Synchronized fun da(m: Medium): Takt.Companion.Huelle? = da[m.id]
+    @Synchronized fun merken(m: Medium, h: Takt.Companion.Huelle) { da.remove(m.id); da[m.id] = h; while (da.size > 3) da.remove(da.keys.first()) }
+    // Einmal angehörte Lieder bleiben im Zwischenspeicher, damit ein Entwurf sofort wieder offen ist
+    private fun ordner(c: Context) = java.io.File(c.cacheDir, "wellen").apply { mkdirs() }
+    private fun datei(c: Context, m: Medium) = java.io.File(ordner(c), "${m.id}_${m.geaendert}_${m.groesse}_1")
+    private fun lesen(f: java.io.File): Takt.Companion.Huelle? { if (!f.exists()) return null; return runCatching { val b = java.nio.ByteBuffer.wrap(f.readBytes()); val a = Array(4) { FloatArray(b.int.also { n -> require(n in 0..20_000_000) }) { b.float } }; require(!b.hasRemaining() && a[0].isNotEmpty()); f.setLastModified(System.currentTimeMillis()); Takt.Companion.Huelle(a[0], a[1], a[2], a[3]) }.getOrElse { f.delete(); null } }
+    private fun ablegen(c: Context, m: Medium, h: Takt.Companion.Huelle) { runCatching { val l = listOf(h.alles, h.tief, h.bass, h.voll); val b = java.nio.ByteBuffer.allocate(l.sumOf { 4 + it.size * 4 }); for (a in l) { b.putInt(a.size); a.forEach { b.putFloat(it) } }
+        val z = datei(c, m); val t = java.io.File(z.path + ".neu"); t.writeBytes(b.array()); t.renameTo(z); ordner(c).listFiles()?.sortedByDescending { it.lastModified() }?.drop(40)?.forEach { it.delete() } } }
+    /** Hört ein Lied an oder holt das Ergebnis vom letzten Mal. Hintergrund-Faden */
+    fun untersuchen(c: Context, m: Medium, fort: (Float) -> Unit, halt: () -> Boolean): Takt.Companion.Huelle { lesen(datei(c, m))?.let { return it }; val t0 = android.os.SystemClock.elapsedRealtime(); return Takt.huelle(FilmTon.mono(c, m, fort, halt)).also { require(it.alles.any { v -> v > 0f }) { "Kein Ton zu lesen" }; android.util.Log.i("piks", "Lied angehört in ${android.os.SystemClock.elapsedRealtime() - t0} ms"); ablegen(c, m, it) } }
     /** Nur vom Hauptfaden. [halt] = niemand braucht es mehr */
     fun holen(c: Context, m: Medium, halt: () -> Boolean, fertig: () -> Unit) {
         if (da(m) != null || zuLang(m) || m.id in kaputt) return; dran[m.id]?.let { it += fertig; return }; dran[m.id] = arrayListOf(fertig); val app = c.applicationContext
-        Thread { val e = runCatching { Rechnet.mit("Piks hört sich das Lied an") { l -> Takt.huelle(FilmTon.mono(app, m, { l.stand(it * .9f) }, halt)) } }
+        Thread { val e = runCatching { Rechnet.mit("Piks hört sich das Lied an") { l -> untersuchen(app, m, { l.stand(it * .9f) }, halt) } }
             haupt.post { val w = dran.remove(m.id); e.onSuccess { merken(m, it) }.onFailure { if (it !is InterruptedException) { kaputt += m.id; android.util.Log.w("piks", "Wellenform", it) } }; w?.forEach { it() } } }.start()
     }
 }
@@ -36,7 +44,7 @@ class LiedBand(c: Context, private val musik: () -> Musik?, private val stelle: 
     private val links get() = width * .16f
     override fun onDraw(cv: Canvas) {
         val u = musik() ?: return; val s = stelle() ?: return; if (width == 0) return
-        if (gefragt != u.m.id) { gefragt = u.m.id; Wellen.holen(context, u.m, { !isAttachedToWindow }) { invalidate() } }
+        if (gefragt != u.m.id) { gefragt = u.m.id; Wellen.holen(context, u.m, { !isAttachedToWindow }) { if (Wellen.da(u.m) == null) gefragt = 0; invalidate() } }
         val h = Wellen.da(u.m); val g = gross; val ms = mass(s); val a = links; val e = a + (s.teil / ms).toFloat(); val mitte = g / 2; val schritt = dpf(3f)
         var x = schritt / 2; while (x < width) { val z = s.ab + ((x - a) * ms).toLong(); if (z in 0 until s.lied) { val k = kraft(h, z, z + (schritt * ms).toLong()) * (mitte - dpf(6f)); p.color = if (x in a..e) Stil.GOLD else Stil.LINIE; cv.drawRect(x - dpf(1f), mitte - k, x + dpf(1f), mitte + k, p) }; x += schritt }
         p.color = Stil.GOLD; val r = dpf(2f); cv.drawRect(a - r, 0f, a, g, p); cv.drawRect(a, 0f, e, r, p); cv.drawRect(a, g - r, e, g, p)

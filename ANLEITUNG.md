@@ -6,6 +6,7 @@ Drei Seiten nebeneinander, einfach wischen: **Galerie**, **Alben** (mit Ordnern,
 - Bild antippen: nur das Bild. Nochmal tippen: Knöpfe. Links/rechts wischen blättert, nach unten schließt, nach oben zeigt Einzelheiten.
 - Video antippen: öffnet es. Nochmal tippen startet es, der nächste Tipp zeigt die Knöpfe mit Pause.
 - Doppelt tippen oder zwei Finger: vergrößern. Im Raster ändern zwei Finger die Größe der Bilder.
+- **Im Video springen:** links doppelt tippen springt 10 Sekunden zurück, rechts doppelt tippen 10 Sekunden vor. Jeder weitere Tipp gleich danach springt noch einmal. Größer ziehen geht mit zwei Fingern. Auch am Ende eines Videos geht es mit links zwei Tipps 10 Sekunden zurück und läuft gleich weiter.
 
 ## Mehrere Bilder
 Ein Bild lange drücken und weiterziehen. Unten: Teilen, Album, Verschieben, Löschen, Mehr (Favorit, Umbenennen, Tresor).
@@ -28,7 +29,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Auf den Drop** (Reiter „Takt“): Tippe dein bestes Stück an, dann „Auf den Drop legen“. Piks sucht, wo die Musik richtig losgeht, und dein Stück beginnt genau dort. Der Filmanfang richtet sich danach. Ist es die falsche Stelle: „Ändern“, oder schlag- und taktweise nachrücken.
 - **Ränder:** Passt ein Stück nicht ins Format (Hochkant im Breitbild oder umgekehrt), wählst du unter „Format“: weicher Hintergrund, schwarz oder **Andere Aufnahmen**. Dann laufen in den freien Rändern weitere Videos und Bilder aus dem Film mit und wechseln im selben Takt.
 - **Medien:** Unter „Schnitt“ steht „Medien“. Dort nimmst du in einen angefangenen Film weitere Videos und Bilder auf, auch mehrere auf einmal, oder nimmst eine Aufnahme mit allen ihren Stücken heraus. War der Autoschnitt am Werk, schneidet Piks auf Wunsch gleich neu. In der Videocollage steht „Medien“ unter „Felder“. In der Galerie ändert sich dabei nichts.
-- **Ein Stück bearbeiten** (Reiter „Schnitt“, Knöpfe unter dem Stück): „Tempo“ kann auch rückwärts und Bumerang. „Ausschnitt“ vergrößert und verschiebt das Bild mit den Fingern, dazu eine sanfte Kamerafahrt. „Ersetzen“ setzt eine andere Aufnahme an dieselbe Stelle. „Sperren“ hält ein Stück fest.
+- **Ein Stück bearbeiten** (Reiter „Schnitt“, Knöpfe unter dem Stück): „Tempo“ kann auch rückwärts und Bumerang. „Ausschnitt“ vergrößert und verschiebt das Bild mit den Fingern, dazu eine sanfte Kamerafahrt. „Ersetzen“ setzt eine andere Aufnahme an dieselbe Stelle. „Verdoppeln“ setzt dasselbe Stück noch einmal dahinter. „Sperren“ hält ein Stück fest.
 - **Ganzer Film** (darunter): „Reihenfolge würfeln“ mischt die Stücke. Gesperrtes bleibt stehen, auch bei „Andere Version“ im Autoschnitt.
 - **Text Wort für Wort:** beim Text einschalten, im Takt kommt jedes Wort auf einem Schlag.
 - **Farben angleichen** (Reiter „Effekte“): alle Aufnahmen sehen aus wie aus einer Kamera.
@@ -39,9 +40,11 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Effekte auf den Schlag:** Zoom-Stoß, Aufblitzen, Wackeln und Standbild, am Schnitt, auf jeden Takt oder jeden Schlag. „Passend zur Musik auswählen“ setzt sie sparsam und nur dort, wo die Musik etwas Neues bringt.
 - **Übergang ansehen** und **Film ansehen** rechnen die Vorschau genau so, wie der Film wird. Die schnelle Vorschau deutet Übergänge nur an.
 - **Feuer-Look** (Schalter, sonst aus): Flammen leuchten, der Hintergrund wird schwarz. Auf Wunsch ziehen sie Lichtspuren.
-- **Autoschnitt:** Videos auswählen → „Mehr“ → **Autoschnitt**, Lied wählen, Stil und Länge antippen, „Los“. Piks sucht bewegte, gut sichtbare Stellen und schneidet sie auf den Beat, die stärkste auf den Drop. „Andere Version“ mischt neu, ändern kannst du danach alles. Im Film steht er auch unter „Schnitt“.
-- **Beste Momente markieren:** im Autoschnitt unter „Beste Momente“ oder im Vollbild unter „Mehr“. Video laufen lassen und im richtigen Augenblick auf „Moment markieren“ tippen. Diese Stellen kommen sicher in den Film. Je Moment wählst du „Wie es passt“, „Normal“, „Zeitlupe“ oder „Kurz abbremsen“, und einen legst du „Auf den Drop“.
-- **Länge und Schnitte:** Zwei Regler im Autoschnitt sagen ungefähr, wie lang der Film wird und wie oft geschnitten wird. Alle Schnitte bleiben auf dem Beat.
+- **Autoschnitt:** Videos auswählen → „Mehr“ → **Autoschnitt**, Lied wählen, Stil und Länge antippen, „Los“. Piks schaut jedes Video einmal durch und hört hinein. Es erkennt, wo sich im Bild wirklich etwas tut und wo der Ton laut wird, meidet verwackelte und unscharfe Stellen und legt die Höhepunkte auf den Beat, den stärksten auf den Drop. Was es einmal angesehen hat, merkt es sich, beim nächsten Mal geht es sofort los. „Andere Version“ mischt neu, ändern kannst du danach alles. Im Film steht er auch unter „Schnitt“.
+- **Beste Momente markieren:** im Autoschnitt unter „Beste Momente“ oder im Vollbild unter „Mehr“. Video laufen lassen und im richtigen Augenblick auf „Moment markieren“ tippen. Diese Stellen kommen sicher in den Film. „Piks schlägt Stellen vor“ sucht selbst: Hohle Kreise auf der Zeitleiste sind Vorschläge, ein Tipp übernimmt sie. Je Moment wählst du „Wie es passt“, „Normal“, „Zeitlupe“ oder „Kurz abbremsen“, und wo er hingehört: „Irgendwo“, „Am Anfang“, „Auf den Drop“ oder „Am Ende“.
+- **Anfang und Ende:** Im Autoschnitt beginnt der Film sofort, mit einem ruhigen Einstieg oder mit einem Einstieg samt Titel. Am Ende blendet er aus, klingt ruhig aus oder endet hart auf dem Schlag.
+- **Länge und Schnitte:** Der Regler „Länge“ sagt ungefähr, wie lang der Film wird. Schnittzahl, Zeitlupe, Drop und Vorlage stehen unter „Feiner einstellen“. Alle Schnitte bleiben auf dem Beat.
+- **Look für den ganzen Film** (Reiter „Effekte“): eigene Looks und alle Filter. Ab Android 13 siehst du die Farben gleich in der Vorschau.
 - **Vorlagen** (Reiter „Effekte“, ganz unten): Merkt sich Rhythmus, Tempo, Übergänge, Effekte und Look eines Films. Du kannst sie auf andere Filme anwenden oder im Autoschnitt auswählen.
 - **Tempo-Rampe:** Stück antippen, „Tempo“, dann „Schnell, langsam, schnell“, „In die Zeitlupe hinein“ oder „Aus der Zeitlupe heraus“. Im Takt liegt der Wechsel auf einem Schlag. Am schönsten mit Videos in 60 oder mehr Bildern pro Sekunde.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.

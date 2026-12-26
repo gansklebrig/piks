@@ -98,9 +98,12 @@ class Plan {
     }
     fun stand(i: Int, lang: Double): Double = if (!l[i].video) 0.0 else Wirkung.stand(fxVon(i), lang, if (getaktet) 60 / takt!!.bpm else 0.0)
 
-    val verhaeltnis get() = VERHAELTNIS[format]
+    /** Feld einer Collage: feste Größe statt [format]; 0 = gewöhnlicher Film */
+    var feldB = 0; var feldH = 0
+    fun kopie(): Plan { val o = lies(J(json())); o.feldB = feldB; o.feldH = feldH; if (imTakt) o.takt = takt; return o }
+    val verhaeltnis get() = if (feldB > 0) feldB.toDouble() / feldH else VERHAELTNIS[format]
     /** [kante] = lange Seite bei 16:9; die anderen Formate haben etwa gleich viele Zeilen */
-    fun masse(kante: Int): Pair<Int, Int> { val kurz = kante * 9 / 16 / 2 * 2; return when (format) { 0 -> kante to kurz; 1 -> kurz to kante; 3 -> kurz to kurz * 5 / 8 * 2; 4 -> kurz * 2 / 3 * 2 to kurz; else -> kurz to kurz } }
+    fun masse(kante: Int): Pair<Int, Int> { if (feldB > 0) return feldB to feldH; val kurz = kante * 9 / 16 / 2 * 2; return when (format) { 0 -> kante to kurz; 1 -> kurz to kante; 3 -> kurz to kurz * 5 / 8 * 2; 4 -> kurz * 2 / 3 * 2 to kurz; else -> kurz to kurz } }
 
     // ---------- Größe und Ausschnitt eines Stücks ----------
     /** Breite und Höhe des Bilds im Film ohne Zoom, dazu ob es die Fläche füllt */
@@ -119,7 +122,7 @@ class Plan {
     }
 
     fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "weich" to weich, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter,
-        "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "quellen" to quellen)
+        "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
 
     /** Was die Oberfläche zum Zeichnen braucht. Übergänge, Rampen und Fahrten kommen fertig gerechnet, damit die Vorschau nichts nachbauen muss. */
     fun ansicht(): Map<String, Any?> {
@@ -154,7 +157,7 @@ class Plan {
             p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices)
             p.musik = Bestand.nach[j.s("musik")]; p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
-            p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(500)
+            p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(500); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
             val m = p.musik
             if (m != null && p.imTakt) p.takt = Lied.hoeren(m).takt?.let { r -> r.kopie().also { if (p.dBpm != 0f) it.tempo(r.bpm + p.dBpm, if (p.drop >= 0) p.drop / 1000 else p.musikAb / 1000.0); it.schub = p.dMs / 1000.0 } }
             return p
@@ -207,36 +210,14 @@ object Farbmittel {
 }
 
 object Auto {
-    private val blicke = ConcurrentHashMap<String, Pair<LongArray, Array<FloatArray>>>()
-    /** Kleine Probebilder bewerten: Bewegung, Schärfe, Flammen, Helligkeit; dieselben vier Werte wie am Handy */
-    private fun sehen(d: Ding, ab: () -> Boolean): Pair<LongArray, Array<FloatArray>> = blicke.getOrPut("${d.id}/${d.geaendert}") {
-        val n = (d.dauer / 350).toInt().coerceIn(8, 240); val z = LongArray(n) { d.dauer * (2L * it + 1) / (2 * n) }; val w = Array(n) { FloatArray(4) }
-        // Bei langen Aufnahmen reichen die Schlüsselbilder: ein Vielfaches schneller, und die Zeiten stimmen durch „fps“ trotzdem
-        val knapp = if (d.dauer / n > 1500) arrayOf("-skip_frame", "nokey") else arrayOf("-skip_loop_filter", "all")
-        val p = Ff.start(*knapp, "-i", d.datei.path, "-an", "-sn", "-vf", "fps=${dez(n * 1000.0 / maxOf(1, d.dauer), 6)},scale=64:64:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"); p.outputStream.close()
-        val b = ByteArray(64 * 64 * 3); var alt: ByteArray? = null
-        try { p.inputStream.buffered(1 shl 16).use { ein -> for (k in 0 until n) {
-            if (ab()) throw InterruptedException("abgebrochen"); if (!ein.voll(b)) { if (k > 0) w[k] = w[k - 1].copyOf(); continue }
-            var dd = 0L; var g = 0L; var h = 0; var s = 0L; val a = alt
-            for (q in 0 until 4096) { val r = b[q * 3].toInt() and 255; val gr = b[q * 3 + 1].toInt() and 255; val bl = b[q * 3 + 2].toInt() and 255; s += (r * 3 + gr * 6 + bl) / 10; if (maxOf(r, gr) > 200 && r >= bl) h++
-                if (q % 64 > 0) g += Math.abs(gr - (b[q * 3 - 2].toInt() and 255)); if (a != null) dd += Math.abs(gr - (a[q * 3 + 1].toInt() and 255)) + Math.abs(r - (a[q * 3].toInt() and 255)) }
-            w[k][0] = dd / 4096f; w[k][1] = g / 4096f; w[k][2] = h / 4096f; w[k][3] = s / 4096f; alt = b.copyOf() } } } finally { p.destroyForcibly() }
-        if (n > 1) w[0][0] = w[1][0]
-        z to w
-    }
     private class Fest(val k: Stueck, val von: Double, val lang: Double, val schlag: Int)
     /** Baut den Film [p] neu aus [quellen]. Gesperrte Stücke bleiben an ihrem Platz. */
-    fun schneiden(p: Plan, quellen: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mitDrop: Boolean, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, melde: (String, Float) -> Unit, ab: () -> Boolean) {
+    fun schneiden(p: Plan, quellen: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mitDrop: Boolean, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean, ausklang: Boolean, melde: (String, Float) -> Unit, ab: () -> Boolean) {
         val mu = p.musik ?: throw Grund("Wähle zuerst ein Lied."); if (quellen.isEmpty()) throw Grund("Es sind keine Videos oder Bilder da.")
-        melde("Piks hört sich das Lied an", -1f); val h = Lied.hoeren(mu); val videos = quellen.filter { it.art == VIDEO }; val fertig = java.util.concurrent.atomic.AtomicInteger(); melde("Piks sieht sich deine Aufnahmen an", 0f)
-        // Zwei Aufnahmen gleichzeitig: ffmpeg nutzt je Aufnahme schon mehrere Kerne
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
-        val bl = try { videos.map { d -> pool.submit<Pair<LongArray, Array<FloatArray>>> { sehen(d, ab).also { melde("Piks sieht sich deine Aufnahmen an", fertig.incrementAndGet() / videos.size.toFloat()) } } }.map { try { it.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } } } finally { pool.shutdownNow() }
-        melde("Der Schnitt entsteht", -1f); val wert = AutoSchnitt.bewerten(bl.map { it.second }, bl.map { it.first }, videos.map { it.dauer })
-        val q = quellen.map { d -> val i = videos.indexOf(d); if (i >= 0) AutoSchnitt.Quelle(true, 0, d.dauer, bl[i].first, wert[i], momente[d.id] ?: emptyList()) else AutoSchnitt.Quelle(false, 0, 3500) }
+        melde("Piks hört sich das Lied an", -1f); val h = Lied.hoeren(mu); val q = Auge.quellen(quellen, momente, melde, ab); melde("Der Schnitt entsteht", -1f)
         // Was in gesperrten Stücken schon zu sehen ist, soll nicht noch einmal kommen
         val altG = p.grenzen(); val belegt = p.l.indices.filter { p.l[it].fest && p.l[it].video }.mapNotNull { i -> val n = quellen.indexOfFirst { it.id == p.l[i].d.id }; if (n < 0) null else p.quelle(i, altG).let { longArrayOf(n.toLong(), it.first, it.second) } }
-        val r = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, stil, minOf(sek, mu.dauer / 1000.0), mitDrop, null, 120, saat, if (anzahl > 0) anzahl + 1 else 0, lupe, belegt) ?: throw Grund("Der Autoschnitt hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen.")
+        val r = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, stil, minOf(sek, mu.dauer / 1000.0), mitDrop, null, 120, saat, if (anzahl > 0) anzahl + 1 else 0, lupe, belegt, einstieg, ausklang) ?: throw Grund("Der Autoschnitt hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen.")
         val laut = p.l.groupBy { it.d.id }.mapValues { it.value.first().laut }; val war = p.getaktet; val gAlt = p.grenzen()
         val fest = p.l.indices.filter { p.l[it].fest }.map { i -> Fest(p.l[i], gAlt[i] / 1e6, (gAlt[i + 1] - gAlt[i]) / 1e6, if (war) p.l.take(i).sumOf { maxOf(1, it.schlaege) } else -1) }
         val neu = r.teile.map { s -> Stueck(quellen[s.quelle]).also { k ->

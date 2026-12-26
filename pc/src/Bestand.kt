@@ -53,7 +53,7 @@ object Bestand {
     fun weg(l: List<String>) { synchronized(this) { nach = LinkedHashMap(nach).also { m -> l.forEach { m.remove(it) } }; fassung++ }; sichern() }
 
     /** Vorschaubilder und Zwischenfilme einer Datei löschen, die in den Tresor oder in den Papierkorb gegangen ist */
-    fun spurenWeg(id: String) { for (o in listOf(Orte.klein, Orte.bildchen)) o.listFiles { f -> f.name.startsWith(id) }?.forEach { it.delete() }; Leicht.weg(id); Umkehr.weg(id) }
+    fun spurenWeg(id: String) { for (o in listOf(Orte.klein, Orte.bildchen)) o.listFiles { f -> f.name.startsWith(id) }?.forEach { it.delete() }; Leicht.weg(id); Umkehr.weg(id); Auge.weg(id) }
 
     private val AUSNAME = Regex("(20[0-4]\\d|19[89]\\d)[-_.]?(0[1-9]|1[0-2])[-_.]?([0-2]\\d|3[01])(?:[-_ .T]*(?:at |um )?([01]\\d|2[0-3])[-_.]?([0-5]\\d)[-_.]?([0-5]\\d))?")
     private fun ausName(n: String): Long? = AUSNAME.find(n)?.let { m -> val g = m.groupValues; runCatching { LocalDateTime.of(g[1].toInt(), g[2].toInt(), g[3].toInt(), g[4].toIntOrNull() ?: 12, g[5].toIntOrNull() ?: 0, g[6].toIntOrNull() ?: 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull() }

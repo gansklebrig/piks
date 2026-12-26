@@ -107,14 +107,15 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
             addView(c.text("Guter Ton", 15f, Stil.MATT).apply { gravity = Gravity.CENTER }, lin(0, INHALT, 1f)); addView(sichern.apply { gravity = Gravity.CENTER; minHeight = dp(52); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { speichern() } }) })
         val k = FrameLayout(c); k.addView(flaeche, rahmen(VOLL, VOLL, Gravity.CENTER)); k.addView(standbild.apply { scaleType = ImageView.ScaleType.FIT_CENTER }, rahmen())
         k.addView(spielKnopf.apply { setImageResource(R.drawable.ic_play); imageTintList = android.content.res.ColorStateList.valueOf(Stil.TEXT); scaleType = ImageView.ScaleType.CENTER; background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }; visibility = GONE }, rahmen(dp(56), dp(56), Gravity.CENTER))
-        k.contentDescription = "Video, antippen spielt ab oder hält an"; k.setOnClickListener { val p = sp; if (aus == null) return@setOnClickListener; if (p != null && runCatching { p.isPlaying }.getOrDefault(false)) { p.pause(); spielKnopf.visibility = VISIBLE } else if (p != null) { p.start(); spielKnopf.visibility = GONE } else spielen() }
+        k.contentDescription = "Video, antippen spielt ab oder hält an"; k.setOnClickListener { val p = sp; if (aus == null) return@setOnClickListener; if (p != null && runCatching { p.isPlaying }.getOrDefault(false)) { p.pause(); spielKnopf.visibility = VISIBLE; Wach.halten(this, Wach.SPIELT, false) } else if (p != null) { p.start(); spielKnopf.visibility = GONE; Wach.halten(this, Wach.SPIELT, true) } else spielen() }
         s.addView(k, lin(VOLL, 0, 1f)); s.addView(Deckel(c, (resources.displayMetrics.heightPixels * .5f).toInt()).apply { addView(unten) }); unten.setPadding(0, dp(6), 0, dp(6) + Rand.unten)
         k.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (k.width > 0 && m.breite > 0 && m.hoehe > 0) { val v = m.breite.toFloat() / m.hoehe; val b = minOf(k.width.toFloat(), k.height * v); val lp = flaeche.layoutParams as LayoutParams; if (lp.width != b.toInt()) { lp.width = b.toInt(); lp.height = (b / v).toInt(); flaeche.post { flaeche.requestLayout() } } } }
         flaeche.surfaceTextureListener = object : TextureView.SurfaceTextureListener { override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { schirm = Surface(t) }; override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {}; override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { still(); schirm?.release(); schirm = null; return true }; override fun onSurfaceTextureUpdated(t: SurfaceTexture) {} }
         Lager.io.execute { val b = runCatching { Vorschau.lesen(m, 1000) }.getOrNull(); haupt.post { if (b != null) standbild.setImageBitmap(b) } }
         neu()
     }
-    private fun still() { sp?.release(); sp = null }
+    private fun still() { sp?.release(); sp = null; Wach.halten(this, "spielt", false) }
+    override fun pausieren() { if (sp != null) { still(); spielKnopf.visibility = VISIBLE } }
     private fun zeit(s: Double) = (if (s < 0) "−" else "") + dauer(Math.abs(Math.round(s * 1000)))
     private fun neu() {
         val c = context; unten.removeAllViews(); statusText = null; val a = medium; val s = aus; sichern.alpha = if (s != null && !speichert) 1f else .4f
@@ -150,11 +151,11 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
         arbeiter.execute { val e = runCatching { Rechnet.mit("Hörprobe wird gebaut") { l -> GuterTon.schreiben(app, m, s, probe, v, v + lang * 1000, h, ver, halt) { l.stand(it) } } }; e.exceptionOrNull()?.let { if (it !is InterruptedException) android.util.Log.w("piks", "Tonprobe", it) }
             haupt.post { if (!halt()) { if (e.isSuccess) los(probe, 0) else Meldung.zeigen(context.act, "Die Vorschau ließ sich nicht bauen.") } } }
     }
-    private fun los(f: File?, ab: Long) { val fl = schirm ?: return; still()
-        sp = MediaPlayer().apply { setSurface(fl); setOnPreparedListener { it.seekTo(ab, MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { if (sp === this) { standbild.visibility = GONE; start() } }; setOnCompletionListener { if (sp === this) { spielKnopf.visibility = VISIBLE } }
+    private fun los(f: File?, ab: Long) { val fl = schirm ?: return; still(); if (!context.act.vorn) { spielKnopf.visibility = VISIBLE; return }
+        sp = MediaPlayer().apply { setSurface(fl); setOnPreparedListener { it.seekTo(ab, MediaPlayer.SEEK_CLOSEST) }; setOnSeekCompleteListener { if (sp === this) { standbild.visibility = GONE; start(); Wach.halten(this@TonSeite, "spielt", true) } }; setOnCompletionListener { if (sp === this) { spielKnopf.visibility = VISIBLE; Wach.halten(this@TonSeite, "spielt", false) } }
             runCatching { if (f != null) setDataSource(f.path) else setDataSource(context, m.uri); prepareAsync() } }
         haupt.removeCallbacks(ende); if (f == null) haupt.postDelayed(ende, lang + 800) }
-    private val ende = Runnable { if (!neuerTon) { runCatching { sp?.pause() }; spielKnopf.visibility = VISIBLE } }
+    private val ende = Runnable { if (!neuerTon) { runCatching { sp?.pause() }; Wach.halten(this, "spielt", false); spielKnopf.visibility = VISIBLE } }
 
     private fun speichern() {
         val a = context.act; val s = aus; if (speichert) return; if (s == null) { Meldung.zeigen(a, if (medium == null) "Wähl erst eine Aufnahme." else "Piks sucht noch die Stelle. Einen Moment."); return }
@@ -163,6 +164,6 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
         speichert = Arbeit.start(a, "Guter Ton", Arbeit.MEDIEN) { melde, ab -> try { Arbeit.ergebnis = listOf(GuterTon.sichern(app, m, s, h, v, ab) { melde("Video wird gespeichert", it) }); "Video mit gutem Ton gespeichert, das Original ist noch da" } catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton", e); throw Arbeit.Grund("Der Ton ließ sich nicht austauschen.") } finally { s.weg() } }
         if (speichert) { aus = null; a.schichtAb(this, true) }
     }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; haupt.removeCallbacks(ende); still(); if (!speichert) aus?.weg(); arbeiter.execute { auf?.weg(); probe.delete() }; arbeiter.shutdown() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; Wach.weg(this); haupt.removeCallbacks(ende); still(); if (!speichert) aus?.weg(); arbeiter.execute { auf?.weg(); probe.delete() }; arbeiter.shutdown() }
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
 }

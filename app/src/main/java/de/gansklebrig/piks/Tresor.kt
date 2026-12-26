@@ -41,6 +41,8 @@ object Tresor {
     private fun schluesselDatei() = File(ordner(), "schluessel.txt")
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("tresor", Context.MODE_PRIVATE)
     @Volatile private var haupt: ByteArray? = null
+    /** Der Schlüssel liegt gerade im Speicher */
+    val offen get() = haupt != null
     private val angaben = ConcurrentHashMap<String, Medium>()
     fun eingerichtet() = schluesselDatei().exists()
     private fun kennung() = Safe.Huelle.lies(schluesselDatei().readText()).kennung
@@ -139,6 +141,7 @@ object Tresor {
     }
     /** [offen]: der Tresor war schon vorher offen und bleibt es */
     private fun schieben(a: MainActivity, l0: List<Medium>, offen: Boolean, danach: () -> Unit) {
+        if (l0.size > 800) { if (!offen) zu(); Meldung.zeigen(a, "Bitte höchstens 800 auf einmal. Mehr löscht Android nicht mit einer einzigen Rückfrage.", ms = 5000); return }
         val k = haupt?.clone() ?: return; if (!offen) zu()
         // Von bearbeiteten Bildern kommt die Bearbeitung hinein; das Original bleibt nicht heimlich liegen.
         val l = (l0 + l0.mapNotNull { m -> Lager.original[m.id]?.let { Lager.nachId[it] } }).distinctBy { it.id }
@@ -148,7 +151,7 @@ object Tresor {
             val offeneKopien = l.flatMap { Wolke.kopien(it) }.distinct()
             // Erst liegt die geprüfte Kopie im Tresor, dann wird das Original gelöscht: Bricht etwas ab, gibt es das Bild lieber doppelt als gar nicht.
             imHaupt(a) { a.bestaetigen({ MediaStore.createDeleteRequest(a.contentResolver, l.map { it.uri }) }) { ok ->
-                if (ok) { danach(); Lager.io.execute { Analyse.vergessen(l.map { it.id }) }; Lager.laden(); Lager.neu(); if (offeneKopien.isEmpty()) Meldung.zeigen(a, if (l0.size == 1) "Im Tresor" else "${zahl(l0.size)} im Tresor") else warnen(a, offeneKopien); if (wolkeAn(a)) sichern(a, false) }
+                if (ok) { danach(); Lager.io.execute { Analyse.vergessen(l.map { it.id }); Spuren.vergessen(l.map { it.id }) }; Lager.laden(); Lager.neu(); if (offeneKopien.isEmpty()) Meldung.zeigen(a, if (l0.size == 1) "Im Tresor" else "${zahl(l0.size)} im Tresor") else warnen(a, offeneKopien); if (wolkeAn(a)) sichern(a, false) }
                 else { neu.forEach { it.delete() }; Lager.neu(); Meldung.zeigen(a, "Abgebrochen – die Bilder bleiben in der Galerie.") } } } }.start()
     }
     private fun warnen(a: MainActivity, l: List<String>) { val b = Blatt(a).titel(if (l.size == 1) "Eine Kopie liegt offen in OneDrive" else "${zahl(l.size)} Kopien liegen offen in OneDrive", "Im Tresor ist alles geschützt. Diese früher hochgeladenen Kopien kann aber weiter jeder sehen, der in dein OneDrive kommt. Piks löscht dort nie etwas, das machst du selbst.")

@@ -27,7 +27,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        Stil.laden(this); Lager.start(this)
+        Stil.laden(this); Lager.start(this); Wach.neu(this)
         window.setDecorFitsSystemWindows(false); window.statusBarColor = 0; window.navigationBarColor = 0; window.isNavigationBarContrastEnforced = false
         window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
         wurzel = FrameLayout(this); wurzel.setBackgroundColor(Stil.grund); setContentView(wurzel); seite = b?.getInt("seite") ?: 0
@@ -44,8 +44,10 @@ class MainActivity : Activity() {
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("seite", blaetter?.seite ?: 0) }
     override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; Arbeit.hoerer -= arbeitHoerer; Arbeit.hoerer -= balkenHoerer; if (Rechnet.hoerer === balkenRuf) Rechnet.hoerer = null; if (isFinishing) Analyse.halt() }
-    override fun onResume() { super.onResume(); vorn = true; Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
-    override fun onPause() { super.onPause(); vorn = false; schichten.forEach { (it as? Betrachter)?.pausieren() } }
+    override fun onResume() { super.onResume(); vorn = true; Wach.richten(this); val app = applicationContext; Thread { runCatching { Aktionen.teilenAufraeumen(app); Aktionen.resteWeg(app) } }.start(); Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden(true) { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
+    override fun onPause() { super.onPause(); vorn = false; ArrayList(schichten).forEach { (it as? Schicht)?.pausieren() } }
+    /** Der Kopfhörer wurde herausgezogen, oder ein anderes Programm spielt Ton ab */
+    fun tonWeg() { ArrayList(schichten).forEach { (it as? Schicht)?.tonWeg() } }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) tresorZu(); if (rechtDa()) Analyse.nachtsWeiter(this) }
 
     // ---------- Aufbau ----------
@@ -70,12 +72,13 @@ class MainActivity : Activity() {
         b.gehe(seite, true); a.neu(); d.neu(); leistenNeu()
         if (Einst.an(this, "nach_design", false)) { Einst.setze(this, "nach_design", false); schichtAuf(Einstellungen(this)) }
     }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (i.action == Rueckblick.AKTION && galerie != null && Lager.geladen) { setIntent(i); rueckblickOeffnen() } }
     /** Tipp auf das Widget: die Bilder dieses Tages, sonst das gezeigte Bild */
     private fun rueckblickOeffnen() {
         if (intent?.action != Rueckblick.AKTION) return; intent.action = Intent.ACTION_MAIN; val m = Lager.nachId[intent.getLongExtra("bild", 0)] ?: return
         val j = Rueckblick.jahre().firstOrNull { x -> x.bilder.any { it.id == m.id } }; if (j != null) Rueckblick.oeffnen(this, j) else { val v = Betrachter(this, { Lager.alle }, m); schichtAuf(v); v.auf(null) }
     }
-    private fun testbau() = runCatching { packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData?.get("testbau")?.toString() == "1" }.getOrDefault(false)
+    fun testbau() = runCatching { packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData?.get("testbau")?.toString() == "1" }.getOrDefault(false)
     private fun datenNeu() { galerie?.datenNeu(); alben?.neu(); dinge?.neu(); online?.datenNeu(); ArrayList(schichten).forEach { (it as Schicht).datenNeu() } }
 
     private fun willkommen() {
@@ -106,7 +109,7 @@ class MainActivity : Activity() {
     fun mitAudio(tun: () -> Unit) { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) { nachAudio = tun; requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 4) } else tun() }
     /** Für die Fortschrittsanzeige langer Arbeiten; ohne die Erlaubnis laufen sie genauso, nur ohne Benachrichtigung */
     fun notizRecht() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.POST_NOTIFICATIONS) && !Einst.an(this, "notiz_gefragt", false)) { Einst.setze(this, "notiz_gefragt", true); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5) } }
-    private var vorn = false
+    var vorn = false; private set
     private val arbeitHoerer: (Arbeit.Stand) -> Unit = { arbeitZeigen() }
     private fun arbeitZeigen() { val s = Arbeit.stand ?: return; if (s.laeuft || !vorn || isDestroyed) return; Arbeit.quittieren(); getSystemService(android.app.NotificationManager::class.java).cancel(8); Lager.laden(); Fertig.zeigen(this, s.text, if (s.fehler) emptyList() else Arbeit.ergebnis, ms = 9000) }
     fun audioOeffnen() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 2) else schichtAuf(AudioSeite(this)) }
@@ -129,13 +132,14 @@ class MainActivity : Activity() {
     private fun auswahlFuerApp(i: Intent) {
         auswaehlen = true; wurzel.removeAllViews(); val t = i.type ?: i.data?.let { contentResolver.getType(it) } ?: "*/*"; val nur = when { t.contains("video") -> VIDEO; t.contains("image") -> BILD; else -> -1 }
         val s = RasterSeite(this, if (nur == VIDEO) "Video wählen" else "Bild wählen", { Lager.alle.filter { nur < 0 || it.art == nur } }, RasterSeite.WAHL); s.gewaehlt = { m -> setResult(RESULT_OK, Intent().setDataAndType(m.uri, m.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); finish() }
+        if (i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)) s.sammeln("Übernehmen") { l -> val u = l.take(500).map { it.uri }; val d = Intent().addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); d.clipData = android.content.ClipData.newRawUri("", u[0]).apply { u.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }; if (u.size == 1) d.setDataAndType(u[0], l[0].mime); setResult(RESULT_OK, d); finish() }
         schichtAuf(s); Lager.laden()
     }
 
     // ---------- Anzeige, dass Piks rechnet ----------
     private var balken: RechenBalken? = null; private var balkenAn = false
     private val balkenRuf: () -> Unit = { balkenZeigen() }; private val balkenHoerer: (Arbeit.Stand) -> Unit = { if (it.laeuft != balkenAn) { balkenAn = it.laeuft; balkenZeigen() } }
-    private fun balkenZeigen() { if (isDestroyed || !gebaut) return; val b = balken; if (b == null || b.parent !== wurzel) { if (!Rechnet.etwas) return; balken = RechenBalken(this).also { it.tag = "meldung"; wurzel.addView(it, rahmen(INHALT, INHALT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Rand.oben + dp(62) }) } } else b.schlag() }
+    private fun balkenZeigen() { if (isDestroyed || !gebaut) return; Wach.halten(this, Wach.RECHNET, Rechnet.wartet); val b = balken; if (b == null || b.parent !== wurzel) { if (!Rechnet.etwas) return; balken = RechenBalken(this).also { it.tag = "meldung"; wurzel.addView(it, rahmen(INHALT, INHALT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Rand.oben + dp(62) }) } } else b.schlag() }
 
     // ---------- Schichten ----------
     fun schichtAuf(v: View) {

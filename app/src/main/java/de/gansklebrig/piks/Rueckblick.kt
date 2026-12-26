@@ -52,10 +52,10 @@ class RueckblickWidget : AppWidgetProvider() {
         val p = goAsync()
         Thread { try { for (i in ids) w.updateAppWidget(i, runCatching { bauen(c.applicationContext) }.onFailure { android.util.Log.w("piks", "Widget", it) }.getOrElse { leer(c) }) } finally { p.finish() } }.start()
     }
-    private fun ziel(c: Context, id: Long) = PendingIntent.getActivity(c, 7, Intent(c, MainActivity::class.java).setAction(Rueckblick.AKTION).putExtra("bild", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun ziel(c: Context, id: Long) = PendingIntent.getActivity(c, 7, Intent(c, MainActivity::class.java).setAction(Rueckblick.AKTION).putExtra("bild", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun leer(c: Context) = RemoteViews(c.packageName, R.layout.widget).apply { setTextViewText(R.id.w_text, "Öffne Piks einmal, dann erscheint hier ein Rückblick"); setOnClickPendingIntent(R.id.w_alles, ziel(c, 0)) }
     private fun bauen(c: Context): RemoteViews {
-        Lager.start(c); val l = if (Lager.geladen) Lager.alle else Lager.abfragen(false).filter { it.art != AUDIO }
+        Lager.start(c); val l = if (Lager.geladen) Lager.alle else runCatching { Lager.abfragen(false) }.getOrDefault(emptyList()).filter { it.art != AUDIO }
         val fav = HashSet<Long>(); Lager.db.rawQuery("SELECT id FROM fav", null).use { while (it.moveToNext()) fav += it.getLong(0) }
         val tag = Tag.schluessel(System.currentTimeMillis(), false); val j = Rueckblick.jahre(l); val g = j.filter { it.titel.startsWith("Heute") }.ifEmpty { j }.let { if (it.isEmpty()) null else it[tag % it.size] }
         val bilder = l.filter { it.art == BILD && !Aufraeumen.screenshot(it) }; val ersatz = bilder.filter { it.id in fav }.ifEmpty { bilder }

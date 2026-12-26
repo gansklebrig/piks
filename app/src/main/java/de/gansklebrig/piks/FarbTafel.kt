@@ -47,11 +47,13 @@ object Faerber {
 fun Context.chips(l: List<String>, an: Int, tun: (Int) -> Unit): HorizontalScrollView {
     val h = HorizontalScrollView(this); h.isHorizontalScrollBarEnabled = false; val z = LinearLayout(this); h.addView(z); z.setPadding(dp(10), dp(6), dp(10), 0)
     l.forEachIndexed { i, t -> z.addView(TextView(this).apply { text = t; textSize = 15f; typeface = Stil.schrift(context); gravity = Gravity.CENTER; minHeight = dp(44); minWidth = dp(48); setPadding(dp(11), 0, dp(11), 0); setOnClickListener { chipMarkieren(h, i); tun(i) } }) }
-    chipMarkieren(h, an); return h
+    chipMarkieren(h, an, true); return h
 }
-fun chipMarkieren(h: HorizontalScrollView, an: Int) {
+/** [gleich] = beim Aufbauen sofort an die richtige Stelle, ohne sichtbares Rollen */
+fun chipMarkieren(h: HorizontalScrollView, an: Int, gleich: Boolean = false) {
     val z = h.getChildAt(0) as LinearLayout; for (i in 0 until z.childCount) (z.getChildAt(i) as TextView).setTextColor(if (i == an) Stil.GOLD else Stil.MATT)
-    h.post { val k = z.getChildAt(an) ?: return@post; h.smoothScrollTo(k.left - (h.width - k.width) / 2, 0) }
+    fun hin(weich: Boolean) { val k = z.getChildAt(an) ?: return; val x = k.left - (h.width - k.width) / 2; if (weich) h.smoothScrollTo(x, 0) else h.scrollTo(x, 0) }
+    if (gleich) h.addOnLayoutChangeListener(object : View.OnLayoutChangeListener { override fun onLayoutChange(v: View, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, i: Int) { if (h.width > 0) { h.removeOnLayoutChangeListener(this); hin(false) } } }) else h.post { hin(true) }
 }
 fun Context.reglerZeile(dr: Drehregler, links: View, rechts: View) = LinearLayout(this).apply {
     gravity = Gravity.CENTER; setPadding(dp(8), dp(4), dp(8), dp(10)); addView(links, lin(0, INHALT, 1f)); addView(dr, LinearLayout.LayoutParams(dp(172), dp(172))); addView(rechts, lin(0, INHALT, 1f))

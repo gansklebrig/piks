@@ -13,10 +13,22 @@ import android.provider.MediaStore
 import android.view.WindowManager
 import java.io.File
 
+/** Räumt die Kopien vom Teilen auch dann weg, wenn Piks nicht wieder geöffnet wird */
+class TeilenWeg : android.app.job.JobService() {
+    override fun onStartJob(p: android.app.job.JobParameters): Boolean { val c = applicationContext; Thread { runCatching { Aktionen.teilenAufraeumen(c) }; if (java.io.File(c.cacheDir, "teilen").listFiles().isNullOrEmpty()) jobFinished(p, false) else { jobFinished(p, false); planen(c) } }.start(); return true }
+    override fun onStopJob(p: android.app.job.JobParameters) = true
+    companion object { fun planen(c: Context) { runCatching { c.getSystemService(android.app.job.JobScheduler::class.java).schedule(android.app.job.JobInfo.Builder(8, android.content.ComponentName(c, TeilenWeg::class.java)).setMinimumLatency(20 * 60_000L).setOverrideDeadline(60 * 60_000L).build()) } } }
+}
+
 /** Alles, was man mit einem oder mehreren Bildern tun kann. */
 object Aktionen {
     // ---------- Teilen ----------
+    /** Zum Teilen entstehen kurz Kopien, aus dem Tresor sogar unverschlüsselte. Sie sollen nicht liegen bleiben, bis zufällig wieder geteilt wird. */
+    fun teilenAufraeumen(c: Context, aelterAls: Long = 15 * 60_000L) { File(c.cacheDir, "teilen").listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > aelterAls) it.deleteRecursively() } }
+    /** Reste abgebrochener Rechnungen: Zehn Minuten Rohton sind über 100 MB */
+    fun resteWeg(c: Context) { if (!Arbeit.laeuft) c.cacheDir.listFiles()?.forEach { if (it.isFile && System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L) it.delete() } }
     fun teilen(a: MainActivity, l: List<Medium>) {
+        TeilenWeg.planen(a)
         if (l.isEmpty()) return
         val weg = Einst.an(a, "ort_weg", true)
         if (weg && (l.size > 3 || l.any { it.art == VIDEO })) Meldung.zeigen(a, "Wird vorbereitet …", ms = 1500)
@@ -39,7 +51,7 @@ object Aktionen {
                 i.type = typ; i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 i.clipData = android.content.ClipData.newRawUri("", uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
                 if (entfernt > 0) Meldung.zeigen(a, if (entfernt == 1) "Aufnahmeort entfernt" else "Aufnahmeort bei $entfernt Dateien entfernt")
-                a.startActivity(Intent.createChooser(i, null))
+                if (a.isDestroyed) return@post; runCatching { a.startActivity(Intent.createChooser(i, null)) }.onFailure { android.util.Log.w("piks", "Teilen", it); Meldung.zeigen(a, "Das sind zu viele Dateien auf einmal. Nimm weniger, oder gib ein Album als Paket weiter.", ms = 5000) }
             }
         }
     }
@@ -161,7 +173,9 @@ object Aktionen {
         val id = ContentUris.parseId(neu); Lager.datumMerken(id, m.datum)
         Lager.tat { Lager.db.execSQL("INSERT OR IGNORE INTO albumbild SELECT album, ? FROM albumbild WHERE medium=?", arrayOf<Any>(id, m.id)) }
         if (m.id in Lager.fav) Lager.favorit(listOf(id), true)
-        if (cr.delete(m.uri, null, null) != 1) throw IllegalStateException("Original blieb stehen")
+        if (cr.delete(m.uri, null, null) != 1) { cr.delete(neu, null, null); throw IllegalStateException("Original blieb stehen") }   // sonst gäbe es das Bild zweimal
+        // Die Datei hat eine neue Nummer: Bearbeitung, Momente und Titelbilder ziehen mit
+        Lager.tat { for (s in listOf("kopie", "orig")) Lager.db.execSQL("UPDATE OR IGNORE bearb SET $s=? WHERE $s=?", arrayOf<Any>(id, m.id)) }; Spuren.eins(m.id, id)
     }
 
     fun umbenennen(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) {
