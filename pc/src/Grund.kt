@@ -52,16 +52,40 @@ object Ff {
     private val laufend = java.util.Collections.synchronizedSet(HashSet<Process>())
     init { Runtime.getRuntime().addShutdownHook(Thread { synchronized(laufend) { laufend.toList() }.forEach { it.destroyForcibly() } }) }
     fun merken(p: Process) { laufend += p; p.onExit().thenRun { laufend -= p } }
+    val GRUND get() = listOf(ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin")
     fun start(vararg a: String, fehlerNach: File? = null): Process { val b = ProcessBuilder(listOf(ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin") + a); b.redirectError(if (fehlerNach != null) ProcessBuilder.Redirect.to(fehlerNach) else ProcessBuilder.Redirect.DISCARD); val p = b.start(); merken(p); return p }
     /** Läuft bis zum Ende; wirft bei Fehlern */
     fun lauf(vararg a: String, ab: () -> Boolean = { false }) { val f = File.createTempFile("ffm", ".txt", Orte.temp); try { val p = start(*a, fehlerNach = f); p.outputStream.close(); while (!p.waitFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)) if (ab()) { p.destroyForcibly().waitFor(); throw InterruptedException("abgebrochen") }; if (p.exitValue() != 0) throw IllegalStateException("ffmpeg: " + f.readText().take(800)) } finally { f.delete() } }
     fun probe(f: File): J { val p = ProcessBuilder(ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", f.path).redirectError(ProcessBuilder.Redirect.DISCARD).start(); laufend += p; val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8); if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly(); laufend -= p; return J(runCatching { Js.lies(t) }.getOrNull()) }
+    /** Bilder ohne Farbvermerk rechnet ffmpeg ab Fassung 8 sonst um, sobald am Ziel „bt709“ steht */
+    const val FARBMARKE = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
     /** Einkanalton auf beide Seiten in voller Stärke; „-ac 2“ machte ihn 3 dB leiser */
     const val MONO = "pan=stereo|c0=c0|c1=c0"
     /** Ton als 48 kHz Stereo, 16 Bit; genau [n] Abtastpaare, Fehlendes ist still */
     fun ton(f: File, vonUs: Long, n: Long, aus: java.io.OutputStream, ab: () -> Boolean, mono: Boolean = false) { val p = start("-ss", "%.6f".format(java.util.Locale.US, vonUs / 1e6), "-i", f.path, "-vn", "-sn", "-map", "0:a:0", *(if (mono) arrayOf("-af", MONO) else arrayOf("-ac", "2")), "-ar", "48000", "-t", "%.6f".format(java.util.Locale.US, n / 48000.0 + .1), "-f", "s16le", "-"); p.outputStream.close()
         try { var rest = n * 4; val b = ByteArray(1 shl 16); p.inputStream.use { i -> while (rest > 0) { if (ab()) throw InterruptedException("abgebrochen"); val m = i.read(b, 0, minOf(b.size.toLong(), rest).toInt()); if (m < 0) break; aus.write(b, 0, m); rest -= m } }; stille(rest, aus) } finally { p.destroyForcibly() } }
     fun stille(byte: Long, aus: java.io.OutputStream) { var r = byte; val b = ByteArray(1 shl 14); while (r > 0) { val m = minOf(r, b.size.toLong()).toInt(); aus.write(b, 0, m); r -= m } }
+}
+/**
+ * Große Bilddaten zwischen Piks und ffmpeg laufen über den eigenen Rechner (127.0.0.1) statt über die Ein- und Ausgabe des Programms:
+ * Unter Windows sind deren Leitungen nur 4 KB groß, das bremste Full HD auf 6 und 4K auf unter ein Bild je Sekunde.
+ */
+class Rohr private constructor(val p: Process, private val k: java.nio.channels.SocketChannel) : java.io.Closeable {
+    /** false = zu Ende */
+    fun lies(b: java.nio.ByteBuffer): Boolean { b.clear(); while (b.hasRemaining()) if (k.read(b) < 0) return false; b.flip(); return true }
+    fun schreib(b: java.nio.ByteBuffer) { while (b.hasRemaining()) k.write(b) }
+    override fun close() { runCatching { k.close() } }
+    companion object {
+        /** [befehl] bekommt die Adresse, unter der Piks wartet */
+        fun auf(fehlerNach: File?, befehl: (String) -> List<String>): Rohr {
+            java.nio.channels.ServerSocketChannel.open().use { s ->
+                s.setOption(java.net.StandardSocketOptions.SO_RCVBUF, 4 shl 20); s.bind(java.net.InetSocketAddress(java.net.InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), 0), 1); s.configureBlocking(false)
+                val b = ProcessBuilder(befehl("tcp://127.0.0.1:${(s.localAddress as java.net.InetSocketAddress).port}?send_buffer_size=4194304&recv_buffer_size=4194304")); b.redirectError(if (fehlerNach != null) ProcessBuilder.Redirect.to(fehlerNach) else ProcessBuilder.Redirect.DISCARD); val p = b.start(); Ff.merken(p); p.outputStream.close(); val ende = System.nanoTime() + 60_000_000_000L
+                while (true) { val k = s.accept(); if (k != null) { k.configureBlocking(true); runCatching { k.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 4 shl 20) }; return Rohr(p, k) }; if (!p.isAlive) { val x = s.accept(); if (x != null) { x.configureBlocking(true); return Rohr(p, x) }; throw java.io.IOException("ffmpeg beendet") }; if (System.nanoTime() > ende) { p.destroyForcibly(); throw java.io.IOException("ffmpeg antwortet nicht") }; Thread.sleep(2) }
+            }
+        }
+        fun bilder(byte: Int): java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(byte).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    }
 }
 fun InputStream.voll(b: ByteArray, n: Int = b.size): Boolean { var k = 0; while (k < n) { val m = read(b, k, n - k); if (m < 0) return false; k += m }; return true }
 

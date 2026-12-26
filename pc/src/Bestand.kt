@@ -38,7 +38,7 @@ object Bestand {
     fun kennung(f: File) = java.security.MessageDigest.getInstance("SHA-1").digest(f.path.toByteArray()).take(9).joinToString("") { "%02x".format(it) }
     fun art(f: File): Int = when (f.extension.lowercase()) { in BILDER -> BILD; in VIDEOS -> VIDEO; in TOENE -> AUDIO; else -> -1 }
     /** Dateien, die OneDrive nur als Platzhalter zeigt: Lesen würde sie herunterladen */
-    fun fern(f: File): Boolean = windows && runCatching { ((Files.getAttribute(f.toPath(), "dos:attributes") as Int) and (0x400000 or 0x40000 or 0x1000)) != 0 }.getOrDefault(false)
+    fun fern(f: File): Boolean = windows && runCatching { ((Files.getAttribute(f.toPath(), "dos:attributes") as Int) and (0x400000 or 0x40000 or 0x1000)) != 0 }.getOrDefault(f.path.contains("OneDrive", true))
     fun laden() { val m = LinkedHashMap<String, Ding>(); runCatching { if (ablage.exists()) ablage.forEachLine { z -> val s = z.split('\t'); if (s.size == 10) { val f = File(s[1]); m[s[0]] = Ding(s[0], s[2].toInt(), f, s[3].toLong(), s[4].toLong(), s[5].toLong(), s[6].toInt(), s[7].toInt(), s[8].toLong(), s[9] == "1") } } }.onFailure { protokoll("Bestand", it) }; nach = m; fassung++ }
     @Synchronized private fun sichern() = ablage.sicherSchreiben(nach.values.joinToString("") { d -> listOf(d.id, d.datei.path, d.art, d.groesse, d.geaendert, d.datum, d.breite, d.hoehe, d.dauer, if (d.fern) 1 else 0).joinToString("\t", postfix = "\n") })
     fun lesen(ordner: List<File>, fertig: () -> Unit = {}) { synchronized(this) { if (laeuft) return; laeuft = true }

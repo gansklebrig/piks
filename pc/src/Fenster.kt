@@ -51,7 +51,9 @@ public static class Wahl { [DllImport("user32.dll")] static extern IntPtr GetFor
         if (!f.exists()) return
         if (!windows) { val z = File(Orte.daten, "papierkorb").apply { mkdirs() }; java.nio.file.Files.move(f.toPath(), Foto.frei(z, f.nameWithoutExtension, f.extension).toPath()); return }
         if (!mitPapierkorb(f)) throw Grund("Auf diesem Laufwerk gibt es keinen Papierkorb. „${f.name}“ wurde nicht gelöscht. Du kannst die Datei im Explorer selbst löschen.")
-        if (!Desktop.getDesktop().moveToTrash(f) || f.exists()) throw Grund("„${f.name}“ ließ sich nicht löschen. Vielleicht ist die Datei gerade woanders geöffnet.")
+        // Eine Vorschau kann die Datei noch einen Augenblick offen halten
+        for (versuch in 0..5) { if (runCatching { Desktop.getDesktop().moveToTrash(f) }.getOrDefault(false) && !f.exists()) return; Thread.sleep(250) }
+        if (f.exists()) throw Grund("„${f.name}“ ließ sich nicht löschen. Vielleicht ist die Datei gerade woanders geöffnet.")
     }
     private fun mitPapierkorb(f: File): Boolean { val p = f.absolutePath; if (p.startsWith("\\\\")) return false; val wurzel = f.toPath().toAbsolutePath().root ?: return false; if (!File(wurzel.toFile(), "\$Recycle.Bin").exists()) return false
         return runCatching { java.nio.file.Files.getFileStore(f.toPath()).getAttribute("volume:isRemovable") != true }.getOrDefault(true) }

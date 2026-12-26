@@ -234,7 +234,9 @@ object Auto {
         val bl = try { videos.map { d -> pool.submit<Pair<LongArray, Array<FloatArray>>> { sehen(d, ab).also { melde("Piks sieht sich deine Aufnahmen an", fertig.incrementAndGet() / videos.size.toFloat()) } } }.map { try { it.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } } } finally { pool.shutdownNow() }
         melde("Der Schnitt entsteht", -1f); val wert = AutoSchnitt.bewerten(bl.map { it.second }, bl.map { it.first }, videos.map { it.dauer })
         val q = quellen.map { d -> val i = videos.indexOf(d); if (i >= 0) AutoSchnitt.Quelle(true, 0, d.dauer, bl[i].first, wert[i], momente[d.id] ?: emptyList()) else AutoSchnitt.Quelle(false, 0, 3500) }
-        val r = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, stil, minOf(sek, mu.dauer / 1000.0), mitDrop, null, 120, saat, if (anzahl > 0) anzahl + 1 else 0, lupe) ?: throw Grund("Der Autoschnitt hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen.")
+        // Was in gesperrten Stücken schon zu sehen ist, soll nicht noch einmal kommen
+        val altG = p.grenzen(); val belegt = p.l.indices.filter { p.l[it].fest && p.l[it].video }.mapNotNull { i -> val n = quellen.indexOfFirst { it.id == p.l[i].d.id }; if (n < 0) null else p.quelle(i, altG).let { longArrayOf(n.toLong(), it.first, it.second) } }
+        val r = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, stil, minOf(sek, mu.dauer / 1000.0), mitDrop, null, 120, saat, if (anzahl > 0) anzahl + 1 else 0, lupe, belegt) ?: throw Grund("Der Autoschnitt hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen.")
         val laut = p.l.groupBy { it.d.id }.mapValues { it.value.first().laut }; val war = p.getaktet; val gAlt = p.grenzen()
         val fest = p.l.indices.filter { p.l[it].fest }.map { i -> Fest(p.l[i], gAlt[i] / 1e6, (gAlt[i + 1] - gAlt[i]) / 1e6, if (war) p.l.take(i).sumOf { maxOf(1, it.schlaege) } else -1) }
         val neu = r.teile.map { s -> Stueck(quellen[s.quelle]).also { k ->

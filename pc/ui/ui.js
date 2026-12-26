@@ -52,6 +52,9 @@ document.addEventListener('keydown', e => {
   for (let i = schichten.length - 1; i >= 0; i--) { const s = schichten[i]; if (tippt(e) && e.key !== 'Escape' && e.key !== 'Enter') return; if (s.taste && s.taste(e)) { e.preventDefault(); return; } if (e.key === 'Escape' && s.zu) { e.preventDefault(); s.zu(); return; } if (s.el.classList.contains('schleier') || s.el.classList.contains('schicht')) { if (!tippt(e) && (e.key === '?' || e.key === 'F1')) { e.preventDefault(); tastenhilfe(); } return; } }
   if (tippt(e) && e.key !== 'Escape') return; if (e.key === '?' || e.key === 'F1') { e.preventDefault(); tastenhilfe(); return; } if (typeof seitenTaste === 'function' && seitenTaste(e)) e.preventDefault();
 });
+// Was sonst der Browser täte: Seite vergrößern, speichern, drucken, hineingezogene Dateien öffnen
+document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false }); for (const x of ['dragover', 'drop']) document.addEventListener(x, e => e.preventDefault());
+document.addEventListener('keydown', e => { if (e.ctrlKey && ['s', 'p', 'o', 'u', 'g', 'f', 'd', 'j', 'h'].includes(e.key.toLowerCase())) e.preventDefault(); }, true);
 document.addEventListener('contextmenu', e => { if (!tippt(e)) e.preventDefault(); });
 
 /** Blatt in der Mitte. Liefert ein Versprechen, das mit dem Wert des gedrückten Knopfs endet (null = geschlossen). */

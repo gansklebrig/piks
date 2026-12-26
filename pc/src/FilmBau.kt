@@ -98,9 +98,9 @@ private class Maler(val w: Int, val h: Int) {
     }
     /** Weicher, dunkler Hintergrund aus dem eigenen Bild */
     fun hintergrund(ziel: IntArray, q: IntArray, qb: Int, qh: Int) {
-        val kw = 48; val kh = max(4, 48 * h / w); val k = IntArray(kw * kh); val f = max(w.toDouble() / qb, h.toDouble() / qh) * 1.15; val bx = w / f / kw; val by = h / f / kh; val x0 = (qb - w / f) / 2; val y0 = (qh - h / f) / 2
+        val kw = max(8, 48 * w / max(w, h)); val kh = max(8, 48 * h / max(w, h)); val k = IntArray(kw * kh); val f = max(w.toDouble() / qb, h.toDouble() / qh) * 1.15; val bx = w / f / kw; val by = h / f / kh; val x0 = (qb - w / f) / 2; val y0 = (qh - h / f) / 2
         for (y in 0 until kh) for (x in 0 until kw) { var r = 0; var g = 0; var b = 0; for (j in 0 until 6) for (i in 0 until 6) { val c = q[(y0 + (y + (j + .5) / 6) * by).toInt().coerceIn(0, qh - 1) * qb + (x0 + (x + (i + .5) / 6) * bx).toInt().coerceIn(0, qb - 1)]; r += c ushr 16 and 255; g += c ushr 8 and 255; b += c and 255 }; k[y * kw + x] = ((r / 36) shl 16) or ((g / 36) shl 8) or (b / 36) }
-        val o = IntArray(k.size); repeat(3) { for (y in 0 until kh) for (x in 0 until kw) { var r = 0; var g = 0; var b = 0; for (dy in -1..1) for (dx in -1..1) { val c = k[(y + dy).coerceIn(0, kh - 1) * kw + (x + dx).coerceIn(0, kw - 1)]; r += c ushr 16 and 255; g += c ushr 8 and 255; b += c and 255 }; o[y * kw + x] = ((r / 9) shl 16) or ((g / 9) shl 8) or (b / 9) }; System.arraycopy(o, 0, k, 0, k.size) }
+        val o = IntArray(k.size); repeat(5) { for (y in 0 until kh) for (x in 0 until kw) { var r = 0; var g = 0; var b = 0; for (dy in -1..1) for (dx in -1..1) { val c = k[(y + dy).coerceIn(0, kh - 1) * kw + (x + dx).coerceIn(0, kw - 1)]; r += c ushr 16 and 255; g += c ushr 8 and 255; b += c and 255 }; o[y * kw + x] = ((r / 9) shl 16) or ((g / 9) shl 8) or (b / 9) }; System.arraycopy(o, 0, k, 0, k.size) }
         // Hochrechnen mit 8 Bit Nachkomma und etwas Streuung, sonst entstehen im Dunkeln Stufen
         viele(teile) { t -> for (y in h * t / teile until h * (t + 1) / teile) { val fy = ((y + .5) / h * kh - .5).coerceIn(0.0, kh - 1.0); val iy = min(kh - 2, fy.toInt()); val vy = fy - iy; for (x in 0 until w) { val fx = ((x + .5) / w * kw - .5).coerceIn(0.0, kw - 1.0); val ix = min(kw - 2, fx.toInt()); val vx = fx - ix
             val p = iy * kw + ix; val a = k[p]; val b = k[p + 1]; val c = k[p + kw]; val d = k[p + kw + 1]; val w0 = (1 - vx) * (1 - vy) * .36; val w1 = vx * (1 - vy) * .36; val w2 = (1 - vx) * vy * .36; val w3 = vx * vy * .36; val streu = STREU[(y and 3) * 4 + (x and 3)]
@@ -150,7 +150,7 @@ object FilmBau {
     /** Bilder eines Stücks der Reihe nach, schon in Filmgröße. Liest in einem eigenen Faden voraus, damit Lesen und Malen gleichzeitig laufen. */
     private class Quelle(val p: Plan, val i: Int, g: LongArray, val w: Int, val h: Int, val fps: Int) : AutoCloseable {
         val k = p.l[i]; val lang = (g[i + 1] - g[i]) / 1e6; private val q = p.quelle(i, g); val deckt: Boolean; val b: Int; val hh: Int; /** so viel größer als nötig liegt das Bild vor (für Fahrten) */ private val dicht: Double; private val fest: Boolean
-        private val ra = k.rampe(if (p.getaktet) k.schlaege else 0); private val rate: Double; private val proz: Process?; private val voll = ArrayBlockingQueue<IntArray>(3); private val leer = ArrayBlockingQueue<IntArray>(8); private var da = -1L; var bild: IntArray; private val stand = lang - p.stand(i, lang); @Volatile private var zu = false; private val filter: String
+        private val ra = k.rampe(if (p.getaktet) k.schlaege else 0); private val rate: Double; @Volatile private var rohr: Rohr? = null; /* 4K-Bilder sind 33 MB groß: dann weniger im Voraus */ private val gross = w * h > 4_000_000; private val voll = ArrayBlockingQueue<IntArray>(if (gross) 1 else 3); private val leer = ArrayBlockingQueue<IntArray>(if (gross) 2 else 6); private var da = -1L; var bild: IntArray; private val stand = lang - p.stand(i, lang); @Volatile private var zu = false; private val filter: String
         init {
             val (bw, bh, d) = p.lage(k, w, h); deckt = d; fest = k.fahrt == 0; val zoom = if (fest) k.zoom.toDouble() else k.zoom * 1.22; val o = p.ort(k, 0.0, w, h)
             // nie größer lesen, als die Aufnahme hergibt: das bringt nur Rechenzeit
@@ -158,20 +158,22 @@ object FilmBau {
             b = if (fest) min(w, gb) else gb; hh = if (fest) min(h, gh) else gh; val x = if (fest) ((gb - b) / 2.0 - o[1] * w).toInt().coerceIn(0, gb - b) else 0; val y = if (fest) ((gh - hh) / 2.0 - o[2] * h).toInt().coerceIn(0, gh - hh) else 0
             val teil = if (b != gb || hh != gh) ",crop=$b:$hh:$x:$y" else ""; bild = IntArray(b * hh)
             if (k.video) { val s = Spur.von(k.d); val langsam = if (k.rampe != 0) .35 else k.tempo.toDouble(); rate = if (k.normal) fps.toDouble() else (fps / min(1.0, langsam)).coerceAtMost(max(fps.toDouble(), min(240.0, Math.round(s.fps).toDouble()))); filter = "fps=${dez(rate, 3)}," + s.filter(gb, gh) + teil
-                proz = Ff.start("-ss", dez(q.first / 1000.0), "-i", k.d.datei.path, "-an", "-sn", "-t", dez((q.second - q.first) / 1000.0 + .5), "-vf", filter, "-f", "rawvideo", "-pix_fmt", "bgra", "-"); proz.outputStream.close()
-                Thread({ val roh = ByteArray(b * hh * 4); val ib = ByteBuffer.wrap(roh).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer(); try { proz.inputStream.use { ein -> while (!zu && ein.voll(roh)) { val z = leer.poll() ?: IntArray(b * hh); ib.clear(); ib.get(z); while (!zu && !voll.offer(z, 100, TimeUnit.MILLISECONDS)) { } } } } catch (_: java.io.IOException) { } finally { while (!zu && !voll.offer(ENDE, 100, TimeUnit.MILLISECONDS)) { } } }, "bilder").apply { isDaemon = true }.start() }
-            else { rate = fps.toDouble(); proz = null; filter = ""; val v = Bilder.masse(Bilder.lesen(k.d.datei, max(gb, gh)), gb, gh); System.arraycopy(px(if (teil.isEmpty()) v else BufferedImage(b, hh, BufferedImage.TYPE_INT_RGB).also { z -> val gr = z.createGraphics(); gr.drawImage(v, -x, -y, null); gr.dispose() }), 0, bild, 0, bild.size) }
+                Thread({ var r: Rohr? = null; try {
+                    r = Rohr.auf(null) { ziel -> Ff.GRUND + listOf("-ss", dez(q.first / 1000.0), "-i", k.d.datei.path, "-an", "-sn", "-t", dez((q.second - q.first) / 1000.0 + .5), "-vf", filter, "-f", "rawvideo", "-pix_fmt", "bgra", ziel) }; rohr = r; val roh = Rohr.bilder(b * hh * 4)
+                    while (!zu && r.lies(roh)) { val z = leer.poll() ?: IntArray(b * hh); roh.asIntBuffer().get(z); while (!zu && !voll.offer(z, 100, TimeUnit.MILLISECONDS)) { } }
+                } catch (_: java.io.IOException) { } finally { r?.close(); r?.p?.destroyForcibly(); while (!zu && !voll.offer(ENDE, 100, TimeUnit.MILLISECONDS)) { } } }, "bilder").apply { isDaemon = true }.start() }
+            else { rate = fps.toDouble(); filter = ""; val v = Bilder.masse(Bilder.lesen(k.d.datei, max(gb, gh)), gb, gh); System.arraycopy(px(if (teil.isEmpty()) v else BufferedImage(b, hh, BufferedImage.TYPE_INT_RGB).also { z -> val gr = z.createGraphics(); gr.drawImage(v, -x, -y, null); gr.dispose() }), 0, bild, 0, bild.size) }
         }
         /** Bringt [bild] auf den Zeitpunkt [t0] (s ab Stückanfang) */
         fun bei(t0: Double, ab: () -> Boolean) {
-            if (proz == null) return; val t = min(t0, stand); val ms = if (ra != null) ra.video(t / lang) * lang * 1000 else t * 1000 * k.tempo; val soll = max(0L, Math.floor(ms / 1000 * rate + 1e-3).toLong())
+            if (!k.video) return; val t = min(t0, stand); val ms = if (ra != null) ra.video(t / lang) * lang * 1000 else t * 1000 * k.tempo; val soll = max(0L, Math.floor(ms / 1000 * rate + 1e-3).toLong())
             while (da < soll) { var z = voll.poll(100, TimeUnit.MILLISECONDS); while (z == null) { if (ab()) throw InterruptedException("abgebrochen"); z = voll.poll(100, TimeUnit.MILLISECONDS) }
-                if (z === ENDE) { if (da < 0) runCatching { System.arraycopy(px(Bilder.masse(Bilder.ausFf(k.d.datei, max(0, q.first - 200), max(b, hh)), b, hh)), 0, bild, 0, bild.size) }; da = Long.MAX_VALUE; return }
+                if (z === ENDE) { if (da < 0) runCatching { System.arraycopy(px(Bilder.masse(Bilder.ausFf(k.d.datei, max(0, q.first - 200), max(b, hh)), b, hh)), 0, bild, 0, bild.size) }.onFailure { throw Grund("„${k.d.name}“ lässt sich nicht lesen. Nimm die Aufnahme aus dem Film.") }; da = Long.MAX_VALUE; return }
                 leer.offer(bild); bild = z; da++ }
         }
         /** Legt das Bild in die Szene */
         fun legen(m: Maler, ziel: IntArray, t: Double) { if (fest) m.legen(ziel, bild, b, hh, 1.0, 0.0, 0.0) else { val o = p.ort(k, t / lang, w, h); m.legen(ziel, bild, b, hh, o[0] / dicht, o[1] * w, o[2] * h) } }
-        override fun close() { zu = true; proz?.destroyForcibly() }
+        override fun close() { zu = true; rohr?.let { it.p.destroyForcibly(); it.close() } }
         companion object { val ENDE = IntArray(0) }
     }
 
@@ -190,13 +192,13 @@ object FilmBau {
         val halt = { ende || ab() }; val tonFaden = Thread({ try { mitTon = ton(p, g, wav, halt) } catch (e: Throwable) { tonFehler = e } }, "ton")
         try {
             melde("Der Film wird vorbereitet", -1f); tonFaden.start(); val gewinn = if (p.angleich) Farbmittel.rechnen(p, melde) else emptyMap(); val tabellen = HashMap<String, IntArray?>(); tonFaden.join(); tonFehler?.let { throw it }
-            val a = arrayListOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${w}x$h", "-r", "$fps", "-i", "pipe:0"); if (mitTon) a += listOf("-i", wav.path); a += listOf("-map", "0:v"); if (mitTon) a += listOf("-map", "1:a", "-c:a", "aac", "-b:a", "192k")
+            val a = arrayListOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${w}x$h", "-r", "$fps", "-i", "EIN"); if (mitTon) a += listOf("-i", wav.path); a += listOf("-map", "0:v"); if (mitTon) a += listOf("-map", "1:a", "-c:a", "aac", "-b:a", "192k")
             a += if (klein && genau) listOf("-c:v", "libx265", "-preset", "fast", "-crf", "23", "-tag:v", "hvc1", "-x265-params", "log-level=error") else listOf("-c:v", "libx264", "-preset", if (genau) "medium" else "ultrafast", "-crf", if (genau) "18" else "25", "-g", if (genau) "${fps * 4}" else "15", "-profile:v", "high")
             a += listOf("-vf", "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mitte.path)
-            en = ProcessBuilder(a).redirectError(log).start(); Ff.merken(en)
+            val rohr = Rohr.auf(log) { u -> a.map { if (it == "EIN") u else it } }; en = rohr.p
             // Schreiben läuft neben dem Malen her
-            val fertig = ArrayBlockingQueue<IntArray>(3); val leer = ArrayBlockingQueue<IntArray>(6); var schreibFehler: Throwable? = null; val strom = en.outputStream
-            schreiber = Thread({ val roh = ByteArray(w * h * 4); val ib = ByteBuffer.wrap(roh).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer(); try { strom.use { while (true) { val z = fertig.poll(100, TimeUnit.MILLISECONDS) ?: if (ende) break else continue; if (z.isEmpty()) break; ib.clear(); ib.put(z); it.write(roh); leer.offer(z) } } } catch (e: Throwable) { schreibFehler = e } }, "schreiben").apply { isDaemon = true; start() }
+            val gross = w * h > 4_000_000; val fertig = ArrayBlockingQueue<IntArray>(if (gross) 2 else 3); val leer = ArrayBlockingQueue<IntArray>(if (gross) 3 else 6); var schreibFehler: Throwable? = null
+            schreiber = Thread({ val roh = Rohr.bilder(w * h * 4); try { rohr.use { while (true) { val z = fertig.poll(100, TimeUnit.MILLISECONDS) ?: if (ende) break else continue; if (z.isEmpty()) break; roh.clear(); roh.asIntBuffer().put(z); it.schreib(roh); leer.offer(z) } } } catch (e: Throwable) { schreibFehler = e } }, "schreiben").apply { isDaemon = true; start() }
             fun abgeben(z: IntArray) { while (!fertig.offer(z, 100, TimeUnit.MILLISECONDS)) { schreibFehler?.let { throw it }; if (ab()) throw InterruptedException("abgebrochen") } }
             fun quelle(i: Int): Quelle { return offen.getOrPut(i) { Quelle(p, i, g, w, h, fps) } }
 
@@ -207,7 +209,7 @@ object FilmBau {
                 if (neu) { val brauch = p.ueberVon(i) == Wirkung.WEICH || p.ueberVon(i) == Wirkung.GLUT; if (brauch && f > 0) { val t = alt ?: IntArray(w * h); alt = szene; szene = t } else alt = null; wi = p.wirkung(i, g); hinter = null; tab = tabellen.getOrPut("${p.l[i].herkunft}") { tabelle(p.filter, gewinn[p.l[i].herkunft]) } }
                 val q = quelle(i)
                 // Die nächsten zwei Stücke schon öffnen: ffmpeg braucht für den Anlauf je eine Drittelsekunde
-                for (v in i + 1..min(p.l.size - 1, i + 2)) if (g[v] - us < 2_500_000) quelle(v)
+                for (v in i + 1..min(p.l.size - 1, i + if (gross) 1 else 2)) if (g[v] - us < 2_500_000) quelle(v)
                 val t = max(0.0, (us - g[i]) / 1e6); q.bei(t, ab)
                 if (!q.deckt || q.b < w || q.hh < h) { if (p.balken == 0) { val x = hinter ?: IntArray(w * h).also { hinter = it }; if (neu || f % 2 == 0L) m.hintergrund(x, q.bild, q.b, q.hh); System.arraycopy(x, 0, szene, 0, w * h) } else java.util.Arrays.fill(szene, 0) }
                 q.legen(m, szene, t); tab?.let { x -> val s = szene; viele(32) { y -> Tabelle.anwenden(s, h * y / 32 * w, h * (y + 1) / 32 * w, x) } }
@@ -218,6 +220,7 @@ object FilmBau {
             }
             abgeben(IntArray(0)); while (!en.waitFor(100, TimeUnit.MILLISECONDS)) { schreibFehler?.let { throw it }; if (ab()) throw InterruptedException("abgebrochen") }
             if (en.exitValue() != 0) throw IllegalStateException("Kodieren: " + log.readText().take(800)); if (ziel.exists()) ziel.delete(); if (!mitte.renameTo(ziel)) throw Grund("Der Film ließ sich nicht speichern.")
+        } catch (e: OutOfMemoryError) { protokoll("Kodieren", e); throw Grund("Für diese Größe reicht der Arbeitsspeicher nicht. Nimm eine Stufe kleiner.")
         } catch (e: java.io.IOException) { protokoll("Kodieren " + log.readText().take(800), e); throw Grund("Der Film ließ sich nicht schreiben. Ist noch Platz auf der Festplatte?") }
         finally { ende = true; offen.values.forEach { it.close() }; en?.let { if (it.isAlive) it.destroyForcibly().waitFor(5, TimeUnit.SECONDS) }; tonFaden.join(5000); schreiber?.join(2000); wav.delete(); log.delete(); mitte.delete() }
     }
@@ -256,10 +259,10 @@ object Umkehr {
         if (bis - von > 60_000) throw Grund("Rückwärts geht für höchstens eine Minute. Kürze das Stück zuerst."); val id = "u:$art:$von:$bis:${o.id}"; val f = datei(o, id); if (f.exists()) return ding(id)!!
         val (w, h) = masse(o); val s = Spur.von(o); val fps = min(60.0, s.fps); val roh = w * h * 3 / 2; val t = File(ordner, f.name + ".teil.mp4"); val log = File.createTempFile("ffm", ".txt", Orte.temp)
         // In kurzen Häppchen umdrehen, damit nie die ganze Aufnahme im Speicher liegt
-        val je = max(4, min((fps / 2).toInt(), (200_000_000L / roh).toInt())); val zahl = Math.floor((bis - von) / 1000.0 * fps + 1e-6).toInt().coerceAtLeast(2); val en = ProcessBuilder(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "${w}x$h", "-r", dez(fps, 3), "-i", "pipe:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-g", "12", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", t.path).redirectError(log).start(); Ff.merken(en)
-        try { BufferedOutputStream(en.outputStream, 1 shl 18).use { aus -> var getan = 0; val alle = zahl * if (art == BUMERANG) 2 else 1
-            fun lesen(ab0: Int, n: Int): List<ByteArray> { val p = Ff.start("-ss", dez(von / 1000.0 + ab0 / fps), "-i", o.datei.path, "-an", "-sn", "-vf", "fps=${dez(fps, 3)}," + s.filter(w, h) + ",scale=out_color_matrix=bt709:out_range=tv", "-frames:v", "$n", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"); p.outputStream.close(); val l = ArrayList<ByteArray>(); try { p.inputStream.use { e -> while (l.size < n) { val b = ByteArray(roh); if (!e.voll(b)) break; l += b } } } finally { p.destroyForcibly() }; return l }
-            fun raus(b: ByteArray) { if (ab()) throw InterruptedException("abgebrochen"); aus.write(b); if (getan++ % 10 == 0) melde(if (art == BUMERANG) "Der Bumerang entsteht" else "Das Video wird umgedreht", getan / alle.toFloat()) }
+        val je = max(4, min((fps / 2).toInt(), (200_000_000L / roh).toInt())); val zahl = Math.floor((bis - von) / 1000.0 * fps + 1e-6).toInt().coerceAtLeast(2); val rohr = Rohr.auf(log) { u -> listOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "${w}x$h", "-r", dez(fps, 3), "-i", u, "-vf", Ff.FARBMARKE, "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-g", "12", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", t.path) }; val en = rohr.p
+        try { rohr.use { aus -> var getan = 0; val alle = zahl * if (art == BUMERANG) 2 else 1
+            fun lesen(ab0: Int, n: Int): List<ByteArray> { val r = Rohr.auf(null) { u -> Ff.GRUND + listOf("-ss", dez(von / 1000.0 + ab0 / fps), "-i", o.datei.path, "-an", "-sn", "-vf", "fps=${dez(fps, 3)}," + s.filter(w, h) + ",scale=out_color_matrix=bt709:out_range=tv", "-frames:v", "$n", "-f", "rawvideo", "-pix_fmt", "yuv420p", u) }; val l = ArrayList<ByteArray>(); try { while (l.size < n) { val b = ByteArray(roh); if (!r.lies(ByteBuffer.wrap(b))) break; l += b } } finally { r.close(); r.p.destroyForcibly() }; return l }
+            fun raus(b: ByteArray) { if (ab()) throw InterruptedException("abgebrochen"); aus.schreib(ByteBuffer.wrap(b)); if (getan++ % 10 == 0) melde(if (art == BUMERANG) "Der Bumerang entsteht" else "Das Video wird umgedreht", getan / alle.toFloat()) }
             if (art == BUMERANG) { var a = 0; while (a < zahl) { val l = lesen(a, min(je, zahl - a)); if (l.isEmpty()) break; l.forEach { raus(it) }; a += je } }
             var e = zahl; var letztes: ByteArray? = null; while (e > 0) { val a = max(0, e - je); val l = lesen(a, e - a); for (b in l.asReversed()) { raus(b); letztes = b }; e = a }
             if (getan == 0 || letztes == null) throw Grund("Diese Aufnahme lässt sich nicht umdrehen.") }
