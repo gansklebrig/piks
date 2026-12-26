@@ -148,7 +148,7 @@ object Tresor {
         Thread { val neu = ArrayList<File>(); var fehler: String? = null; val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L
             Rechnet.mit("Wird in den Tresor gelegt") { lf -> for (m in l) try { val q = runCatching { Exif.original(a, m).also { a.contentResolver.openInputStream(it)!!.close() } }.getOrDefault(m.uri); neu += hineinSchreiben(k, m) { a.contentResolver.openInputStream(q)!! }; n += m.groesse; lf.stand(n.toFloat() / gesamt) } catch (e: Exception) { android.util.Log.w("piks", "Tresor", e); fehler = m.name; break } }
             if (fehler != null) { neu.forEach { it.delete() }; imHaupt(a) { Meldung.zeigen(a, "„$fehler“ ließ sich nicht kopieren. Es wurde nichts verändert.") }; return@Thread }
-            val offeneKopien = l.flatMap { Wolke.kopien(it) }.distinct()
+            val offeneKopien = l.flatMap { Wolke.kopien(a, it) }.distinct()
             // Erst liegt die geprüfte Kopie im Tresor, dann wird das Original gelöscht: Bricht etwas ab, gibt es das Bild lieber doppelt als gar nicht.
             imHaupt(a) { a.bestaetigen({ MediaStore.createDeleteRequest(a.contentResolver, l.map { it.uri }) }) { ok ->
                 if (ok) { danach(); Lager.io.execute { Analyse.vergessen(l.map { it.id }); Spuren.vergessen(l.map { it.id }) }; Lager.laden(); Lager.neu(); if (offeneKopien.isEmpty()) Meldung.zeigen(a, if (l0.size == 1) "Im Tresor" else "${zahl(l0.size)} im Tresor") else warnen(a, offeneKopien); if (wolkeAn(a)) sichern(a, false) }
