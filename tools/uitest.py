@@ -978,6 +978,9 @@ def main():
         def oeffnen(pw="Feuer1234"): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); braucht("Tresor öffnen"); time.sleep(.6); eintippen(pw); tipp("Öffnen", True)
         run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=9 -f lavfi -i sine=frequency=500:duration=9 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-400)} /tmp/geheim.mp4; adb push /tmp/geheim.mp4 /sdcard/DCIM/Camera/geheim.mp4"); run("convert /tmp/m/kam/mond.jpg -strip -flop -set comment GEHEIMESBILD /tmp/geheim.jpg; adb push /tmp/geheim.jpg /sdcard/DCIM/Camera/geheim.jpg"); scan()
         d = dienst_an(); d.hoch = True; d.dazu("frueher.jpg", open("/tmp/geheim.jpg", "rb").read(), "image/jpeg", ordner="Bilder/Eigene Aufnahmen", photo={"takenDateTime": "2026-12-19T22:00:00Z"})
+        # Der Schritt davor ist noch angemeldet; dieses OneDrive ist aber ein neues. Erst abmelden, sonst fragt Piks zu Recht nur nach Änderungen.
+        los(); tipp("OneDrive", True); time.sleep(2)
+        if not da("Mit OneDrive verbinden", 2): dienst_aus(d)
         los(); tipp("OneDrive", True); braucht("Bild 2,", 90); time.sleep(5); tipp("Galerie", True); time.sleep(1.5)
         n = next(k for k in knoten() if k[1].startswith("Video 1,")); tippen(n[2]); time.sleep(1); mitte(); time.sleep(1); mitte(); time.sleep(.6); tipp("Mehr", True); runter("In den Tresor"); tipp("In den Tresor"); tipp("Verstanden", True); braucht("Passwort für den Tresor"); time.sleep(.6); eintippen("Feuer1234"); foto("tresor_anlegen"); tipp("Noch einmal", True); eintippen("Feuer123"); tipp("Tresor anlegen", True); braucht("Eingaben sind verschieden"); eintippen("4"); run("adb logcat -c"); tipp("Tresor anlegen", True); time.sleep(4); erlauben(); gemeldet("Im Tresor", 30)
         if adb("ls /sdcard/DCIM/Camera/").count("geheim.mp4"): raise RuntimeError("Original liegt noch da")
