@@ -6,6 +6,8 @@ import kotlin.system.exitProcess
 
 fun main(a: Array<String>) {
     java.util.Locale.setDefault(java.util.Locale.GERMANY); javax.imageio.ImageIO.setUseCache(false)
+    // Der Selbsttest leert Tresor und Entwürfe, darum arbeitet er immer in einem eigenen Ordner und nie mit den Daten des Nutzers
+    if (a.firstOrNull() == "--selbsttest") System.setProperty("piks.daten", File(File(a.getOrElse(1) { File(System.getProperty("java.io.tmpdir"), "piks-selbsttest").path }).absoluteFile, "daten").apply { deleteRecursively(); mkdirs() }.path)
     if (a.firstOrNull() == "--selbsttest") { val gut = try { Selbsttest(File(a.getOrElse(1) { File(Orte.temp, "selbsttest").path }), a.getOrElse(2) { "" }).alles() } catch (e: Throwable) { protokoll("Selbsttest", e); e.printStackTrace(); false }; exitProcess(if (gut) 0 else 1) }
     val ohneFenster = "--kein-fenster" in a; val port = a.indexOf("--port").let { if (it >= 0) a[it + 1].toInt() else 0 }; val geheim = a.indexOf("--geheim").let { if (it >= 0) a[it + 1] else null }
     // Nur ein Piks: Ein zweiter Start holt einfach das Fenster des ersten
