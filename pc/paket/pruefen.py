@@ -109,7 +109,7 @@ def rechte():
     w = ps(f"$i=New-Object -ComObject WindowsInstaller.Installer; $d=$i.GetType().InvokeMember('OpenDatabase','InvokeMethod',$null,$i,@('{neu}',0)); $s=$d.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$d,$null); $s.GetType().InvokeMember('Property','GetProperty',$null,$s,@(15))")
     pruefe("Paket verlangt keine Administratorrechte", w.isdigit() and int(w) & 8 == 8, f"Kennzahl {w}")
 def erster_start():
-    (DATEN / "tresor").mkdir(parents=True, exist_ok=True); (DATEN / "tresor/bleibt.txt").write_text("bleibt")
+    (DATEN / "tresor").mkdir(parents=True, exist_ok=True); (DATEN / "tresor/bleibt.txt").write_text("bleibt"); (DATEN / "filme").mkdir(exist_ok=True); (DATEN / "filme/bleibt.txt").write_text("bleibt")
     v = start(); pruefe("Piks startet mit eigenem Fenster", v == V_ALT, v); warte(lambda: laeuft("msedge.exe"), 20); time.sleep(8); bild("fenster.png"); pruefe("Edge-Fenster offen, Piks läuft weiter", laeuft("msedge.exe") and da() == V_ALT)
 def abbruch():
     Quelle.art = "abbruch"; Quelle.bereiche.clear(); ruf("update/suchen"); g = info["size"]
@@ -148,12 +148,14 @@ def oberflaeche():
     v = start("--kein-fenster", "--port", "8765", "--geheim", "test"); pruefe("Dienst läuft", v == V, v); warte(lambda: len(ruf("bestand")["l"]) >= 19, 60); n = len(ruf("bestand")["l"]); pruefe("Bilder gefunden", n >= 19, n); time.sleep(10)
     edge = next(p for p in (pathlib.Path(os.environ[k]) / "Microsoft/Edge/Application/msedge.exe" for k in ("ProgramFiles(x86)", "ProgramFiles")) if p.exists())
     for name, gr in (("oberflaeche.png", "1480,940"), ("oberflaeche-schmal.png", "1000,700")):
-        subprocess.run([edge, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--timeout=9000", f"--window-size={gr}", f"--user-data-dir={ziel.parent / 'edge'}", f"--screenshot={ziel / name}", "http://127.0.0.1:8765/?g=test"], timeout=90, capture_output=True)
-        pruefe(name, warte(lambda: (ziel / name).stat().st_size > 8000, 20), (ziel / name).exists() and (ziel / name).stat().st_size)
+        for _ in range(3):   # beim allerersten Start ist Edge manchmal noch mit sich selbst beschäftigt und liefert ein leeres Bild
+            subprocess.run([edge, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--timeout=9000", f"--window-size={gr}", f"--user-data-dir={ziel.parent / 'edge'}", f"--screenshot={ziel / name}", "http://127.0.0.1:8765/?g=test"], timeout=90, capture_output=True)
+            if (ziel / name).exists() and (ziel / name).stat().st_size > 20000: break
+        pruefe(name, warte(lambda: (ziel / name).stat().st_size > 20000, 20), (ziel / name).exists() and (ziel / name).stat().st_size)
     hart()
 def deinstallieren():
     hart(); c = msi("/x", neu, "/qn", "/norestart", "/l*", ziel / "deinstallation.txt"); pruefe("Deinstalliert", c == 0 and not eintraege(), f"Rückgabe {c}"); pruefe("Programmordner und Verknüpfungen weg", not PROG.exists() and not STARTMENUE.exists() and not schreibtisch().exists(), [str(p) for p in PROG.rglob("*")][:5] if PROG.exists() else "")
-    pruefe("Tresor und Entwürfe bleiben beim Deinstallieren", (DATEN / "tresor/bleibt.txt").exists() and (DATEN / "filme").is_dir())
+    pruefe("Tresor und Entwürfe bleiben beim Deinstallieren", (DATEN / "tresor/bleibt.txt").exists() and (DATEN / "filme/bleibt.txt").exists(), [p.name for p in DATEN.iterdir()] if DATEN.exists() else "Ordner weg")
 def unterbrochen():
     """Beim Beenden einspielen und Windows mittendrin die Installation wegnehmen"""
     installieren_alt(); Quelle.art = "gut"; start(); warte(lambda: laeuft("msedge.exe"), 20); time.sleep(5); ruf("update/suchen"); pruefe("Geladen", warte(fertig, 90)); (DATEN / "installation.txt").unlink(missing_ok=True); vorher = baum(PROG); zumachen()
