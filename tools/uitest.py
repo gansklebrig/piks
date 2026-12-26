@@ -996,7 +996,7 @@ def main():
             l = geraet(f"ls {D}").split(); k = [geraet(f"head -c 8 {D}/{f}") for f in l if f.endswith(".piks")]; offen_ = geraet(f"grep -l -a -e GEHEIMESBILD -e ftyp -e geheim {D}/* /data/data/{PKG}/databases/galerie.db"); return l, k, offen_
         l, k, klar = als_root(pruefen)
         if k != ["PIKSAFE1"] * 2 or f"{D}/" in klar: raise RuntimeError(f"nicht verschlüsselt: {l} {k} {klar}")
-        los(); oeffnen(); time.sleep(3); braucht("Video 1,"); braucht("Bild 1,"); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(4); mitte(); z = [x[0] for x in knoten() if re.fullmatch(r"0:\d\d", x[0])]
+        los(); oeffnen(); time.sleep(3); braucht("Video 1,"); braucht("Bild 2,"); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(4); mitte(); z = [x[0] for x in knoten() if re.fullmatch(r"0:\d\d", x[0])]
         if not z or z[0] == "0:00": raise RuntimeError("Das Video aus dem Tresor läuft nicht: " + str(z))
         zurueck(); time.sleep(1)
         if da("Herausholen", 1): zurueck(); time.sleep(1)
@@ -1007,12 +1007,12 @@ def main():
         # Neues Handy: Tresor und Einstellungen weg, dazu eine Datei aus der Zeit vor dem Passwort
         adb(f"am force-stop {PKG}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); los(); tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); braucht("Früheren Tresor zurückholen"); zurueck(1); time.sleep(.8)
         if not da("Früheren Tresor", 1): tipp("Tresor", True); braucht("Früheren Tresor zurückholen")
-        foto("tresor_neu"); tipp("Früheren Tresor zurückholen"); braucht("Passwort dieser Sicherung", 30); time.sleep(.6); eintippen("Feuer1234"); tipp("Zurückholen", True); braucht("2 Dateien sind zurück im Tresor", 60); time.sleep(2); braucht("Bild 1,"); braucht("Video 1,")
+        foto("tresor_neu"); tipp("Früheren Tresor zurückholen"); braucht("Passwort dieser Sicherung", 30); time.sleep(.6); eintippen("Feuer1234"); tipp("Zurückholen", True); braucht("2 Dateien sind zurück im Tresor", 60); time.sleep(2); braucht("Bild 2,"); braucht("Video 1,")
         def alt():
             q = f"/data/data/{PKG}/databases/galerie.db"; geraet(f"cp /sdcard/DCIM/Camera/mond.jpg {D}/alt.jpg || cp $(ls /sdcard/DCIM/Camera/*.jpg | head -1) {D}/alt.jpg"); n = geraet(f"stat -c %s {D}/alt.jpg"); geraet(f"sqlite3 {q} \"insert into tresor(datei,name,pfad,datum,mime,art,b,h,groesse,dauer) values('{D}/alt.jpg','alt.jpg','DCIM/Camera',1,'image/jpeg',0,10,10,{n},0);\""); geraet(f"chown -R $(stat -c %u:%g {q}) {D} /data/data/{PKG}/databases; restorecon -R /data/data/{PKG}"); return n
         adb(f"am force-stop {PKG}"); als_root(alt); los(); oeffnen(); time.sleep(5); braucht("Bild 2,"); l, k, klar = als_root(pruefen)
         if len(k) != 3 or "alt.jpg" in l: raise RuntimeError(f"Alte Tresordatei nicht verschlüsselt: {l}")
-        los(); oeffnen(); time.sleep(3); tipp("Bild 1,"); time.sleep(1.5); mitte(); tipp("Herausholen", True); time.sleep(5); run("rm -f /tmp/zurueck.jpg; adb pull /sdcard/DCIM/Camera/geheim.jpg /tmp/zurueck.jpg")
+        los(); oeffnen(); time.sleep(3); tipp("Bild 2,"); time.sleep(1.5); mitte(); tipp("Herausholen", True); time.sleep(5); run("rm -f /tmp/zurueck.jpg; adb pull /sdcard/DCIM/Camera/geheim.jpg /tmp/zurueck.jpg")
         if not os.path.exists("/tmp/zurueck.jpg") or open("/tmp/zurueck.jpg", "rb").read() != open("/tmp/geheim.jpg", "rb").read(): raise RuntimeError("Herausgeholtes Bild ist nicht Byte für Byte gleich")
         if d.fehler: raise RuntimeError("OneDrive-Dienst beanstandet: " + "; ".join(sorted(set(d.fehler)))[:400])
         adb(f"am force-stop {PKG}"); adb("rm -f /sdcard/DCIM/Camera/geheim*"); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d); return f"verschlüsselt: {len(k)} Dateien, in OneDrive {[x for x, _ in oben]}"
