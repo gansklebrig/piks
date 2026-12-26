@@ -103,7 +103,7 @@ class MomentSeite(c: Context, private val videos: List<Medium>, start: Int = 0, 
     // ---------- Abspielen ----------
     private fun tempo(v: Float) { if (Math.abs(v - gang) < .05f) return; gang = v; runCatching { sp?.playbackParams = PlaybackParams().setSpeed(v).setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_MUTE) } }
     private fun spielen(ab: Long) { if (weg) return; laeuft = true; spielKnopf.visibility = GONE; lauf.los(if (ab >= m.dauer - 150) 0 else ab); haupt.removeCallbacks(takt); haupt.postDelayed(takt, 40); Wach.halten(this@MomentSeite, "spielt", true) }
-    private fun anhalten() { val lief = laeuft; laeuft = false; lauf.halt(); haupt.removeCallbacks(takt); probe = null; probeTempo = 1f; if (lief && bereit) runCatching { sp?.pause() }; spielKnopf.visibility = VISIBLE; Wach.halten(this@MomentSeite, "spielt", false) }
+    private fun anhalten() { val lief = laeuft; laeuft = false; einzeln = false; lauf.halt(); haupt.removeCallbacks(takt); probe = null; probeTempo = 1f; if (lief && bereit) runCatching { sp?.pause() }; spielKnopf.visibility = VISIBLE; Wach.halten(this@MomentSeite, "spielt", false) }
     /** So sieht der Moment im Film aus: zwei Sekunden Film rund um die Stelle */
     private fun vorspielen(w: Moment) { anhalten(); val r = if (w.art == AutoSchnitt.BREMSEN) Rampe(Rampe.MITTE, .5) else null; probeTempo = if (w.art == AutoSchnitt.ZEITLUPE) AutoSchnitt.LANGSAM else 1f
         val lang = 2000.0; val davor = if (r != null) r.video(.5) * lang else lang * .4 * probeTempo; probeVon = maxOf(0, w.zeit - davor.toLong()); probeBis = minOf(m.dauer, probeVon + (lang * (r?.mittel ?: probeTempo.toDouble())).toLong()); probe = r; probeAb = 0; einzeln = true; spielen(probeVon) }

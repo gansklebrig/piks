@@ -128,7 +128,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         else if (!Einst.an(c, "tipp_film", false)) { Einst.setze(c, "tipp_film", true); haupt.postDelayed({ if (isAttachedToWindow) Meldung.zeigen(c.act, "Goldene Griffe kürzen ein Stück. Halten und ziehen ordnet die Stücke um.", ms = 7000) }, 600) }
     }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); Arbeit.hoerer += arbeit; haupt.postDelayed(mitschrift, 1500) }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); if (!weg) entwurfMerken(); weg = true; probeAb = true; Arbeit.hoerer -= arbeit; haupt.removeCallbacks(takt); haupt.removeCallbacks(hoerEnde); haupt.removeCallbacks(mitschrift); haupt.removeCallbacks(merker); haupt.removeCallbacks(rollen); klickAus(); spWeg(); mp?.release(); mp = null; Wach.weg(this) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); folge.weg(); if (!weg) entwurfMerken(); weg = true; probeAb = true; Arbeit.hoerer -= arbeit; haupt.removeCallbacks(takt); haupt.removeCallbacks(hoerEnde); haupt.removeCallbacks(mitschrift); haupt.removeCallbacks(merker); haupt.removeCallbacks(rollen); klickAus(); spWeg(); mp?.release(); mp = null; Wach.weg(this) }
 
     // ---------- Entwurf ----------
     private fun entwurfMerken() { if (uebernehmen != null) return; val j = plan.json(); if (j == gemerkt) return; gemerkt = j; val n = name; Lager.io.execute { val id = Entwuerfe.merken(entwurfId, n, j); entwurfId = id } }
@@ -161,7 +161,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     private fun spWeg() { weg(ab); weg(vor); ab = null; vor = null }
     private fun oeffnen(k: Clip, ms: Long, mitBild: Boolean): Abspieler { val a = Abspieler(k); a.sp.apply { if (mitBild) setSurface(schirm); Laut.setzen(this, klang(k))
         setOnPreparedListener { a.bereit = true; if (a.danach == null) runCatching { it.seekTo(ms, MediaPlayer.SEEK_CLOSEST) }; a.danach?.invoke() }; setOnSeekCompleteListener { if (ab === a) standbild.visibility = GONE }
-        setOnCompletionListener { a.amEnde = true }; setOnErrorListener { _, _, _ -> a.amEnde = true; true }; runCatching { setDataSource(context, k.m.uri); prepareAsync() }.onFailure { a.amEnde = true } }; return a }
+        setOnCompletionListener { a.amEnde = true }; setOnErrorListener { _, _, _ -> a.bereit = false; a.amEnde = true; true }; runCatching { setDataSource(context, k.m.uri); prepareAsync() }.onFailure { a.amEnde = true } }; return a }
     private fun lade(k: Clip, ms: Long, danach: (MediaPlayer) -> Unit) {
         val a = ab; if (a != null && a.k === k && a.bereit) { standbild.visibility = GONE; danach(a.sp); return }
         val v = vor; if (v != null && v.k === k && v.bereit && schirm != null) { vor = null; weg(ab); ab = v; val gut = runCatching { v.sp.setSurface(schirm) }.isSuccess; if (gut) { standbild.visibility = GONE; danach(v.sp); return } }
@@ -170,14 +170,17 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     }
     /** Wo im Film sind wir? Im Takt gibt die Musik die Zeit vor. */
     private fun filmzeit(): Long { val m = mp; if (plan.getaktet && m != null) { val p = runCatching { if (m.isPlaying) m.currentPosition.toLong() else -1 }.getOrDefault(-1); if (p >= 0) return p - plan.musikAbUs / 1000 }; return SystemClock.uptimeMillis() - filmStart }
+    /** Ohne Takt gibt das Bild die Zeit vor: Die Musik wartet, wenn ein Stück noch lädt, genau wie sie später im Film liegt */
+    private val folge = Begleiter(c)
+    private fun musikMit(k: Clip, seit: Long) { val m = plan.musik ?: return; val g = plan.grenzen(); val im = g[wahl] / 1000 + if (k.video && ab?.bereit != true) 0L else seit; folge.mit(Musik(m, plan.musikAbUs / 1000, laut = plan.musikLaut, zu = 0), im, g.last() / 1000) }
     private fun spielen() {
         if (plan.clips.isEmpty() || rechnet) return; klickAus(); haupt.removeCallbacks(hoerEnde); mp?.release(); mp = null
         spielt = true; spielKnopf.visibility = GONE; Wach.halten(this@FilmSeite, "spielt", true); val vorher = plan.grenzen()[wahl] / 1000
-        plan.musik?.let { m -> val a = plan.musikAbUs / 1000 + vorher; if (a < m.dauer - 300) mp = runCatching { MediaPlayer().apply { setDataSource(context, m.uri); prepare(); seekTo(a, MediaPlayer.SEEK_CLOSEST); setVolume(plan.musikLaut, plan.musikLaut); start() } }.getOrNull() }
+        if (plan.getaktet) plan.musik?.let { m -> val a = plan.musikAbUs / 1000 + vorher; if (a < m.dauer - 300) mp = runCatching { MediaPlayer().apply { setDataSource(context, m.uri); prepare(); seekTo(a, MediaPlayer.SEEK_CLOSEST); setVolume(plan.musikLaut, plan.musikLaut); start() } }.getOrNull() }
         filmStart = SystemClock.uptimeMillis() - vorher; stueckStarten()
     }
     private fun stueckStarten() {
-        val k = jetzt ?: return halt(); markieren(); stueckPassen(); stueckStart = SystemClock.uptimeMillis(); haupt.removeCallbacks(takt); val gr = plan.grenzen(); val wk = plan.wirkung(wahl, gr); stehtAb = (gr[wahl + 1] - gr[wahl] - plan.standUs(wahl, gr[wahl + 1] - gr[wahl])) / 1e6; steht = false; wirk = wk.takeIf { it.ein > 0 || it.aus > 0 || it.fx != 0 }; andeuten(0.0)
+        val k = jetzt ?: return halt(); markieren(); stueckPassen(); stueckStart = SystemClock.uptimeMillis(); folge.neuesStueck(); haupt.removeCallbacks(takt); val gr = plan.grenzen(); val wk = plan.wirkung(wahl, gr); stehtAb = (gr[wahl + 1] - gr[wahl] - plan.standUs(wahl, gr[wahl + 1] - gr[wahl])) / 1e6; steht = false; wirk = wk.takeIf { it.ein > 0 || it.aus > 0 || it.fx != 0 }; andeuten(0.0)
         if (k.video) { val z = plan.quelle(wahl).first; val schon = vor?.k === k; lade(k, z) { s -> if (spielt && ab?.k === k) { Laut.setzen(s, klang(k)); if (!schon) s.seekTo(z, MediaPlayer.SEEK_CLOSEST); gang = 0f; gehen(s, rampe(wahl)?.tempo(0.0)?.toFloat() ?: k.tempo); s.start(); stueckStart = SystemClock.uptimeMillis() } } } else zeige()
         // das nächste Video schon öffnen, damit der Wechsel sofort sitzt
         plan.clips.getOrNull(wahl + 1)?.let { n -> if (n.video && n !== k && vor?.k !== n) { weg(vor); vor = oeffnen(n, plan.quelle(wahl + 1).first, false) } }
@@ -197,7 +200,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     private fun gehen(s: MediaPlayer, v: Float) { if (Math.abs(v - gang) < .06f) return; gang = v; runCatching { s.playbackParams = android.media.PlaybackParams().setSpeed(v).setAudioFallbackMode(android.media.PlaybackParams.AUDIO_FALLBACK_MODE_MUTE) } }
     private fun rampe(i: Int) = plan.clips.getOrNull(i)?.let { it.rampe(if (plan.getaktet) it.schlaege else 0) }
     private val takt = object : Runnable { override fun run() {
-        if (!spielt) return; val k = jetzt ?: return halt(); val seit = SystemClock.uptimeMillis() - stueckStart; val a = ab
+        if (!spielt) return; val k = jetzt ?: return halt(); val seit = SystemClock.uptimeMillis() - stueckStart; val a = ab; if (!plan.getaktet) musikMit(k, seit)
         if (!steht && k.rampe != 0 && a != null && a.bereit && !a.amEnde) rampe(wahl)?.let { r -> gehen(a.sp, r.tempo(seit / maxOf(1.0, plan.laenge(wahl).toDouble())).toFloat()) }
         val hier = if (plan.getaktet) (filmzeit() - plan.grenzen()[wahl] / 1000) / 1000.0 else seit / 1000.0; if (wirk != null || k.fahrt != 0) andeuten(maxOf(0.0, hier)); if (!steht && k.video && hier >= stehtAb && plan.fxVon(wahl) and Wirkung.STAND != 0) { steht = true; runCatching { a?.sp?.pause() } }
         if (k.titel != null) titelBild.invalidate(); if (plan.getaktet) taktBild?.let { it.stelle = filmzeit(); it.mitlaufen() }
@@ -206,10 +209,10 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         if (wahl + 1 < plan.clips.size) { runCatching { ab?.sp?.pause() }; wahl++; if (teil == 0 || (teil == 4 && nurEins)) zeigeTeil(teil); stueckStarten() } else { halt(); wahl = 0; markieren(); zeige(); if (teil == 0 || teil == 3 || (teil == 4 && nurEins)) zeigeTeil(teil) }   // nur neu bauen, was am Stück hängt: sonst geht ein Tipp in diesem Augenblick verloren
     } }
     private fun halt() {
-        spielt = false; wirk = null; andeuten(0.0); haupt.removeCallbacks(takt); runCatching { ab?.takeIf { it.bereit }?.sp?.pause() }; mp?.release(); mp = null; spielKnopf.visibility = VISIBLE; titelBild.invalidate()
+        spielt = false; wirk = null; andeuten(0.0); haupt.removeCallbacks(takt); runCatching { ab?.takeIf { it.bereit }?.sp?.pause() }; mp?.release(); mp = null; folge.weg(); spielKnopf.visibility = VISIBLE; titelBild.invalidate()
         Wach.halten(this@FilmSeite, "spielt", false)
     }
-    override fun pausieren() { if (spielt) halt(); klickAus(); haupt.removeCallbacks(hoerEnde); mp?.release(); mp = null }
+    override fun pausieren() { if (spielt) halt(); runCatching { klopfer?.pause() }; Wach.halten(this, "klopfen/spielt", false); klickAus(); haupt.removeCallbacks(hoerEnde); mp?.release(); mp = null }
     private val hoerEnde = Runnable { if (!spielt) { mp?.release(); mp = null } }
     private fun reinhoeren() { val m = plan.musik ?: return; if (spielt) return; klickAus(); haupt.removeCallbacks(hoerEnde); mp?.release()
         mp = runCatching { MediaPlayer().apply { setDataSource(context, m.uri); prepare(); seekTo(plan.musikAbUs / 1000, MediaPlayer.SEEK_CLOSEST); setVolume(plan.musikLaut, plan.musikLaut); start() } }.getOrNull(); haupt.postDelayed(hoerEnde, 5000) }
@@ -519,7 +522,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     private fun auto(saat: Long) {
         if (autoLaeuft) return; val a = context.act; val mu = plan.musik ?: return; if (spielt) halt(); klickAus(); spWeg(); zeige()
         val q = autoQuellen(); if (q.isEmpty()) return; if (plan.clips.isNotEmpty() && plan.clips.all { it.fest }) { Meldung.zeigen(a, "Alle Stücke sind gesperrt. Entsperre welche, dann schneidet Piks neu."); return }
-        val belegt = plan.clips.filter { it.fest && it.video && it.kehr == 0 }.mapNotNull { k -> q.indexOfFirst { it.first == k.m.id }.takeIf { it >= 0 }?.let { longArrayOf(it.toLong(), k.von, k.bis, 0, Long.MAX_VALUE / 4) } }
+        val belegt = plan.clips.filter { it.fest && it.video && it.kehr == 0 }.mapNotNull { k -> q.indexOfFirst { it.first == k.m.id }.takeIf { it >= 0 }?.let { longArrayOf(it.toLong(), k.von, k.bis) } }
         val medien = q.map { Lager.nachId[it.first]!! }; val vorlage = autoVorlage; val stil = autoStil; val sek = if (autoSek >= mu.dauer / 1000) mu.dauer / 1000.0 else autoSek.toDouble(); val anzahl = if (autoZahl == 0) 0 else autoZahl + 1; val lupe = autoLupe; val anfang = autoAnfang; val ende = autoEnde; val filmtitel = autoTitel; val ton = maxOf(0f, autoTon); val lautVon = plan.clips.filter { it.video }.groupBy { it.m.id }.mapValues { (_, l) -> l.first().laut.takeIf { v -> l.all { it.laut == v } } ?: 1f }; val momente = medien.map { if (it.art == VIDEO) Momente.von(it.id) else emptyList() }; val mitDrop = autoDrop; val app = a.applicationContext; autoLaeuft = true; autoLief = true; sichern.alpha = .4f
         hoeren { val h = huelle!!; val fest = plan.takt
             Thread { val e = runCatching { Rechnet.mit("Piks sieht sich deine Aufnahmen an") { lf ->
@@ -620,11 +623,12 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
         if (r.spur != null) unten.addView(c.chips(listOf("Festes Tempo", "Folgt der Musik"), if (r.fest) 0 else 1) { r.fest = it == 0; if (it == 1) plan.dBpm = 0f; neu() })
     }
     /** Mit der Hand mitklopfen; das Gerüst rastet danach auf die Musik ein */
+    private var klopfer: MediaPlayer? = null
     private fun klopfen() {
-        val m = plan.musik ?: return; klickAus(); if (spielt) halt(); val c = context; val z = ArrayList<Long>(); val b = Blatt(c).titel("Klopf den Takt mit", "Fang auf der Eins an und klopf mindestens acht Schläge."); var spieler: MediaPlayer? = null; val start = plan.musikAbUs / 1000
+        val m = plan.musik ?: return; klickAus(); if (spielt) halt(); val c = context; val z = ArrayList<Long>(); val b = Blatt(c).titel("Klopf den Takt mit", "Fang auf der Eins an und klopf mindestens acht Schläge."); val start = plan.musikAbUs / 1000
         val feld = c.text("Hier klopfen", 20f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; background = android.graphics.drawable.GradientDrawable().apply { setColor(Stil.GOLD_TON); setStroke(dp(1), Stil.GOLD) }
-            setOnTouchListener { v, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { spieler?.let { z += it.currentPosition.toLong() }; v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); text = if (z.size < 2) "1" else "${z.size}, etwa ${Math.round(60000.0 * (z.size - 1) / maxOf(1, z.last() - z.first()))} pro Minute" }; true }
-            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) { spieler = runCatching { MediaPlayer().apply { setDataSource(c, m.uri); prepare(); seekTo(start, MediaPlayer.SEEK_CLOSEST); start() } }.getOrNull() }; override fun onViewDetachedFromWindow(v: View) { spieler?.release(); spieler = null } }) }
+            setOnTouchListener { v, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { klopfer?.let { z += it.currentPosition.toLong() }; v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); text = if (z.size < 2) "1" else "${z.size}, etwa ${Math.round(60000.0 * (z.size - 1) / maxOf(1, z.last() - z.first()))} pro Minute" }; true }
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) { klopfer?.release(); klopfer = runCatching { MediaPlayer().apply { setDataSource(c, m.uri); prepare(); seekTo(start, MediaPlayer.SEEK_CLOSEST); start() } }.getOrNull(); Wach.halten(this@FilmSeite, "klopfen/spielt", true) }; override fun onViewDetachedFromWindow(v: View) { klopfer?.release(); klopfer = null; Wach.halten(this@FilmSeite, "klopfen/spielt", false) } }) }
         b.dazu(feld, lin(VOLL, dp(150)).apply { setMargins(dp(20), dp(8), dp(20), dp(8)) })
         b.knoepfe("Übernehmen") { if (z.size < 5 || z.last() <= z.first()) { Meldung.zeigen(c.act, "Das waren zu wenige Schläge."); return@knoepfe }; val bpm = 60000.0 * (z.size - 1) / (z.last() - z.first())
             hoeren { val h = huelle!!; Thread { val t = Takt.naeher(h, bpm, .05); haupt.post { if (weg || plan.musik !== m) return@post; t.eins = Math.floorMod(t.naechster(z[0] / 1000.0), t.proTakt); plan.roh = t; plan.dBpm = 0f; plan.dMs = 0f; plan.imTakt = true; anfangSetzen(start); if (plan.zerlegt) plan.wieGeschnitten() else plan.muster(t.proTakt); markieren(); zeigeTeil(teil) } }.start() } }.zeigen()

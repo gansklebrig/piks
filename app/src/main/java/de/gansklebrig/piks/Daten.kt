@@ -112,6 +112,7 @@ object Lager {
         // Klappt das Lesen einmal nicht, bleibt der letzte Stand stehen, statt eine leere Galerie zu zeigen
         val m = runCatching { abfragen(false) }.getOrElse { android.util.Log.w("piks", "Bestand lesen", it); if (geladen) zuletzt else emptyList() }
         if (nurNeues && geladen && wieVorher(m)) { danach?.let { haupt.post(it) }; return@execute }; zuletzt = m
+        runCatching { Wolke.geaendertes(ctx, m) }.onFailure { android.util.Log.w("piks", "OneDrive-Stand", it) }
         if (runCatching { Spuren.pruefen(ctx, m) }.onFailure { android.util.Log.w("piks", "Zählung", it) }.getOrDefault(false)) { fav.clear(); favLesen(); albenLesen(); eigeneDaten.clear(); datenLesen(); Momente.vergessen(); Titelbild.vergessen(); Wolke.neueZaehlung(ctx); haupt.post { laden() } }   // noch einmal, jetzt mit den richtigen Aufnahmedaten
         val o = HashMap<Long, Long>()
         db.rawQuery("SELECT kopie, orig FROM bearb", null).use { while (it.moveToNext()) o[it.getLong(0)] = it.getLong(1) }
@@ -153,7 +154,7 @@ object Lager {
             putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (1,2,3)")
             if (papierkorb) putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
         }
-        ctx.contentResolver.query(MediaStore.Files.getContentUri("external"), sp, q, null)?.use { c ->
+        (ctx.contentResolver.query(MediaStore.Files.getContentUri("external"), sp, q, null) ?: throw IllegalStateException("Android antwortet nicht")).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val art = when (c.getInt(1)) { 1 -> BILD; 3 -> VIDEO; else -> AUDIO }

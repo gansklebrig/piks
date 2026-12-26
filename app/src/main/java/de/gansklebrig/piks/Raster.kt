@@ -68,6 +68,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
 
     fun setze(l: List<Medium>, tage: Boolean = true) {
         if (l === liste && tage == this.tage) { invalidate(); return }
+        if (l.size != liste.size) { if (zieht) zieht = false; gedrueckt = -1; removeCallbacks(lang); removeCallbacks(kante) }   // Plätze der alten Liste gelten nicht mehr
         val anker = if (liste.isNotEmpty() && ys.size == liste.size && pos > 1f) erstes().let { liste[it].id to ys[it] - pos } else null
         liste = l; this.tage = tage
         if (gewaehlt.isNotEmpty()) { val da = l.toHashSet(); if (gewaehlt.retainAll(da)) auswahlNeu?.invoke() }

@@ -26,8 +26,9 @@ object Vorschau {
             while (true) {
                 val a = synchronized(stapel) { while (stapel.isEmpty()) (stapel as Object).wait(); stapel.removeLast() }
                 val r = runCatching { lesen(a.m, a.px) }; val b = r.getOrNull(); val netz = b == null && a.m.online != null && r.exceptionOrNull() !is Wolke.Fehlt
-                if (b != null) cache.put(a.key, Eintrag(b, a.m.geaendert, SystemClock.uptimeMillis()))
-                val f = synchronized(stapel) { offen.remove(a.key); if (netz) spaeter[a.m.id] = SystemClock.uptimeMillis() + 8000 else if (b == null) kaputt += a.m.id; ArrayList(a.fertig) }
+                val zu = a.m.datei != null && !Tresor.offen   // der Tresor ist inzwischen verschlossen: nichts Entschlüsseltes behalten, aber auch nicht als kaputt merken
+                if (b != null && !zu) cache.put(a.key, Eintrag(b, a.m.geaendert, SystemClock.uptimeMillis()))
+                val f = synchronized(stapel) { offen.remove(a.key); if (netz) spaeter[a.m.id] = SystemClock.uptimeMillis() + 8000 else if (b == null && !zu) kaputt += a.m.id; ArrayList(a.fertig) }
                 if (netz) haupt.postDelayed({ f.forEach { it() } }, 8200) else haupt.post { f.forEach { it() } }   // kein Netz: später nochmal, nicht aufgeben
             }
         }

@@ -13,7 +13,7 @@ import org.json.JSONObject
  * Darum merkt sich Piks zu jeder Nummer Ordner, Name und Größe und zieht alles um, sobald Android eine neue Zählung meldet. Nur aus [Lager.io].
  */
 object Spuren {
-    private const val WEIT = 1_000_000_000_000_000L; private const val MERKER = "medien_zaehlung"
+    const val WEIT = 1_000_000_000_000_000L; private const val MERKER = "medien_zaehlung"
     /** Tabelle und Spalte, in der eine Bildnummer steht */
     private val WO = listOf("fav" to "id", "albumbild" to "medium", "bearb" to "kopie", "bearb" to "orig", "titel" to "medium", "moment" to "medium",
         "analyse" to "id", "gesicht" to "medium", "wolke" to "id", "datum" to "id", "guete" to "id")
@@ -55,6 +55,8 @@ object Spuren {
         alt.clear(); for ((a, w) in wartet) if (a !in zu) alt[a + WEIT] = w; if (!alle) da = null
     }
     /** Bildnummern in einem angefangenen Film ([FilmPlan.json], [FeldPlan.json]) austauschen */
+    /** Im Tresor soll auch hier nichts mehr an das Bild erinnern */
+    fun vergessen(ids: List<Long>) { Lager.tat { for (i in ids) { da?.remove(i); for ((t, s) in WO + ("spur" to "id")) Lager.db.execSQL("DELETE FROM $t WHERE $s=?", arrayOf<Any>(i)) } }; Titelbild.vergessen() }
     /** Ein einzelnes Bild hat eine neue Nummer bekommen (verschoben oder neu bearbeitet): Titelbild, Momente und angefangene Filme ziehen mit */
     fun eins(alt: Long, neu: Long) {
         Lager.tat {

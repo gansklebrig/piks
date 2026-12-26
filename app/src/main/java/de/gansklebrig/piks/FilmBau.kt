@@ -127,7 +127,7 @@ class FilmPlan {
     val dropStueck get() = if (drop < 0) -1 else clips.indexOfFirst { it.drop }
     private var fertig: Takt? = null; private var fuer = ""
     /** Das Raster mit den Einstellungen von Hand */
-    val takt: Takt? get() { val r = roh ?: return null; val k = "${System.identityHashCode(r)}/$dBpm/$dMs/$musikAb/$drop/${r.bpm}/${r.eins}/${r.proTakt}/${r.fest}"; if (k != fuer) { fertig = r.kopie().also { if (dBpm != 0f) it.tempo(r.bpm + dBpm, if (drop >= 0) drop / 1000 else musikAb / 1000.0); it.schub = dMs / 1000.0 }; fuer = k }; return fertig }
+    val takt: Takt? get() { val r = roh ?: return null; val k = "${System.identityHashCode(r)}/$dBpm/$dMs/$musikAb/$drop/${r.bpm}/${r.eins}/${r.proTakt}/${r.fest}"; if (k != fuer) { fertig = r.kopie().also { if (dBpm != 0f) it.tempo(maxOf(20.0, r.bpm + dBpm), if (drop >= 0) drop / 1000 else musikAb / 1000.0); it.schub = dMs / 1000.0 }; fuer = k }; return fertig }
     val getaktet get() = imTakt && musik != null && roh != null
     /** Schlag, auf dem der Film beginnt */
     val erster: Int get() { val t = takt!!; val s = dropStueck; if (s < 0) return t.naechster(musikAb / 1000.0); var i = t.naechster(drop / 1000) - vorDrop(s); while (t.zeit(i) < -1e-6) i++; return i }
@@ -541,7 +541,7 @@ object FilmBau {
             var spur: FilmTon.Spur? = null; var bf: MediaFormat? = null; val warten = ArrayList<Triple<ByteArray, Long, Int>>(); var warteGr = 0L
             fun tonBis(z: Long) { val sp = spur; if (sp == null || ti < 0) return; while (tn < sp.stuecke.size && sp.stuecke[tn].zeit <= z) { val s = sp.stuecke[tn++]; tinfo.set(0, s.daten.size, s.zeit, MediaCodec.BUFFER_FLAG_KEY_FRAME); mu.writeSampleData(ti, ByteBuffer.wrap(s.daten), tinfo) } }
             /** Die Datei beginnt, sobald der Ton da ist; bis dahin warten die fertigen Bilder im Speicher */
-            fun beginnen(zwang: Boolean) { val f = bf; if (los || f == null || (ton != null && !ton.da && !zwang)) return; spur = ton?.holen(abbruch); bi = mu.addTrack(f); spur?.let { ti = mu.addTrack(it.format) }; mu.start(); los = true
+            fun beginnen(zwang: Boolean) { val f = bf; if (los || f == null || (ton != null && !ton.da && !zwang)) return; spur = try { ton?.holen(abbruch) } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Filmton", e); throw Arbeit.Grund("Der Ton ließ sich nicht rechnen. Vielleicht fehlt das Lied oder der Speicher ist voll.") }; bi = mu.addTrack(f); spur?.let { ti = mu.addTrack(it.format) }; mu.start(); los = true
                 val i = MediaCodec.BufferInfo(); for ((d, z, fl) in warten) { i.set(0, d.size, z, fl); mu.writeSampleData(bi, ByteBuffer.wrap(d), i); tonBis(z) }; warten.clear() }
             fun leeren(schluss: Boolean) {
                 beginnen(false); var ruhe = System.currentTimeMillis()

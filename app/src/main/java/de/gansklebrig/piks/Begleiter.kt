@@ -23,6 +23,8 @@ class Begleiter(private val c: Context) {
         war = z
     }
     private fun hin(p: MediaPlayer, z: Long, t: Long) { springt = t; letzte = t; p.seekTo(z, MediaPlayer.SEEK_CLOSEST) }
+    /** Ein neues Stück beginnt: danach darf wieder nachgestellt werden */
+    fun neuesStueck() { gestellt = 0 }
     fun still() { runCatching { if (mp?.isPlaying == true) mp?.pause() } }
     fun weg() { mp?.release(); mp = null; fuer = 0; springt = 0; war = -1 }
 }

@@ -76,7 +76,9 @@ object Analyse {
         db.rawQuery("SELECT id, geaendert FROM analyse WHERE stand>=$STAND", null).use { while (it.moveToNext()) da[it.getLong(0)] = it.getLong(1) }
         val alle = Lager.alle; val offen = alle.filter { da[it.id] != it.geaendert }
         // Einträge zu Bildern, die es nicht mehr gibt, aufräumen – nur wenn der Bestand sicher vollständig ist
-        if (alle.isNotEmpty() && c.act33Voll()) { val ids = Lager.nachId.keys; val weg = da.keys.filter { it !in ids }; if (weg.size < da.size / 2 + 50) vergessen(weg) }
+        if (alle.isNotEmpty() && c.act33Voll()) { val ids = Lager.nachId.keys; val weg = da.keys.filter { it !in ids && it < Spuren.WEIT }
+            // Im Papierkorb oder auf einer herausgenommenen Speicherkarte ist ein Bild nur vorübergehend weg. Vergessen wird erst, was mehr als einen Monat fehlt.
+            val p = Einst.p(c); val t = System.currentTimeMillis(); val seit = p.getLong("fehlt_zeit", 0); if (t - seit > 35 * 86_400_000L) { val alt = p.getStringSet("fehlt", null) ?: emptySet<String>(); if (seit > 0) vergessen(weg.filter { it.toString() in alt }); p.edit().putStringSet("fehlt", weg.mapTo(HashSet()) { it.toString() }).putLong("fehlt_zeit", t).apply() } }
         gesamt = alle.size; fertig = alle.size - offen.size; melden()
         if (offen.isEmpty()) { ortsnamenNachholen(c); return }
         Werkzeug(c).use { w ->
@@ -143,7 +145,7 @@ object Analyse {
             for ((v, k) in gesichter) {
                 var p = personen.maxByOrNull { Naehe.kos(it.v, v) }; if (p != null && Naehe.kos(p.v, v) < GLEICH) p = null
                 if (p == null) { p = Mitte(db.insert("person", null, ContentValues().apply { put("name", "") }), v.copyOf(), 1); personen += p } else { for (i in v.indices) p.v[i] += v[i]; p.n++ }
-                db.insert("gesicht", null, ContentValues().apply { put("medium", m.id); put("x", k[0]); put("y", k[1]); put("w", k[2]); put("h", k[3]); put("vek", Naehe.bytes(v)); put("person", p.id) })
+                db.insert("gesicht", null, ContentValues().apply { put("medium", m.id); put("x", k[0]); put("y", k[1]); put("w", k[2]); put("h", k[3]); put("vek", Naehe.bytes(v)); put("person", wohin(p.id)) })
             }
         }
     }
@@ -170,7 +172,10 @@ object Analyse {
     fun mitPerson(id: Long): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT medium FROM gesicht WHERE person=?", arrayOf("$id")).use { while (it.moveToNext()) s += it.getLong(0) }; return Lager.alle.filter { it.id in s } }
     fun personName(id: Long, n: String) = aendern { Lager.db.execSQL("UPDATE person SET name=? WHERE id=?", arrayOf<Any>(n, id)) }
     fun personWeg(id: Long) = aendern { Lager.db.execSQL("UPDATE person SET weg=1 WHERE id=?", arrayOf<Any>(id)) }
-    fun personZusammen(bleibt: Long, geht: Long) = aendern { Lager.tat { Lager.db.execSQL("UPDATE gesicht SET person=? WHERE person=?", arrayOf<Any>(bleibt, geht)); Lager.db.execSQL("DELETE FROM person WHERE id=?", arrayOf<Any>(geht)) } }
+    /** Zusammengelegt, während die Erkennung noch läuft: neue Gesichter kommen gleich zur richtigen Person */
+    private val umgeleitet = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    private fun wohin(p: Long): Long { var q = p; var n = 0; while (n++ < 50) q = umgeleitet[q] ?: break; return q }
+    fun personZusammen(bleibt: Long, geht: Long) = aendern { if (bleibt != geht) umgeleitet[geht] = bleibt; Lager.tat { Lager.db.execSQL("UPDATE gesicht SET person=? WHERE person=?", arrayOf<Any>(bleibt, geht)); Lager.db.execSQL("DELETE FROM person WHERE id=?", arrayOf<Any>(geht)) } }
     fun nichtDiese(person: Long, ids: List<Long>) = aendern { Lager.tat { ids.forEach { Lager.db.execSQL("UPDATE gesicht SET person=NULL WHERE person=? AND medium=?", arrayOf<Any>(person, it)) } } }
     private fun aendern(f: () -> Unit) = Lager.io.execute { f(); personenCache = null; Suche.veraltet(); Lager.neu(); melden() }
 

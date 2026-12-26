@@ -295,7 +295,7 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
         inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
         inhalt.addView(c.bereich("Privat und Papierkorb"))
         inhalt.addView(c.zeile(R.drawable.ic_schloss, "Tresor", "Mit eigenem Passwort verschlüsselt") { a.tresorOeffnen() })
-        inhalt.addView(c.zeile(R.drawable.ic_muell, "Papierkorb", "Gelöschtes bleibt hier 30 Tage") { a.schichtAuf(RasterSeite(c, "Papierkorb", { Lager.abfragen(true).filter { it.art != AUDIO }.sortedBy { it.ablauf }.reversed() }, RasterSeite.PAPIERKORB)) })
+        inhalt.addView(c.zeile(R.drawable.ic_muell, "Papierkorb", "Gelöschtes bleibt hier 30 Tage") { a.schichtAuf(RasterSeite(c, "Papierkorb", { runCatching { Lager.abfragen(true) }.getOrDefault(emptyList()).filter { it.art != AUDIO }.sortedBy { it.ablauf }.reversed() }, RasterSeite.PAPIERKORB)) })
     }
     companion object { fun neuesAlbum(a: MainActivity) = Blatt(a).titel("Neues Album")
         .zeile(R.drawable.ic_album, "Selbst zusammenstellen", "Du legst Bilder hinein") { Blatt.eingabe(a, "Neues Album", "", "Name des Albums", "Anlegen") { n -> Lager.albumNeu(n, null) { id -> Lager.alben.firstOrNull { it.id == id }?.let { a.albumOeffnen(it) } } } }
@@ -333,7 +333,10 @@ fun OrdnerSeite(c: Context, o: Ordner): RasterSeite {
 
 class DingeSeite(c: Context) : Sammelseite(c, "Personen & Dinge") {
     private val fort = c.text("", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(6)); visibility = GONE }
-    init { kopf.addView(c.symbol(R.drawable.ic_suche, "Suchen in Personen und Dingen") { c.act.sucheOeffnen("") }); ((kopf.parent) as LinearLayout).addView(fort, 1); Analyse.hoerer += { stand(); if (!Analyse.laeuft || Analyse.fertig % 5 == 0) neu() } }
+    init { kopf.addView(c.symbol(R.drawable.ic_suche, "Suchen in Personen und Dingen") { c.act.sucheOeffnen("") }); ((kopf.parent) as LinearLayout).addView(fort, 1) }
+    private val hoerer: () -> Unit = { stand(); if (!Analyse.laeuft || Analyse.fertig % 5 == 0) neu() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Analyse.hoerer += hoerer; stand() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); Analyse.hoerer -= hoerer }
     fun stand() { val l = Analyse.laeuft && Analyse.gesamt > 0 && Analyse.fertig < Analyse.gesamt; fort.visibility = if (l) VISIBLE else GONE; if (l) fort.text = "Piks schaut sich deine Bilder an: ${zahl(Analyse.fertig)} von ${zahl(Analyse.gesamt)}. Alles bleibt auf dem Handy." }
     override fun sammeln(): Pair<String, () -> Unit> {
         val pe = Analyse.personen(); val titel = { art: String, l: List<Analyse.Ding> -> l.map { d -> val t = Titelbild.von("$art:${d.name}", d.bild); if (t == null || t === d.bild) d else Analyse.Ding(d.name, d.anzahl, t) } }; val di = titel("ding", Analyse.dinge()); val or = titel("ort", Analyse.orte()); val g = pe.take(24).map { it to Gesichter.bild(it) }; val vi = Lager.alle.count { it.art == VIDEO }; val gi = Lager.alle.count { it.gif }; val sc = Lager.alle.count { it.pfad.contains("screenshot", true) }; Wolke.bereit(context)

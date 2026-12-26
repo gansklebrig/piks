@@ -142,9 +142,9 @@ class FeldSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, basis: Fi
     private fun geloest() { if (p.loesen()) { kopf(); Meldung.zeigen(context.act, "Die Schnitte liegen jetzt nicht mehr auf dem Beat.", "Neu füllen", 8000) { fuellBlatt() } } }
     private fun musikWaehlen(danach: () -> Unit = {}) { hoerWeg(); val a = context.act; a.mitAudio { a.schichtAuf(MusikWahl(context) { m -> if (p.musik?.id != m.id) { p.loesen(); p.musik = m; p.musikAb = 0 }; teil = 2; alles(); verlauf.merken(); danach() }) } }
     private var mp: android.media.MediaPlayer? = null; private val hoerEnde = Runnable { hoerWeg() }
-    private fun hoeren() { val m = p.musik ?: return; hoerWeg(); mp = runCatching { android.media.MediaPlayer().apply { setDataSource(context, m.uri); prepare(); seekTo(p.musikStart, android.media.MediaPlayer.SEEK_CLOSEST); setVolume(p.musikLaut, p.musikLaut); start() } }.getOrNull(); haupt.postDelayed(hoerEnde, 5000) }
+    private fun hoeren() { val m = p.musik ?: return; hoerWeg(); mp = runCatching { android.media.MediaPlayer().apply { setDataSource(context, m.uri); prepare(); seekTo(p.musikStart, android.media.MediaPlayer.SEEK_CLOSEST); setVolume(p.musikLaut, p.musikLaut); start() } }.getOrNull(); Wach.halten(this, Wach.SPIELT, true); haupt.postDelayed(hoerEnde, 5000) }
     override fun pausieren() = hoerWeg()
-    private fun hoerWeg() { haupt.removeCallbacks(hoerEnde); mp?.release(); mp = null }
+    private fun hoerWeg() { haupt.removeCallbacks(hoerEnde); mp?.release(); mp = null; Wach.halten(this, Wach.SPIELT, false) }
 
     // ---------- Ansehen und speichern ----------
     private fun bereit(): Boolean { val a = context.act; if (fuellt || probt) { Meldung.zeigen(a, "Piks rechnet noch. Einen Moment."); return false }; if (Arbeit.laeuft) { Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten."); return false }; val leer = (0 until p.zahl).firstOrNull { p.felder[it] == null }; if (leer != null) { wahl = leer; teil = 1; alles(); Meldung.zeigen(a, if (p.art == Felder.FENSTER) "Hier fehlt noch ein Video oder Bild." else "Feld ${leer + 1} ist noch leer."); return false }; hoerWeg(); return true }

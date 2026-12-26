@@ -98,7 +98,7 @@ object VideoFarbe {
             fun zahl(k: String) = runCatching { if (bf.containsKey(k)) bf.getInteger(k) else 0 }.getOrDefault(0)
             val mime = bf.getString(MediaFormat.KEY_MIME)!!; val fps = zahl(MediaFormat.KEY_FRAME_RATE).takeIf { it in 5..240 } ?: 30; val fps2 = (fps * tempo).toInt().coerceIn(10, if (tempo == 1f) 240 else 60)
             var rate = zahl(MediaFormat.KEY_BIT_RATE).toLong(); if (rate <= 0) rate = m.groesse * 8000 / maxOf(1, m.dauer); if (mime.contains("hevc") || mime.contains("av01")) rate = rate * 3 / 2; rate = (rate * sk * sk).toLong().coerceIn(3_000_000, 100_000_000)
-            val ef = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, rate.toInt()); setInteger(MediaFormat.KEY_FRAME_RATE, fps2); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1) }
+            val ef = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, rate.toInt()); setInteger(MediaFormat.KEY_FRAME_RATE, fps2); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1); FilmBau.farbraum(this) }
             val en = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); enc = en; en.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); val es = en.createInputSurface(); ein = es; en.start()
             val g = GlMaler(es); gl = g; g.faerben(f); val schloss = Object(); var da = 0
             g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))

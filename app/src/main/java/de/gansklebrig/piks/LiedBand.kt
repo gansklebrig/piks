@@ -44,7 +44,7 @@ class LiedBand(c: Context, private val musik: () -> Musik?, private val stelle: 
     private val links get() = width * .16f
     override fun onDraw(cv: Canvas) {
         val u = musik() ?: return; val s = stelle() ?: return; if (width == 0) return
-        if (gefragt != u.m.id) { gefragt = u.m.id; Wellen.holen(context, u.m, { !isAttachedToWindow }) { invalidate() } }
+        if (gefragt != u.m.id) { gefragt = u.m.id; Wellen.holen(context, u.m, { !isAttachedToWindow }) { if (Wellen.da(u.m) == null) gefragt = 0; invalidate() } }
         val h = Wellen.da(u.m); val g = gross; val ms = mass(s); val a = links; val e = a + (s.teil / ms).toFloat(); val mitte = g / 2; val schritt = dpf(3f)
         var x = schritt / 2; while (x < width) { val z = s.ab + ((x - a) * ms).toLong(); if (z in 0 until s.lied) { val k = kraft(h, z, z + (schritt * ms).toLong()) * (mitte - dpf(6f)); p.color = if (x in a..e) Stil.GOLD else Stil.LINIE; cv.drawRect(x - dpf(1f), mitte - k, x + dpf(1f), mitte + k, p) }; x += schritt }
         p.color = Stil.GOLD; val r = dpf(2f); cv.drawRect(a - r, 0f, a, g, p); cv.drawRect(a, 0f, e, r, p); cv.drawRect(a, g - r, e, g, p)

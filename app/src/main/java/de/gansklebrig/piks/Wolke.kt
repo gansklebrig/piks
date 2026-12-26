@@ -166,6 +166,10 @@ object Wolke {
         if (n != m.groesse) null else q.base64()
     }.getOrNull()
     /** Android hat alle Bilder neu nummeriert: Der gemerkte Stand gilt nicht mehr, beim nächsten Abgleich wird neu verglichen (die Prüfsummen sind mit umgezogen) */
+    /** Nach jedem Einlesen: Wer sich seit der Prüfung geändert hat, gilt nicht mehr als gesichert */
+    fun geaendertes(c: Context, l: List<Medium>) { val g = gesichert ?: return; if (g.isEmpty() || probe) return; val alt = HashSet<Long>(); val da = HashMap<Long, Medium>(l.size * 2); for (m in l) da[m.id] = m
+        Lager.db.rawQuery("SELECT * FROM wolke", null).use { while (it.moveToNext()) { val m = da[it.getLong(0)] ?: continue; if (m.id in g && (m.groesse != it.getLong(1) || m.geaendert != it.getLong(2))) alt += m.id } }
+        if (alt.isEmpty()) return; val n = HashSet(g); n -= alt; gesichert = n; geprueft = geprueft - alt; status = "${zahl(l.count { it.id in n })} von ${zahl(l.count { it.art != AUDIO })} in OneDrive gesichert"; p(c).edit().putStringSet("gut", n.mapTo(HashSet()) { it.toString() }).putString("status", status).apply() }
     fun neueZaehlung(c: Context) { gesichert = null; geprueft = emptySet(); status = ""; p(c).edit().remove("gut").remove("status").putLong("stand", 0).apply() }
     fun bereit(c: Context) { marke = Einst.an(c, "wolke_marke", true); if (gesichert == null && angemeldet(c)) { val s = p(c).getStringSet("gut", null); if (s != null) { gesichert = s.mapTo(HashSet()) { it.toLong() }; geprueft = Lager.alle.filter { it.geaendert < zuletzt(c) }.mapTo(HashSet()) { it.id }; status = p(c).getString("status", "") ?: "" } } }
     /** null = unbekannt (nicht angemeldet oder noch nicht geprüft) */
