@@ -5,7 +5,7 @@ import ctypes, glob, hashlib, http.server, json, os, pathlib, re, shutil, subpro
 
 alt, neu, angaben, ziel = (pathlib.Path(a).resolve() for a in sys.argv[1:5]); ziel.mkdir(parents=True, exist_ok=True)
 info = json.loads(angaben.read_text("utf-8")); V = info["version"]; V_ALT = alt.stem.split("-")[1]
-LOKAL = pathlib.Path(os.environ["LOCALAPPDATA"]); PROG = LOKAL / "Programs" / "Piks"; DATEN = LOKAL / "Piks"; UPD = DATEN / "update"; EXE = PROG / "Piks.exe"
+LOKAL = pathlib.Path(os.environ["LOCALAPPDATA"]); PROG = LOKAL / "Piks-Programm"; DATEN = LOKAL / "Piks"; UPD = DATEN / "update"; EXE = PROG / "Piks.exe"
 STARTMENUE = pathlib.Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Piks/Piks.lnk"
 SYS = pathlib.Path(os.environ["SystemRoot"]) / "System32"
 bericht, schlecht = [], 0

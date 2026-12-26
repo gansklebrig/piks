@@ -67,10 +67,10 @@ sed -e 's#<RemoveExistingProducts Before="CostInitialize" */>#<RemoveExistingPro
     -e '0,/<Media /s##<Property Id="REINSTALLMODE" Value="amus"/>\n    <Media #' "$W" > "$B/res/main.wxs"
 grep -n 'RemoveExistingProducts\|REINSTALLMODE' "$B/res/main.wxs"
 rm -rf "$B/msi" "$B/t"; mkdir -p "$B/msi"
-# Programm nach %LOCALAPPDATA%\Programs\Piks. Nie nach %LOCALAPPDATA%\Piks: Dort liegen Tresor und Entwürfe, und Deinstallieren leert den Programmordner.
+# Programm nach %LOCALAPPDATA%\Piks-Programm. Nie nach %LOCALAPPDATA%\Piks (Vorgabe von jpackage!): Dort liegen Tresor und Entwürfe, und Deinstallieren leert den Programmordner.
 JAVA_TOOL_OPTIONS="-Duser.language=de -Duser.country=DE" MSYS2_ARG_CONV_EXCL='*' jpackage --type msi --name Piks --app-version "$V" --vendor gansklebrig --description "Bilder ansehen, Filme schneiden" \
   --input "$A" --main-jar piks.jar --main-class de.gansklebrig.piks.pc.HauptKt --runtime-image "$B/laufzeit" --icon $P/piks.ico --resource-dir "$B/res" --temp "$B/t" \
-  --win-per-user-install --win-upgrade-uuid 6f1c7c0e-52b5-4d1b-9a55-0f3f0c1f7a52 --install-dir 'Programs\Piks' --win-menu --win-menu-group Piks --win-shortcut --dest "$B/msi" --verbose > "$B/jpackage.txt" 2>&1 || { tail -60 "$B/jpackage.txt"; exit 1; }
+  --win-per-user-install --win-upgrade-uuid 6f1c7c0e-52b5-4d1b-9a55-0f3f0c1f7a52 --install-dir Piks-Programm --win-menu --win-menu-group Piks --win-shortcut --dest "$B/msi" --verbose > "$B/jpackage.txt" 2>&1 || { tail -60 "$B/jpackage.txt"; exit 1; }
 M=$B/msi/Piks-$V.msi; [ -f "$M" ] || { ls "$B/msi"; exit 1; }
 S=$(sha256sum "$M" | cut -d' ' -f1); G=$(stat -c %s "$M")
 "$(command -v python || command -v python3)" - "$V" "$S" "$G" $P/NEU.txt "$B/msi/version-pc.json" <<'PY'
