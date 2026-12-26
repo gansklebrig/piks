@@ -8,8 +8,8 @@ const bildchen = (id, ms) => url('bildchen', { id, ms: Math.max(0, Math.round(ms
 
 /** Kleine Videobilder nur zu zweit holen: Der Browser hat bloß sechs Verbindungen, und die braucht die Vorschau */
 const bildSchlange = []; let bildLauf = 0; const bildFertig = new Set();
-function bildHolen(u, tun) { if (!u) { tun(''); return; } if (bildFertig.has(u)) { tun(u); return; } bildSchlange.push([u, tun]); bildWeiter(); }
-function bildWeiter() { while (bildLauf < 2 && bildSchlange.length) { const [u, tun] = bildSchlange.shift(); bildLauf++; const i = new Image(); const ende = gut => { bildLauf--; if (gut) { bildFertig.add(u); tun(u); } bildWeiter(); }; i.onload = () => ende(true); i.onerror = () => ende(false); i.src = u; } }
+function bildHolen(u, tun) { if (!u) { tun(''); return; } if (bildFertig.has(u)) { tun(u); return; } bildSchlange.push([u, tun]); if (bildSchlange.length > 90) bildSchlange.shift(); bildWeiter(); }
+function bildWeiter() { while (bildLauf < 2 && bildSchlange.length) { const [u, tun] = bildSchlange.pop(); if (bildFertig.has(u)) { tun(u); continue; } bildLauf++; const i = new Image(); const ende = gut => { bildLauf--; if (gut) { bildFertig.add(u); tun(u); } bildWeiter(); }; i.onload = () => ende(true); i.onerror = () => ende(false); i.src = u; } }
 
 class Fehler extends Error {}
 async function api(was, daten = {}, roh = false) {

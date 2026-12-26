@@ -245,7 +245,7 @@ object Umkehr {
     fun herkunft(id: String) = if (id.startsWith("u:")) id.substringAfterLast(':') else id
     fun teile(id: String): List<Long>? = if (id.startsWith("u:")) id.split(':').let { listOf(it[1].toLong(), it[2].toLong(), it[3].toLong()) } else null
     private fun datei(o: Ding, id: String) = File(ordner, o.id + "_" + Bestand.kennung(File(id + "/" + o.geaendert)) + ".mp4")
-    fun ding(id: String): Ding? { val (art, von, bis) = teile(id) ?: return null; val o = Bestand.nach[herkunft(id)] ?: return null; val (b, h) = masse(o); val f = datei(o, id); return Ding(id, VIDEO, f, f.length(), o.geaendert, o.datum, b, h, (bis - von) * (if (art == BUMERANG.toLong()) 2 else 1), false) }
+    fun ding(id: String): Ding? { val (art, von, bis) = teile(id) ?: return null; val o = Bestand.nach[herkunft(id)] ?: return null; val (b, h) = masse(o); val f = datei(o, id); return Ding(id, VIDEO, f, f.length(), o.geaendert, o.datum, b, h, (bis - von) * (if (art == BUMERANG.toLong()) 2 else 1), false, o.name) }
     private fun masse(o: Ding): Pair<Int, Int> { val s = min(1.0, 1920.0 / max(1, max(o.breite, o.hoehe))); return max(16, (o.breite * s / 2).toInt() * 2) to max(16, (o.hoehe * s / 2).toInt() * 2) }
     /** Zwischenfilme, die seit 60 Tagen niemand gebraucht hat; bei Bedarf entstehen sie neu */
     fun aufraeumen() { ordner.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 60L * 86_400_000) it.delete() } }
