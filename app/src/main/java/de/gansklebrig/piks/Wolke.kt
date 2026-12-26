@@ -287,7 +287,11 @@ object Wolke {
     fun tresore(c: Context): List<TresorOben> = if (probe) emptyList() else kinder(c, "/me/drive/special/approot:/Piks/Tresor:/children").filter { it.has("folder") }.map { d -> val l = kinder(c, "/me/drive/items/${d.getString("id")}/children").sortedByDescending { it.optString("createdDateTime") }.map { DateiOben(it.optString("name"), it.optLong("size"), "/me/drive/items/${it.getString("id")}/content") }
         TresorOben(d.getString("name"), l.filter { it.name.startsWith("schluessel") }, l.filter { it.name.matches(Regex("[0-9a-f-]{36}\\.piks")) }) }.filter { it.schluessel.isNotEmpty() && it.dateien.isNotEmpty() }
     /** Wo genau dieser Inhalt offen in OneDrive liegt (Stand des letzten Abgleichs) */
-    fun kopien(m: Medium): List<String> = runCatching { val o = ArrayList<String>(); Lager.db.rawQuery("SELECT o.ordner, o.name FROM online o JOIN wolke w ON o.hash=w.hash AND o.groesse=w.groesse WHERE w.id=? AND w.geaendert=?", arrayOf(m.id.toString(), m.geaendert.toString())).use { while (it.moveToNext()) o += listOf(it.getString(0), it.getString(1)).filter { s -> s.isNotEmpty() }.joinToString("/") }; o }.getOrDefault(emptyList())
+    fun kopien(c: Context, m: Medium): List<String> = runCatching { val o = LinkedHashSet<String>(); fun pfad(x: android.database.Cursor) = listOf(x.getString(0), x.getString(1)).filter { s -> s.isNotEmpty() }.joinToString("/")
+        // Hat der Abgleich dieses Bild noch nicht angesehen, wird die Prüfsumme gleich hier gerechnet: eine offene Kopie darf nicht unbemerkt bleiben
+        val hash = Lager.db.rawQuery("SELECT hash FROM wolke WHERE id=? AND geaendert=? AND groesse=?", arrayOf("${m.id}", "${m.geaendert}", "${m.groesse}")).use { if (it.moveToFirst()) it.getString(0) else null }?.takeIf { it.isNotEmpty() }
+            ?: if (Lager.db.rawQuery("SELECT 1 FROM online WHERE groesse=? LIMIT 1", arrayOf("${m.groesse}")).use { it.moveToFirst() }) summe(c, m) else null
+        if (hash != null) Lager.db.rawQuery("SELECT ordner, name FROM online WHERE hash=? AND groesse=?", arrayOf(hash, "${m.groesse}")).use { while (it.moveToNext()) o += pfad(it) }; o.toList() }.getOrDefault(emptyList())
 
     /** Startet das Hochladen als Arbeit im Hintergrund. */
     fun hochladenStart(a: MainActivity, l: List<Medium>, nurWlan: Boolean) {
