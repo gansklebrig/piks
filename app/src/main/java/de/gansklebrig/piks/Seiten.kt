@@ -79,6 +79,9 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
     val raster = Raster(c, merke); private val spalte = c.spalte(); private val kopf = LinearLayout(c); private val wahlKopf = LinearLayout(c); private val wahlFuss = LinearLayout(c)
     private val titel = c.titel(name, if (haupt1) 28f else 23f); private val wahlText = c.text("", 18f, Stil.TEXT, 500); val zusatz = FrameLayout(c)
     var auswahl: ((Boolean) -> Unit)? = null; var gewaehlt: ((Medium) -> Unit)? = null
+    private var sammelt = false
+    /** Mehrere auf einmal wählen, unten ein Knopf */
+    fun sammeln(wort: String, tun: (List<Medium>) -> Unit) { val c = context; sammelt = true; raster.immer = true; raster.nurWaehlen = null; wahlKopf.getChildAt(2).visibility = GONE; wahlFuss.removeAllViews(); wahlFuss.addView(c.knopf(wort, true) { val l = raster.gewaehlt.toList(); if (l.isNotEmpty()) tun(l) }, lin().apply { setMargins(dp(20), 0, dp(20), 0) }); raster.unten = Rand.unten + dp(88); raster.auswahlStart() }
 
     init {
         setBackgroundColor(Stil.grund); isClickable = true; addView(spalte, rahmen())
@@ -86,7 +89,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         kopf.apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(if (haupt1) (if (Stil.b) dp(4) else dp(20)) else dp(4), dp(4), dp(4), dp(4)); knoepfe() }
         kf.addView(kopf, rahmen(VOLL, INHALT))
         wahlKopf.apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), dp(4), dp(4), dp(4)); setBackgroundColor(Stil.grund); isClickable = true; visibility = GONE
-            addView(c.symbol(R.drawable.ic_zu, "Auswahl beenden") { raster.auswahlEnde() }); addView(wahlText, lin(0, INHALT, 1f).apply { marginStart = dp(8) }); addView(c.text("Alle", 16f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), 0, dp(16), 0); setOnClickListener { raster.alleWaehlen() } }) }
+            addView(c.symbol(R.drawable.ic_zu, "Auswahl beenden") { if (sammelt) c.act.schichtAb(this, true) else raster.auswahlEnde() }); addView(wahlText, lin(0, INHALT, 1f).apply { marginStart = dp(8) }); addView(c.text("Alle", 16f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), 0, dp(16), 0); setOnClickListener { raster.alleWaehlen() } }) }
         kf.addView(wahlKopf, rahmen(VOLL, VOLL))
         spalte.addView(zusatz, lin()); spalte.addView(raster, lin(VOLL, 0, 1f))
         wahlFuss.apply { setBackgroundColor(Stil.grund); setPadding(dp(4), dp(8), dp(4), dp(8) + Rand.unten); isClickable = true; visibility = GONE; wahlKnoepfe() }
@@ -185,7 +188,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
     }
     private fun onlineLeer() { val c = context; raster.leerText = when { !Wolke.angemeldet(c) -> ""; !Wolke.gelesen(c) -> if (Wolke.laeuft) "OneDrive wird zum ersten Mal gelesen.\nDas kann ein paar Minuten dauern." else "OneDrive wurde noch nicht gelesen."; Online.alle.isEmpty() -> "In OneDrive liegen keine Bilder."; else -> "Alle Bilder aus OneDrive\nliegen auch auf dem Handy." }; if (raster.liste.isEmpty()) { raster.invalidate(); leiste?.monat("") } }
     override fun datenNeu() = neuLesen()
-    override fun zurueck(): Boolean { if (raster.auswahlAn) { raster.auswahlEnde(); return true }; if (haupt1) return false; context.act.schichtAb(this, true); return true }
+    override fun zurueck(): Boolean { if (raster.auswahlAn && !sammelt) { raster.auswahlEnde(); return true }; if (haupt1) return false; context.act.schichtAb(this, true); return true }
 }
 const val UNBENANNT = "Wer ist das?"
 

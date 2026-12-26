@@ -38,6 +38,8 @@ class Raster(c: Context, private val merke: String) : View(c) {
     var nurWaehlen: ((Medium) -> Unit)? = null
     val gewaehlt = LinkedHashSet<Medium>()
     var auswahlAn = false; private set
+    /** Die Seite ist nur zum Auswählen da: auch ohne Gewähltes bleibt die Auswahl an */
+    var immer = false
 
     private var xs = FloatArray(0); private var ys = FloatArray(0); private var bs = FloatArray(0); private var hs = FloatArray(0)
     private var kopfY = FloatArray(0)
@@ -377,7 +379,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
         playSoundEffect(android.view.SoundEffectConstants.CLICK)
         val m = liste[i]
         nurWaehlen?.let { it(m); return }
-        if (auswahlAn) { if (!gewaehlt.remove(m)) gewaehlt += m; if (gewaehlt.isEmpty()) auswahlAn = false; auswahlNeu?.invoke(); invalidate() }
+        if (auswahlAn) { if (!gewaehlt.remove(m)) gewaehlt += m; if (gewaehlt.isEmpty() && !immer) auswahlAn = false; auswahlNeu?.invoke(); invalidate() }
         else platz(i, false)?.let { oeffnen?.invoke(i, it) }
     }
     private fun fadenZu(y: Float) { val o = fadenOben() + dpf(17f); val u = fadenUnten() - dpf(17f); pos = grenze((y - o) / (u - o) * max()); invalidate() }

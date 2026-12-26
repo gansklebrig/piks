@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: apk
+  group: apk-${{ github.ref_name }}   # main und probe stören sich nicht
   cancel-in-progress: true
 
 jobs:
