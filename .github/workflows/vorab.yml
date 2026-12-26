@@ -1,0 +1,21 @@
+# Einmalige Freigabe eines schon gebauten und signierten Stands auf Wunsch des Nutzers, bevor der volle Test fertig ist
+name: Vorab freigeben
+on:
+  push:
+    branches: [vorab]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  frei:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh run download 51875572676 -n apk -D .
+          python3 pruefen.py
+          cat version.json
+          gh release create v1.0.70 Piks.apk version.json --target 69c387281c65fd54197190c020927205ec965006 --title "Piks 1.0.70" --notes-file body.md --latest
