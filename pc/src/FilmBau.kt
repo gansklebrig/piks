@@ -138,6 +138,9 @@ object FilmBau {
             a?.close(); b?.close(); return true
         } finally { fa.delete(); fb.delete() }
     }
+    /** Wie laut die Musik gerade sein darf, für die Vorschau im Fenster */
+    fun platzKurve(p: Plan): FloatArray? { val g = p.grenzen(); val grenze = LongArray(p.l.size + 1) { g[it] * TON / 1_000_000 }; val f = File.createTempFile("platz", ".pcm", Orte.temp)
+        try { var da = false; BufferedOutputStream(FileOutputStream(f), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (k.video && k.normal && k.laut * p.tonLaut > .005f && Spur.von(k.d).ton) { da = true; Ff.ton(k.d.datei, p.quelle(i, g).first * 1000, m, o, { false }, Spur.von(k.d).mono) } else Ff.stille(m * 4, o) } }; return if (da) vortritt(f, grenze.last(), grenze, FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }) else null } finally { f.delete() } }
     private fun vortritt(f: File, n: Long, grenze: LongArray, laut: FloatArray): FloatArray { val v = Vortritt(TON); var q = 0L; var i = 0; val b = ByteArray(1 shl 14)
         BufferedInputStream(FileInputStream(f), 1 shl 16).use { e -> var rest = min(n * 4, f.length()); while (rest > 0) { val m = min(rest, b.size.toLong()).toInt(); if (!e.voll(b, m)) break; rest -= m; var p = 0; while (p < m) { while (i < laut.size - 1 && q >= grenze[i + 1]) i++; val w = ((b[p].toInt() and 255) or (b[p + 1].toInt() shl 8)).toShort() + ((b[p + 2].toInt() and 255) or (b[p + 3].toInt() shl 8)).toShort(); v.rein(w / 65536f * laut[i]); p += 4; q++ } } }
         return v.verlauf() }

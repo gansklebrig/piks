@@ -9,6 +9,7 @@ import de.gansklebrig.piks.Rampe
 import de.gansklebrig.piks.Sperre
 import de.gansklebrig.piks.Takt
 import de.gansklebrig.piks.Wirkung
+import de.gansklebrig.piks.Wuerfel
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Collections
@@ -109,6 +110,13 @@ class Plan {
     }
     /** Zoom und Mitte (Anteil der Filmbreite/-höhe, unten positiv) des Ausschnitts */
     fun ort(k: Stueck, p: Double, w: Int, h: Int): DoubleArray { val (bw, bh) = lage(k, w, h); val o = Ausschnitt.bei(k.zoom, k.zx, k.zy, k.fahrt, p, bw, bh, w.toDouble(), h.toDouble()); return doubleArrayOf(o[0], o[1] / 2, -o[2] / 2) }
+
+    /** Reihenfolge durchwürfeln wie am Handy: Gesperrtes bleibt, im Takt bleibt auch der Rhythmus an seinem Platz */
+    fun wuerfeln() {
+        val alt = l.toList(); val g = grenzen(); val nr = alt.map { it.herkunft }.distinct().withIndex().associate { it.value to it.index.toLong() }; val takt = getaktet
+        val p = Wuerfel.werfen(LongArray(alt.size) { nr[alt[it].herkunft]!! }, BooleanArray(alt.size) { alt[it].fest || alt[it].d.id == Bestand.KARTE }, java.util.Random()) { q, platz -> if (takt && alt[q].video && (g[platz + 1] - g[platz]) / 1000 * alt[q].mittel(alt[platz].schlaege) > alt[q].d.dauer) .6 else 0.0 }
+        l.clear(); p.forEachIndexed { i, q -> l += alt[q].kopie().also { n -> if (takt) { val s = alt[i]; n.schlaege = s.schlaege; n.ueber = s.ueber; n.fx = s.fx; n.drop = s.drop } } }
+    }
 
     fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "weich" to weich, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter,
         "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "quellen" to quellen)
