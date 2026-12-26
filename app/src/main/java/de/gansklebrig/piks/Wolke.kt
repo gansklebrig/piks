@@ -80,7 +80,7 @@ object Wolke {
         auf(p(c).getString("access", null))?.let { val bis = p(c).getLong("ablauf", 0); if (System.currentTimeMillis() < bis) { zugang = it to bis; return it } }
         val r = auf(p(c).getString("refresh", null)) ?: throw Fehler("Bitte neu bei OneDrive anmelden.")
         val a = frage("$AUTH/token", mapOf("grant_type" to "refresh_token", "client_id" to ID, "refresh_token" to r, "scope" to recht(c)))
-        if (a.code != 200) { if (a.j.optString("error") == "invalid_grant") abmelden(c); throw Fehler("Bitte neu bei OneDrive anmelden.") }
+        if (a.code != 200) { if (a.code == 429 || a.code >= 500) throw Fehler("OneDrive antwortet gerade nicht."); if (a.j.optString("error") == "invalid_grant") abmelden(c); throw Fehler("Bitte neu bei OneDrive anmelden.") }
         merken(c, a.j); return a.j.getString("access_token")
     }
     fun abmelden(c: Context) { probe = false; zugang = null; p(c).edit().clear().apply(); liste(c).delete(); Online.vergessen(c); gesichert = null; geprueft = emptySet(); status = "" }
@@ -165,6 +165,8 @@ object Wolke {
         c.contentResolver.openInputStream(u)!!.use { i -> val b = ByteArray(1 shl 17); while (true) { val k = i.read(b); if (k < 0) break; q.update(b, 0, k); n += k } }
         if (n != m.groesse) null else q.base64()
     }.getOrNull()
+    /** Android hat alle Bilder neu nummeriert: Der gemerkte Stand gilt nicht mehr, beim nächsten Abgleich wird neu verglichen (die Prüfsummen sind mit umgezogen) */
+    fun neueZaehlung(c: Context) { gesichert = null; geprueft = emptySet(); status = ""; p(c).edit().remove("gut").remove("status").putLong("stand", 0).apply() }
     fun bereit(c: Context) { marke = Einst.an(c, "wolke_marke", true); if (gesichert == null && angemeldet(c)) { val s = p(c).getStringSet("gut", null); if (s != null) { gesichert = s.mapTo(HashSet()) { it.toLong() }; geprueft = Lager.alle.filter { it.geaendert < zuletzt(c) }.mapTo(HashSet()) { it.id }; status = p(c).getString("status", "") ?: "" } } }
     /** null = unbekannt (nicht angemeldet oder noch nicht geprüft) */
     fun stand(m: Medium): Boolean? { val g = gesichert ?: return null; return if (m.id in g) true else if (m.id in geprueft) false else null }

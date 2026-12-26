@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("seite", blaetter?.seite ?: 0) }
     override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; Arbeit.hoerer -= arbeitHoerer; Arbeit.hoerer -= balkenHoerer; if (Rechnet.hoerer === balkenRuf) Rechnet.hoerer = null; if (isFinishing) Analyse.halt() }
-    override fun onResume() { super.onResume(); vorn = true; Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden(true) { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
+    override fun onResume() { super.onResume(); vorn = true; val app = applicationContext; Thread { runCatching { Aktionen.teilenAufraeumen(app) } }.start(); Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden(true) { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
     override fun onPause() { super.onPause(); vorn = false; ArrayList(schichten).forEach { (it as? Schicht)?.pausieren() } }
     /** Der Kopfhörer wurde herausgezogen, oder ein anderes Programm spielt Ton ab */
     fun tonWeg() { ArrayList(schichten).forEach { (it as? Schicht)?.tonWeg() } }

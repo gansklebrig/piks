@@ -112,7 +112,7 @@ object Lager {
         // Klappt das Lesen einmal nicht, bleibt der letzte Stand stehen, statt eine leere Galerie zu zeigen
         val m = runCatching { abfragen(false) }.getOrElse { android.util.Log.w("piks", "Bestand lesen", it); if (geladen) zuletzt else emptyList() }
         if (nurNeues && geladen && wieVorher(m)) { danach?.let { haupt.post(it) }; return@execute }; zuletzt = m
-        if (runCatching { Spuren.pruefen(ctx, m) }.onFailure { android.util.Log.w("piks", "Zählung", it) }.getOrDefault(false)) { fav.clear(); favLesen(); albenLesen(); eigeneDaten.clear(); datenLesen(); Momente.vergessen(); Titelbild.vergessen(); haupt.post { laden() } }   // noch einmal, jetzt mit den richtigen Aufnahmedaten
+        if (runCatching { Spuren.pruefen(ctx, m) }.onFailure { android.util.Log.w("piks", "Zählung", it) }.getOrDefault(false)) { fav.clear(); favLesen(); albenLesen(); eigeneDaten.clear(); datenLesen(); Momente.vergessen(); Titelbild.vergessen(); Wolke.neueZaehlung(ctx); haupt.post { laden() } }   // noch einmal, jetzt mit den richtigen Aufnahmedaten
         val o = HashMap<Long, Long>()
         db.rawQuery("SELECT kopie, orig FROM bearb", null).use { while (it.moveToNext()) o[it.getLong(0)] = it.getLong(1) }
         val ids = HashMap<Long, Medium>(m.size * 2); m.forEach { ids[it.id] = it }

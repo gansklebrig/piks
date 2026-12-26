@@ -52,7 +52,7 @@ object Farbmittel {
 
 /** Zwei Lieder mit Überblendung zu einem zusammenfügen; gewechselt wird auf einer Eins beider Lieder, damit der Takt durchläuft */
 object LiedFolge {
-    private fun hoeren(c: Context, m: Medium, ab: () -> Boolean) = (Wellen.da(m) ?: Takt.huelle(FilmTon.mono(c, m, abbruch = ab)).also { Wellen.merken(m, it) }).let { it to Lieder.takt(m, it) }
+    private fun hoeren(c: Context, m: Medium, ab: () -> Boolean) = (Wellen.da(m) ?: Wellen.untersuchen(c, m, {}, ab).also { x -> haupt.post { Wellen.merken(m, x) } }).let { it to Lieder.takt(m, it) }
     /** [wechsel] = Stelle im ersten Lied, [ab2] = Einstieg ins zweite, [blende] = Länge der Überblendung, alles ms */
     fun machen(c: Context, a: Medium, b: Medium, wechsel: Long, ab2: Long, blende: Long, lf: Rechnet.Lauf, ab: () -> Boolean): Medium {
         val ta = if (Wellen.zuLang(a)) null else hoeren(c, a, ab).second; lf.stand(.15f); val tb = if (Wellen.zuLang(b)) null else hoeren(c, b, ab).second; lf.stand(.3f)

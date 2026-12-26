@@ -16,6 +16,8 @@ import java.io.File
 /** Alles, was man mit einem oder mehreren Bildern tun kann. */
 object Aktionen {
     // ---------- Teilen ----------
+    /** Zum Teilen entstehen kurz Kopien, aus dem Tresor sogar unverschlüsselte. Sie sollen nicht liegen bleiben, bis zufällig wieder geteilt wird. */
+    fun teilenAufraeumen(c: Context, aelterAls: Long = 15 * 60_000L) { File(c.cacheDir, "teilen").listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > aelterAls) it.deleteRecursively() } }
     fun teilen(a: MainActivity, l: List<Medium>) {
         if (l.isEmpty()) return
         val weg = Einst.an(a, "ort_weg", true)
