@@ -2,7 +2,7 @@ name: APK bauen
 
 on:
   push:
-    branches: [main, probe]   # probe: bauen und testen, aber nichts veröffentlichen
+    branches: [main, probe, 'probe-*']   # probe: bauen und testen, aber nichts veröffentlichen
     paths-ignore: ['*.md', 'lizenzen/**']
   workflow_dispatch:
 
@@ -101,7 +101,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2
         env:
           TEIL: ${{ matrix.teil }}
-          NUR: ${{ github.ref == 'refs/heads/probe' && github.event.head_commit.message || '' }}
+          NUR: ${{ startsWith(github.ref, 'refs/heads/probe') && github.event.head_commit.message || '' }}
         with:
           api-level: 34
           target: google_apis
@@ -136,7 +136,7 @@ jobs:
           echo "Build ${{ github.run_number }} · ${{ github.sha }}" > LAUF.txt
           for i in 1 2 3; do [ -f bericht-$i/BERICHT.md ] && { echo "## Teil $i"; cat bericht-$i/BERICHT.md; echo; }; done > BERICHT.md
           git add -A && git commit -qm "Testbericht ${{ github.run_number }}"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" testbericht
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "testbericht:refs/heads/${{ github.ref_name == 'probe-2' && 'testbericht-2' || 'testbericht' }}"
 
   # Nur mit echter Signatur und bestandenem Test gibt es ein Release
   release:
