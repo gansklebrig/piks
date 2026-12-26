@@ -168,7 +168,7 @@ object FilmBau {
         fun bei(t0: Double, ab: () -> Boolean) {
             if (!k.video) return; val t = min(t0, stand); val ms = if (ra != null) ra.video(t / lang) * lang * 1000 else t * 1000 * k.tempo; val soll = max(0L, Math.floor(ms / 1000 * rate + 1e-3).toLong())
             while (da < soll) { var z = voll.poll(100, TimeUnit.MILLISECONDS); while (z == null) { if (ab()) throw InterruptedException("abgebrochen"); z = voll.poll(100, TimeUnit.MILLISECONDS) }
-                if (z === ENDE) { if (da < 0) runCatching { System.arraycopy(px(Bilder.masse(Bilder.ausFf(k.d.datei, max(0, q.first - 200), max(b, hh)), b, hh)), 0, bild, 0, bild.size) }; da = Long.MAX_VALUE; return }
+                if (z === ENDE) { if (da < 0) runCatching { System.arraycopy(px(Bilder.masse(Bilder.ausFf(k.d.datei, max(0, q.first - 200), max(b, hh)), b, hh)), 0, bild, 0, bild.size) }.onFailure { throw Grund("„${k.d.name}“ lässt sich nicht lesen. Nimm die Aufnahme aus dem Film.") }; da = Long.MAX_VALUE; return }
                 leer.offer(bild); bild = z; da++ }
         }
         /** Legt das Bild in die Szene */

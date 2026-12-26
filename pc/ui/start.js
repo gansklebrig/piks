@@ -10,6 +10,12 @@ function einstSeite(m) {
 }
 async function updateBlatt() { if (!stand.update) return; const n = stand.update.neu?.trim(); if (await frage(`Piks ${stand.update.name}`, (n ? n + '\n\n' : '') + 'Piks schließt sich kurz und öffnet sich danach von selbst wieder.', 'Jetzt installieren', 'Später')) { const r = await versuch(() => api('update/jetzt')); if (r) document.body.replaceChildren(h('div.leer', { style: 'grid-column:1/3' }, h('h2', 'Das Update wird installiert'), h('p', 'Piks öffnet sich gleich wieder.'))); } }
 
+// Der Bildschirm bleibt an, solange ein Video oder Film läuft oder Piks rechnet (sonst ginge der PC mitten im Speichern schlafen)
+let wachSperre = null, wachFrage = false; setInterval(async () => {
+  const soll = !document.hidden && (stand.arbeit?.laeuft || window.__film?.schau.laeuft || [...document.querySelectorAll('video')].some(v => !v.paused && !v.ended));
+  if (soll && !wachSperre && !wachFrage && navigator.wakeLock) { wachFrage = true; try { wachSperre = await navigator.wakeLock.request('screen'); wachSperre.addEventListener('release', () => { wachSperre = null; }); } catch { } wachFrage = false; } else if (!soll && wachSperre) { const w = wachSperre; wachSperre = null; w.release().catch(() => { }); }
+}, 1500);
+
 (async () => {
   const i = await versuch(() => api('start')); if (!i) return; D.info = i; D.fav = new Set(i.fav); D.alben = i.alben || {}; D.momente = i.momente || {}; D.einst = i.einst || {}; D.ordner = i.ordner; stand.tresor = i.tresor; await versuch(bestandLaden); seite('galerie');
   let laedt = false; hoerer.push(async (s, alt) => { if (s.lesen !== alt.lesen) { lesenZeigen(); if (!s.lesen && ort !== 'tresor') raster?.leer?.(); } if ((s.update?.name) !== (alt.update?.name)) leisteMalen(); if (alt.tresor?.offen && !s.tresor.offen && ort === 'tresor' && raster) tresorZu(); if (s.bestand !== bestandFassung && !laedt) { laedt = true; await new Promise(f => setTimeout(f, 250)); await versuch(bestandLaden); laedt = false; auffrischen(); } });
