@@ -78,7 +78,7 @@ class FeldSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, basis: Fi
         val q = alle.map { Triple(it.id, 0L, if (it.art == VIDEO) it.dauer else 3500L) }; val momente = alle.map { if (it.art == VIDEO) Momente.von(it.id) else emptyList() }
         Thread { val e = runCatching {
                 val h = Wellen.da(mu) ?: Rechnet.mit("Piks hört sich das Lied an") { l -> Takt.huelle(FilmTon.mono(app, mu, { l.stand(it * .9f) }) { weg }) }.also { x -> haupt.post { Wellen.merken(mu, x) } }
-                Rechnet.mit("Piks sieht sich deine Aufnahmen an") { lf -> val quellen = AutoQuellen.holen(app, q, alle, momente, lf) { weg }; val t = Takt.finden(h) ?: throw Arbeit.Grund("In diesem Lied ist kein Takt zu hören."); val dr = Takt.drops(h, t)
+                Rechnet.mit("Piks sieht sich deine Aufnahmen an") { lf -> val quellen = AutoQuellen.holen(app, q, alle, momente, lf) { weg }; val t = Lieder.takt(mu, h) ?: throw Arbeit.Grund("In diesem Lied ist kein Takt zu hören."); val dr = Takt.drops(h, t)
                     val belegt = ArrayList<LongArray>(); var grund = 0
                     (0 until zahl).map { i ->
                         // Entweder schöpft jedes Feld aus allem (aber nie zweimal dieselbe Stelle), oder es bekommt eigene Videos. Markierte Momente kommen genau einmal vor.
