@@ -743,7 +743,7 @@ def main():
         import numpy as np
         a = mono("/tmp/ton.mp4"); s = np.abs(np.fft.rfft(a)); f = np.fft.rfftfreq(len(a), 1 / 48000); hoch = s[(f > 2950) & (f < 3050)].max(); drum = np.median(s[(f > 2500) & (f < 3500)]); h = f"3000 Hz aus dem Video ragt {hoch / max(drum, 1e-9):.0f}-fach heraus"
         if hoch < 30 * drum: raise RuntimeError("Originalton fehlt: " + h)
-        tipp("Schließen", True); time.sleep(1); tipp("Als Entwurf behalten"); time.sleep(1.5); neu(); tipp("Alben", True); time.sleep(1.5); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); foto("ton_entwurf"); k = next(k for k in knoten() if k[0].startswith("Film vom")); tippen(k[2]); time.sleep(3); tipp("Musik", True); time.sleep(1.5); foto("ton_wieder"); braucht("Glutnest - Feuerkreis"); return h
+        neu(); tipp("Alben", True); time.sleep(1.5); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); foto("ton_entwurf"); k = next(k for k in knoten() if k[0].startswith("Film vom")); tippen(k[2]); time.sleep(3); tipp("Musik", True); time.sleep(1.5); foto("ton_wieder"); braucht("Glutnest - Feuerkreis"); return h
     @schritt("Mixer: ein Stück stumm, das andere doppelt so laut")
     def _():
         weg("ton"); adb("rm -f /sdcard/DCIM/Camera/laut*")
