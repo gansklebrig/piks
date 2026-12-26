@@ -45,7 +45,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
         if (x.requestMethod != "GET") { antwort(x, 405, "text/plain", ByteArray(0)); return }
         try { when (pfad) {
             "/" -> antwort(x, 200, "text/html; charset=utf-8", oberflaeche("ui.html").readText().replace("GEHEIM", geheim).toByteArray())
-            "/ui.css", "/ui.js", "/galerie.js", "/foto.js", "/film.js", "/tresor.js", "/schau.js" -> antwort(x, 200, if (pfad.endsWith("css")) "text/css; charset=utf-8" else "text/javascript; charset=utf-8", oberflaeche(pfad.substring(1)).let { f -> if (pfad.endsWith("css")) f.readText().replace("GEHEIM", geheim).toByteArray() else f.readBytes() })
+            "/ui.css", "/symbole.js", "/ui.js", "/galerie.js", "/betrachter.js", "/foto.js", "/schau.js", "/film.js", "/tresor.js", "/start.js" -> antwort(x, 200, if (pfad.endsWith("css")) "text/css; charset=utf-8" else "text/javascript; charset=utf-8", oberflaeche(pfad.substring(1)).let { f -> if (pfad.endsWith("css")) f.readText().replace("GEHEIM", geheim).toByteArray() else f.readBytes() })
             "/InstrumentSans.ttf", "/Marcellus.ttf" -> antwort(x, 200, "font/ttf", File(Orte.programm, pfad.substring(1)).readBytes(), true)
             "/strom" -> strom(x)
             "/klein" -> antwort(x, 200, "image/jpeg", (if (q["id"]!!.startsWith("u:")) Bildchen.von(ding(q), 0) else Bilder.klein(ding(q))).readBytes(), true)

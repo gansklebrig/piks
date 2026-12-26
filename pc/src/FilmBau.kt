@@ -67,28 +67,35 @@ private class Maler(val w: Int, val h: Int) {
     }
     /** [s] = fertige Szene, [alt] = letztes Bild des Stücks davor; [hell] dunkelt zusätzlich ab */
     fun nach(ziel: IntArray, s: IntArray, alt: IntArray?, l: Lage, hell: Double) {
+        if (abs(l.x) * w < .15 && abs(l.y) * h < .15 && abs(l.zoom - 1) * w < .3 && abs(l.winkel) * w < .3 && abs(l.wX) * w < .3 && abs(l.wZoom) * w < .6) { l.zoom = 1.0; l.x = 0.0; l.y = 0.0; l.winkel = 0.0; if (l.farbe * w < .4) l.farbe = 0.0; if (l.weiss < .003) l.weiss = 0.0 }
         val ueber = l.deck < 1 && alt != null; val licht = l.weiss.coerceIn(0.0, 1.0); val hl = (l.hell * hell).coerceIn(0.0, 1.0)
         if (l.ruhig && !ueber) { if (hl >= .999) System.arraycopy(s, 0, ziel, 0, w * h) else { val m = (hl * 256).toInt(); viele(teile) { t -> for (i in h * t / teile * w until h * (t + 1) / teile * w) { val c = s[i]; ziel[i] = (((c and 0xFF00FF) * m ushr 8) and 0xFF00FF) or (((c and 0xFF00) * m ushr 8) and 0xFF00) } } }; return }
-        val weg = abs(l.wX) * w + abs(l.wY) * h + abs(l.wZoom) * w / 2 + abs(l.wWinkel) * w / 2; val n = if (weg < 2) 1 else min(16, 2 + (weg / 5).toInt()); val seite = w.toDouble() / h; val farbe = l.farbe; val lagen = if (farbe > 0) 3 else 1
-        // je Lage: Drehung und Zoom als feste Schritte im Bild, y zeigt wie am Handy nach oben
+        val farbe = if (l.farbe * w < .4) 0.0 else l.farbe; val weg = abs(l.wX) * w + abs(l.wY) * h + abs(l.wZoom) * w / 2 + abs(l.wWinkel) * w / 2; val n = if (weg < 1.5) 1 else min(16, 2 + (weg / 4).toInt()); val seite = w.toDouble() / h; val lagen = if (farbe > 0) 3 else 1
+        // je Lage: Drehung und Zoom als feste Schritte im Bild (Festkomma 16.16); y zeigt wie am Handy nach oben
         val a = DoubleArray(n * lagen * 6)
         for (i in 0 until n) for (f in 0 until lagen) { val r = if (n == 1) 0.0 else (i + .5) / n; val z = l.zoom - l.wZoom * r; val wi = l.winkel - l.wWinkel * r; val x = l.x - l.wX * r + (if (lagen == 3) (1 - f) * farbe else 0.0); val y = l.y - l.wY * r; val c = cos(wi) / z; val si = sin(wi) / z; val o = (i * lagen + f) * 6
-            // Bildpunkt (px,py) → Quelle: u = (c·X − s·Y)/seite + .5 …, mit X = (px/w − .5 − x)·seite, Y = (.5 − py/h) − y
-            a[o] = c; a[o + 1] = si / seite * w / h; a[o + 2] = (((.5 / w - .5 - x) * seite * c - (.5 - .5 / h - y) * si) / seite + .5) * w
-            a[o + 3] = -si * seite * h / w; a[o + 4] = c; a[o + 5] = (.5 - ((.5 / w - .5 - x) * seite * si + (.5 - .5 / h - y) * c)) * h }
-        val glut = l.glut; val deck = l.deck
-        viele(teile) { t -> for (py in h * t / teile until h * (t + 1) / teile) for (px in 0 until w) {
-            var r = 0; var g = 0; var b = 0
-            for (i in 0 until n) for (f in 0 until lagen) { val o = (i * lagen + f) * 6; val c = punkt(s, w, h, spiegel(a[o] * px + a[o + 1] * py + a[o + 2] - .5, w), spiegel(a[o + 3] * px + a[o + 4] * py + a[o + 5] - .5, h)); if (f == 0) r += c ushr 16 and 255; if (lagen == 1 || f == 1) g += c ushr 8 and 255; if (f == lagen - 1) b += c and 255 }
-            var fr = r / (n * 255f); var fg = g / (n * 255f); var fb = b / (n * 255f)
-            if (ueber) { val c = alt!![py * w + px]; val or = (c ushr 16 and 255) / 255f; val og = (c ushr 8 and 255) / 255f; val ob = (c and 255) / 255f; var d = deck.toFloat()
-                if (glut) { val li = max(fr * .4f + fg * .5f + fb * .1f, or * .4f + og * .5f + ob * .1f); d = (deck.toFloat() * 1.5f - (1 - li) * .5f).coerceIn(0f, 1f); d = d * d * (3 - 2 * d); val e = (1 - abs(d * 2 - 1)) * li * .35f; fr += .9f * e; fg += .55f * e; fb += .2f * e }
-                fr = or + (fr - or) * d; fg = og + (fg - og) * d; fb = ob + (fb - ob) * d }
-            if (licht > 0) { val m = licht.toFloat(); fr += (1f - fr) * m; fg += (.985f - fg) * m; fb += (.95f - fb) * m }
-            val m = hl.toFloat() * 255; ziel[py * w + px] = (min(255, (fr * m + .5f).toInt()) shl 16) or (min(255, (fg * m + .5f).toInt()) shl 8) or min(255, (fb * m + .5f).toInt()) } }
+            a[o] = c * 65536; a[o + 1] = si / seite * w / h * 65536; a[o + 2] = ((((.5 / w - .5 - x) * seite * c - (.5 - .5 / h - y) * si) / seite + .5) * w - .5) * 65536
+            a[o + 3] = -si * seite * h / w * 65536; a[o + 4] = c * 65536; a[o + 5] = ((.5 - ((.5 / w - .5 - x) * seite * si + (.5 - .5 / h - y) * c)) * h - .5) * 65536 }
+        val glut = l.glut; val deck = l.deck; val mw = (w - 1) shl 16; val mh = (h - 1) shl 16; val einfach = !ueber && licht <= 0; val mal = (hl * 65536 / n).toInt()
+        viele(teile) { t -> val rot = IntArray(w); val gr = IntArray(w); val bl = IntArray(w)
+            for (py in h * t / teile until h * (t + 1) / teile) {
+                java.util.Arrays.fill(rot, 0); java.util.Arrays.fill(gr, 0); java.util.Arrays.fill(bl, 0)
+                for (i in 0 until n) for (f in 0 until lagen) { val o = (i * lagen + f) * 6; val du = a[o].toInt(); val dv = a[o + 3].toInt(); var u = (a[o + 1] * py + a[o + 2]).toInt(); var v = (a[o + 4] * py + a[o + 5]).toInt()
+                    for (px in 0 until w) {
+                        // über den Rand hinaus gespiegelt
+                        var x = if (u < 0) -u else u; if (x > mw) { x %= 2 * mw; if (x > mw) x = 2 * mw - x }; var y = if (v < 0) -v else v; if (y > mh) { y %= 2 * mh; if (y > mh) y = 2 * mh - y }
+                        val c = if (n == 1) punkt(s, w, h, x.toLong(), y.toLong()) else s[(y + 32768 ushr 16) * w + (x + 32768 ushr 16)]
+                        if (lagen == 1) { rot[px] += c ushr 16 and 255; gr[px] += c ushr 8 and 255; bl[px] += c and 255 } else if (f == 0) rot[px] += c ushr 16 and 255 else if (f == 1) gr[px] += c ushr 8 and 255 else bl[px] += c and 255
+                        u += du; v += dv } }
+                val z0 = py * w
+                if (einfach) for (px in 0 until w) ziel[z0 + px] = ((rot[px] * mal + 32768 ushr 16) shl 16) or ((gr[px] * mal + 32768 ushr 16) shl 8) or (bl[px] * mal + 32768 ushr 16)
+                else { val teil = 1 / (n * 255f); val m = licht.toFloat(); val hm = hl.toFloat() * 255; for (px in 0 until w) { var fr = rot[px] * teil; var fg = gr[px] * teil; var fb = bl[px] * teil
+                    if (ueber) { val c = alt!![z0 + px]; val or = (c ushr 16 and 255) / 255f; val og = (c ushr 8 and 255) / 255f; val ob = (c and 255) / 255f; var d = deck.toFloat()
+                        if (glut) { val li = max(fr * .4f + fg * .5f + fb * .1f, or * .4f + og * .5f + ob * .1f); d = (deck.toFloat() * 1.5f - (1 - li) * .5f).coerceIn(0f, 1f); d = d * d * (3 - 2 * d); val e = (1 - abs(d * 2 - 1)) * li * .35f; fr += .9f * e; fg += .55f * e; fb += .2f * e }
+                        fr = or + (fr - or) * d; fg = og + (fg - og) * d; fb = ob + (fb - ob) * d }
+                    if (m > 0) { fr += (1f - fr) * m; fg += (.985f - fg) * m; fb += (.95f - fb) * m }
+                    ziel[z0 + px] = (min(255, (fr * hm + .5f).toInt()) shl 16) or (min(255, (fg * hm + .5f).toInt()) shl 8) or min(255, (fb * hm + .5f).toInt()) } } } }
     }
-    private fun spiegel(v0: Double, n: Int): Long { var v = v0; val m = n - 1.0; if (v < 0) v = -v; if (v > m) { v %= 2 * m; if (v > m) v = 2 * m - v }; return (v * 65536).toLong() }
-    private var kb: IntArray? = null
     /** Weicher, dunkler Hintergrund aus dem eigenen Bild */
     fun hintergrund(ziel: IntArray, q: IntArray, qb: Int, qh: Int) {
         val kw = 48; val kh = max(4, 48 * h / w); val k = IntArray(kw * kh); val f = max(w.toDouble() / qb, h.toDouble() / qh) * 1.15; val bx = w / f / kw; val by = h / f / kh; val x0 = (qb - w / f) / 2; val y0 = (qh - h / f) / 2
