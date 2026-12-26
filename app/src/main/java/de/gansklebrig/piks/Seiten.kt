@@ -127,6 +127,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         b.zeile(R.drawable.ic_haken, "Auswählen", "Oder ein Bild lange drücken und weiterziehen") { raster.auswahlStart() }
         b.zeile(R.drawable.ic_raster, "Größe der Bilder ändern", "Oder mit zwei Fingern im Raster ziehen") { raster.spaltenWechsel() }
         if (raster.liste.isNotEmpty() && art != TRESOR) b.zeile(R.drawable.ic_dia, "Diashow") { val s = Betrachter(c, { raster.liste }, raster.liste[0], null); a.schichtAuf(s); s.auf(null); s.diashow() }
+        if (art == TRESOR) Tresor.menue(a, b) { neuLesen() }
         if (art == LISTE && raster.liste.isNotEmpty()) {
             b.zeile(R.drawable.ic_teilen, "Alle weitergeben", "Einzeln oder als ein Paket") { Aktionen.weitergeben(a, name, raster.liste) }
         }
@@ -149,7 +150,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         when (art) {
             ONLINE -> { k(R.drawable.ic_teilen, "Teilen") { Online.teilen(a, it) }; k(R.drawable.ic_holen, "Aufs Handy") { Online.holen(a, it); ende() }; k(R.drawable.ic_info, "Größe") { l -> Meldung.zeigen(a, "${zahl(l.size)} ausgewählt, zusammen " + bytes(l.sumOf { it.groesse })) } }
             PAPIERKORB -> { k(R.drawable.ic_undo, "Wiederherstellen") { l -> Aktionen.zurueckholen(a, l.map { it.uri }) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Endgültig löschen") { l -> Aktionen.endgueltig(a, l) { ende(); neuLesen() } } }
-            TRESOR -> { k(R.drawable.ic_teilen, "Teilen") { Aktionen.teilen(a, it) }; k(R.drawable.ic_schloss, "Herausholen") { Tresor.heraus(a, it) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Löschen") { Tresor.loeschen(a, it) { ende(); neuLesen() } } }
+            TRESOR -> { k(R.drawable.ic_teilen, "Teilen") { Tresor.teilen(a, it) }; k(R.drawable.ic_schloss, "Herausholen") { Tresor.heraus(a, it) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Löschen") { Tresor.loeschen(a, it) { ende(); neuLesen() } } }
             else -> {
                 k(R.drawable.ic_teilen, "Teilen") { Aktionen.teilen(a, it) }; k(R.drawable.ic_album, "Album") { Aktionen.insAlbum(a, it, ende) }; k(R.drawable.ic_ordner, "Verschieben") { Aktionen.verschieben(a, it, ende) }; k(R.drawable.ic_muell, "Löschen") { Aktionen.loeschen(a, it, ende) }
                 k(R.drawable.ic_mehr, "Mehr") { l -> val b = Blatt(c).titel("${zahl(l.size)} ausgewählt"); val alleFav = l.all { it.id in Lager.fav }
@@ -264,7 +265,7 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
     init { kopf.addView(c.symbol(R.drawable.ic_plus, "Neues Album", Stil.GOLD) { neuesAlbum(c.act) }) }
     override fun sammeln(): Pair<String, () -> Unit> {
         fun vorn(art: String, l: List<Medium>) = Titelbild.von(art, l.firstOrNull())?.let { t -> listOf(t) + l.filter { it.id != t.id } } ?: l   // das Titelbild steht vorn
-        val fav = vorn("fav", Lager.favoriten()); val al = Lager.alben.map { it to vorn("album:${it.id}", Lager.albumBilder(it)) }; val or = Ordner.baum(Lager.alle).onEach { it.bild = Titelbild.von("ordner:${it.pfad}", it.bild) }; val tr = Lager.db.rawQuery("SELECT COUNT(*) FROM tresor", null).use { it.moveToFirst(); it.getInt(0) }; val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
+        val fav = vorn("fav", Lager.favoriten()); val al = Lager.alben.map { it to vorn("album:${it.id}", Lager.albumBilder(it)) }; val or = Ordner.baum(Lager.alle).onEach { it.bild = Titelbild.von("ordner:${it.pfad}", it.bild) }; val tr = Tresor.anzahl(); val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
         val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$tr|$fi"
         return k to { bauen(fav, al, or, tr, fi) }
     }
@@ -283,7 +284,7 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
         inhalt.addView(c.bereich("Platz schaffen"))
         inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
         inhalt.addView(c.bereich("Privat und Papierkorb"))
-        inhalt.addView(c.zeile(R.drawable.ic_schloss, "Tresor", "Öffnet mit Fingerabdruck oder PIN") { a.tresorOeffnen() })
+        inhalt.addView(c.zeile(R.drawable.ic_schloss, "Tresor", "Mit eigenem Passwort verschlüsselt") { a.tresorOeffnen() })
         inhalt.addView(c.zeile(R.drawable.ic_muell, "Papierkorb", "Gelöschtes bleibt hier 30 Tage") { a.schichtAuf(RasterSeite(c, "Papierkorb", { Lager.abfragen(true).filter { it.art != AUDIO }.sortedBy { it.ablauf }.reversed() }, RasterSeite.PAPIERKORB)) })
     }
     companion object { fun neuesAlbum(a: MainActivity) = Blatt(a).titel("Neues Album")

@@ -124,7 +124,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
                 k(R.drawable.ic_muell, "Löschen") { jetzt?.let { Aktionen.loeschen(c.act, listOf(it)) } }
                 k(R.drawable.ic_mehr, "Mehr") { mehr() }
             } else {
-                k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Aktionen.teilen(c.act, listOf(it)) } }
+                k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Tresor.teilen(c.act, listOf(it)) } }
                 k(R.drawable.ic_schloss, "Herausholen") { jetzt?.let { Tresor.heraus(c.act, listOf(it)) } }
                 k(R.drawable.ic_muell, "Löschen") { jetzt?.let { Tresor.loeschen(c.act, listOf(it)) } }
                 herz.visibility = INVISIBLE
@@ -207,7 +207,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             setOnCompletionListener { anhalten(); it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
             setOnErrorListener { _, _, _ -> stopp(); spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
             if (schirm != null) setSurface(schirm) else if (video.isAvailable) { schirm = Surface(video.surfaceTexture); setSurface(schirm) }
-            runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(m.datei.path) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
+            runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(Tresor.quelle(m.datei)) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
     }
     /** Kurzzeit-Adresse des Videos aus OneDrive, gilt für genau ein Abspielen */
@@ -337,7 +337,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             if (m.online != null && m.art == BILD) { val f = Online.voll(m, ab) { postInvalidate() }
                 return runCatching { aus(ImageDecoder.createSource(f), gr) }.getOrNull() ?: Online.vorschau(m, 1600)?.let { BitmapDrawable(resources, it) } }   // Formate, die Android nicht kennt (RAW): wenigstens die Vorschau von OneDrive
             if (m.art != BILD) return Vorschau.lesen(m, minOf(gr, 1600))?.let { BitmapDrawable(resources, it) }
-            val q = if (m.datei != null) ImageDecoder.createSource(m.datei) else ImageDecoder.createSource(context.contentResolver, m.uri)
+            val q = if (m.datei != null) Tresor.bild(m.datei) else ImageDecoder.createSource(context.contentResolver, m.uri)
             return aus(q, gr)
         }
         private fun aus(q: ImageDecoder.Source, gr: Int): Drawable = ImageDecoder.decodeDrawable(q) { d, i, _ ->

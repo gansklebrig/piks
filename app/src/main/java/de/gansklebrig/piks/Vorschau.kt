@@ -61,13 +61,13 @@ object Vorschau {
     fun lesen(m: Medium, px: Int): Bitmap? {
         if (m.online != null) return Online.vorschau(m, px)
         if (m.datei == null) return Lager.ctx.contentResolver.loadThumbnail(m.uri, Size(px, px), null)
-        return if (m.art == VIDEO) videoBild(m.datei, px) else ImageDecoder.decodeBitmap(ImageDecoder.createSource(m.datei)) { d, i, _ ->
+        return if (m.art == VIDEO) videoBild(m.datei, px) else ImageDecoder.decodeBitmap(Tresor.bild(m.datei)) { d, i, _ ->
             val f = px.toFloat() / maxOf(i.size.width, i.size.height); if (f < 1) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt()))
         }
     }
     private fun videoBild(f: File, px: Int): Bitmap? {
         val r = MediaMetadataRetriever()
-        return try { r.setDataSource(f.path); r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() }
+        return try { r.setDataSource(Tresor.quelle(f)); r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() }
     }
     fun leeren() { cache.evictAll() }
 }

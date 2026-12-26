@@ -57,7 +57,7 @@ class MainActivity : Activity() {
         if (akt == Intent.ACTION_GET_CONTENT || akt == Intent.ACTION_PICK) { auswahlFuerApp(i); return }
         hauptseite()
         if (testbau() && intent?.getBooleanExtra("mukke_probe", false) == true) MukkeBib.probe = true
-        Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; if (testbau()) intent?.getStringExtra("wolke_dienst")?.let { Wolke.testDienst(this, it); Lager.neu() }; rueckblickOeffnen(); Drehen.aufraeumen(this); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && (System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L || !Wolke.gelesen(this))) Wolke.abgleichen(this, {}, {}) }
+        Lager.laden { if (intent?.getBooleanExtra("wolke_probe", false) == true && testbau()) { Wolke.probeAn(); Lager.neu() }; if (testbau()) intent?.getStringExtra("wolke_dienst")?.let { Wolke.testDienst(this, it, intent.getBooleanExtra("wolke_schreiben", false)); Lager.neu() }; rueckblickOeffnen(); Drehen.aufraeumen(this); RueckblickWidget.auffrischen(this); Analyse.start(this); Updater.automatisch(this); Wolke.bereit(this); if (Wolke.angemeldet(this) && (System.currentTimeMillis() - Wolke.zuletzt(this) > 86400000L || !Wolke.gelesen(this))) Wolke.abgleichen(this, {}, {}) }
     }
     private fun hauptseite() {
         wurzel.removeAllViews(); schichten.clear()
@@ -145,7 +145,7 @@ class MainActivity : Activity() {
     }
     fun schichtAb(v: View, bewegt: Boolean) {
         if (!schichten.remove(v)) return
-        if (v is RasterSeite && v.art == RasterSeite.TRESOR) Tresor.geheim(this, false)
+        if (v is RasterSeite && v.art == RasterSeite.TRESOR) { Tresor.geheim(this, false); Tresor.zu() }
         leistenNeu()
         if (bewegt) v.animate().alpha(0f).translationX(dp(36).toFloat()).setDuration(170).setInterpolator(sanft).withEndAction { entfernen(v) }.start()
     }
@@ -168,9 +168,9 @@ class MainActivity : Activity() {
     fun personOeffnen(p: Person) = schichtAuf(RasterSeite(this, p.name.ifEmpty { UNBENANNT }, { Analyse.mitPerson(p.id) }, person = p))
     fun dingOeffnen(w: String) = schichtAuf(RasterSeite(this, w, { Analyse.mitDing(w) }))
     fun ordnerOeffnen(pfad: String) = schichtAuf(RasterSeite(this, Ordner.schoen(pfad.substringAfterLast('/')).ifEmpty { "Hauptordner" }, { Lager.alle.filter { it.pfad == pfad } }))
-    fun tresorOeffnen() = Tresor.aufschliessen(this) { Tresor.geheim(this, true); schichtAuf(RasterSeite(this, "Tresor", { Lager.tresor() }, RasterSeite.TRESOR)) }
+    fun tresorOeffnen() = Tresor.aufschliessen(this) { Tresor.geheim(this, true); schichtAuf(RasterSeite(this, "Tresor", { Tresor.liste() }, RasterSeite.TRESOR)); Tresor.nachholen(this) }
     /** Beim Verlassen der App schließt sich der Tresor samt allem, was darüber liegt. */
-    private fun tresorZu() { val i = schichten.indexOfFirst { it is RasterSeite && it.art == RasterSeite.TRESOR }; if (i < 0) return; while (schichten.size > i) { val v = schichten.removeAt(schichten.size - 1); wurzel.removeView(v) }; Tresor.geheim(this, false); leistenNeu() }
+    private fun tresorZu() { Tresor.zu(); val i = schichten.indexOfFirst { it is RasterSeite && it.art == RasterSeite.TRESOR }; if (i < 0) return; while (schichten.size > i) { val v = schichten.removeAt(schichten.size - 1); wurzel.removeView(v) }; Tresor.geheim(this, false); leistenNeu() }
     fun wolkeAbgleichen() { Meldung.zeigen(this, "OneDrive wird abgeglichen. Das erste Mal kann es etwas dauern."); Wolke.abgleichen(this, {}) { f -> if (!isDestroyed) Meldung.zeigen(this, f ?: Wolke.status); dinge?.neu() } }
 
     // ---------- Erlaubnis von Android für Änderungen an Dateien ----------

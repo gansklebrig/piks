@@ -338,11 +338,6 @@ def main():
         neu(); tipp("Bild 2,"); time.sleep(1); mitte(); tipp("Löschen", True); erlauben(); time.sleep(1); foto("geloescht"); tipp("So lassen", True, 3, muss=False); neu(); tipp("Alben", True); time.sleep(2)
         runter("Gelöschtes bleibt")
         tipp("Gelöschtes bleibt"); time.sleep(2); foto("papierkorb"); braucht("Bild 1,"); tipp("Bild 1,"); tipp("Wiederherstellen"); erlauben(); time.sleep(2); foto("papierkorb_leer"); zurueck()
-    @schritt("Tresor: hinein, öffnen, heraus")
-    def _():
-        adb("locksettings set-pin 1234"); neu(); tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Mehr", True); tipp("In den Tresor"); tipp("Verstanden", True); time.sleep(3); erlauben(); time.sleep(3); neu(); tipp("Alben", True); time.sleep(2)
-        runter("Gelöschtes bleibt")
-        tipp("Fingerabdruck"); time.sleep(2.5); foto("tresor_pin"); adb("input text 1234"); adb("input keyevent ENTER"); time.sleep(3); braucht("Bild 1,"); n = finde("Bild 1,")[1]; tipp("Bild 1,"); time.sleep(1); mitte(); tipp("Herausholen", True); time.sleep(3); zurueck(); adb("locksettings clear --old 1234"); return n
     @schritt("Look merken und auf mehrere Fotos anwenden")
     def _():
         neu(); tipp("Bild 4,"); time.sleep(1); mitte(); tipp("Bearbeiten", True); time.sleep(2.5); filterwahl("Schwarzweiß"); tipp("Diesen Look merken"); time.sleep(1); adb("input text Kohle"); tipp("Merken", True); time.sleep(2); braucht("Look Kohle"); foto("look_gemerkt")
@@ -823,6 +818,57 @@ def main():
         tipp("Teilen", True); time.sleep(4); foto("online_teilen"); t = adb("dumpsys activity activities"); zurueck()
         if "hooser" not in t: raise RuntimeError("Teilen öffnet nichts")
         zurueck(2 if da("im Vollbild", 2) else 0); time.sleep(1)
+    @schritt("Tresor: Passwort, Verschlüsselung, Video, Sicherung in OneDrive, zurückholen")
+    def _():
+        D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip()
+        def als_root(f):
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30)
+            try: return f()
+            finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30); run("adb reverse tcp:8099 tcp:8099")
+        def eintippen(t): adb(f"input text {t}"); time.sleep(.6)
+        def los(): adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --es wolke_dienst http://127.0.0.1:8099 --ez wolke_schreiben true"); time.sleep(4)
+        def oeffnen(pw="Feuer1234"): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); braucht("Tresor öffnen"); time.sleep(.6); eintippen(pw); tipp("Öffnen", True)
+        run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=9 -f lavfi -i sine=frequency=500:duration=9 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-400)} /tmp/geheim.mp4; adb push /tmp/geheim.mp4 /sdcard/DCIM/Camera/geheim.mp4"); run("convert /tmp/m/kam/mond.jpg -flop -set comment GEHEIMESBILD /tmp/geheim.jpg; adb push /tmp/geheim.jpg /sdcard/DCIM/Camera/geheim.jpg"); scan()
+        d = dienst_an(); d.hoch = True; d.dazu("frueher.jpg", open("/tmp/geheim.jpg", "rb").read(), "image/jpeg", ordner="Bilder/Eigene Aufnahmen", photo={"takenDateTime": "2026-12-19T22:00:00Z"})
+        los(); tipp("OneDrive", True); braucht("Bild 2,", 90); time.sleep(5); tipp("Galerie", True); time.sleep(1.5)
+        n = next(k for k in knoten() if k[1].startswith("Video 1,")); tippen(n[2]); time.sleep(1); mitte(); tipp("Mehr", True); tipp("In den Tresor"); tipp("Verstanden", True); braucht("Passwort für den Tresor"); time.sleep(.6); eintippen("Feuer1234"); foto("tresor_anlegen"); tipp("Noch einmal", True); eintippen("Feuer123"); tipp("Tresor anlegen", True); braucht("Eingaben sind verschieden"); eintippen("4"); tipp("Tresor anlegen", True); time.sleep(4); erlauben(); time.sleep(3); braucht("Im Tresor", 10)
+        if adb("ls /sdcard/DCIM/Camera/").count("geheim.mp4"): raise RuntimeError("Original liegt noch da")
+        # zweite Datei: der Tresor ist wieder zu und fragt; ein falsches Passwort kommt nicht hinein; die offene Kopie in OneDrive wird gemeldet
+        los(); suche = adb("content query --uri content://media/external/images/media --projection _id:_display_name:datetaken --where \"_display_name=\\'geheim.jpg\\'\""); alle = [k for k in knoten() if k[1].startswith("Bild 1,")]; ziel = None
+        for k in range(1, 9):
+            tipp(f"Bild {k},"); time.sleep(1.2); mitte(); tipp("Details", True); time.sleep(1); g = da("geheim.jpg", 2); zurueck()
+            if g: ziel = k; break
+            zurueck(); time.sleep(.8)
+        if ziel is None: raise RuntimeError("Testbild nicht in der Galerie: " + suche[:200])
+        time.sleep(.6)
+        if not da("Mehr", 1): mitte()
+        tipp("Mehr", True); tipp("In den Tresor"); braucht("Tresor öffnen"); time.sleep(.6); eintippen("falsch99"); foto("tresor_passwort"); tipp("Öffnen", True); braucht("Das Passwort stimmt nicht", 10); foto("tresor_falsch"); eintippen("Feuer1234"); tipp("Öffnen", True); time.sleep(4); erlauben(); time.sleep(3); warnung = da("offen in OneDrive", 8); foto("tresor_warnung")
+        if not warnung: raise RuntimeError("Die offene Kopie in OneDrive wird nicht gemeldet")
+        braucht("Eigene Aufnahmen"); tipp("Später", True); time.sleep(1)
+        def pruefen():
+            l = geraet(f"ls {D}").split(); k = [geraet(f"head -c 8 {D}/{f}") for f in l if f.endswith(".piks")]; offen_ = geraet(f"grep -l -a -e GEHEIMESBILD -e ftyp -e geheim {D}/* /data/data/{PKG}/databases/galerie.db"); return l, k, offen_
+        l, k, klar = als_root(pruefen)
+        if k != ["PIKSAFE1"] * 2 or f"{D}/" in klar: raise RuntimeError(f"nicht verschlüsselt: {l} {k} {klar}")
+        los(); oeffnen(); time.sleep(3); braucht("Video 1,"); braucht("Bild 1,"); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(4); mitte(); z = [x[0] for x in knoten() if re.fullmatch(r"0:\d\d", x[0])]
+        if not z or z[0] == "0:00": raise RuntimeError("Das Video aus dem Tresor läuft nicht: " + str(z))
+        zurueck(); time.sleep(1)
+        if da("Herausholen", 1): zurueck(); time.sleep(1)
+        # Ab Werk wird nichts hochgeladen; eingeschaltet nur Verschlüsseltes
+        if d.offen: raise RuntimeError("Tresor wurde ungefragt hochgeladen")
+        tipp("Menü", True); braucht("wird nie hochgeladen"); tipp("Sicherung in OneDrive"); time.sleep(.8); tipp("In einen eigenen Ordner sichern"); braucht("verschlüsselt in OneDrive gesichert", 60); oben = [(x["name"], open(p, "rb").read()) for x, p in d.dinge if "/Piks/Tresor/" in x["parentReference"]["path"]]
+        if len(oben) != 3 or sum(b[:8] == b"PIKSAFE1" for _, b in oben) != 2 or any(w in b for _, b in oben for w in (b"GEHEIMESBILD", b"geheim", b"Feuer1234")): raise RuntimeError(f"Sicherung stimmt nicht: {[(x, len(b)) for x, b in oben]}")
+        # Neues Handy: Tresor und Einstellungen weg, dazu eine Datei aus der Zeit vor dem Passwort
+        adb(f"am force-stop {PKG}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); los(); tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); braucht("Früheren Tresor zurückholen"); zurueck(1); time.sleep(.8)
+        if not da("Früheren Tresor", 1): tipp("Tresor", True); braucht("Früheren Tresor zurückholen")
+        foto("tresor_neu"); tipp("Früheren Tresor zurückholen"); braucht("Passwort dieser Sicherung", 30); time.sleep(.6); eintippen("Feuer1234"); tipp("Zurückholen", True); braucht("2 Dateien sind zurück im Tresor", 60); time.sleep(2); braucht("Bild 1,"); braucht("Video 1,")
+        def alt():
+            q = f"/data/data/{PKG}/databases/galerie.db"; geraet(f"cp /sdcard/DCIM/Camera/mond.jpg {D}/alt.jpg || cp $(ls /sdcard/DCIM/Camera/*.jpg | head -1) {D}/alt.jpg"); n = geraet(f"stat -c %s {D}/alt.jpg"); geraet(f"sqlite3 {q} \"insert into tresor(datei,name,pfad,datum,mime,art,b,h,groesse,dauer) values('{D}/alt.jpg','alt.jpg','DCIM/Camera',1,'image/jpeg',0,10,10,{n},0);\""); geraet(f"chown -R $(stat -c %u:%g {q}) {D} /data/data/{PKG}/databases; restorecon -R /data/data/{PKG}"); return n
+        adb(f"am force-stop {PKG}"); als_root(alt); los(); oeffnen(); time.sleep(5); braucht("Bild 2,"); l, k, klar = als_root(pruefen)
+        if len(k) != 3 or "alt.jpg" in l: raise RuntimeError(f"Alte Tresordatei nicht verschlüsselt: {l}")
+        los(); oeffnen(); time.sleep(3); tipp("Bild 1,"); time.sleep(1.5); mitte(); tipp("Herausholen", True); time.sleep(5); run("rm -f /tmp/zurueck.jpg; adb pull /sdcard/DCIM/Camera/geheim.jpg /tmp/zurueck.jpg")
+        if not os.path.exists("/tmp/zurueck.jpg") or open("/tmp/zurueck.jpg", "rb").read() != open("/tmp/geheim.jpg", "rb").read(): raise RuntimeError("Herausgeholtes Bild ist nicht Byte für Byte gleich")
+        if d.fehler: raise RuntimeError("OneDrive-Dienst beanstandet: " + "; ".join(sorted(set(d.fehler)))[:400])
+        adb(f"am force-stop {PKG}"); adb("rm -f /sdcard/DCIM/Camera/geheim*"); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d); return f"verschlüsselt: {len(k)} Dateien, in OneDrive {[x for x, _ in oben]}"
     @schritt("OneDrive-Reiter: Video, Bearbeiten, mehrere holen, ohne Netz")
     def _():
         d = dienst_an(); mit_dienst(); braucht("Bild 2,", 90); time.sleep(2); n0 = len(adb("ls /sdcard/Pictures/OneDrive/").split())

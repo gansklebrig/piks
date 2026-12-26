@@ -137,7 +137,16 @@ Lief beim Filmen eine saubere Aufnahme mit (Mischpult, Rekorder)? Kopiere sie au
 Im Vollbild „Mehr“ → **Drehen ohne Verlust**, auch für mehrere auf einmal. Geändert wird nur der Vermerk, wie herum das Bild gezeigt wird; die Qualität bleibt genau gleich. Geht bei JPEG-Fotos und MP4-Videos. Weil sich die Datei dabei ändert, gilt sie in OneDrive danach als noch nicht gesichert.
 
 ## Tresor
-Öffnet mit Fingerabdruck oder PIN. Die Bilder liegen dann **nur noch in Piks**. Vor dem Deinstallieren herausholen!
+
+Unter „Alben“. Bilder und Videos hineinlegen: im Bild „Mehr“, „In den Tresor legen“, oder mehrere auswählen.
+
+- **Eigenes Passwort:** Beim ersten Mal legst du es fest. Alles im Tresor wird damit verschlüsselt, auch Name und Datum. Auf Wunsch öffnet er sich auch mit Fingerabdruck.
+- **Schreib dir das Passwort auf.** Ohne das Passwort kann niemand die Bilder wiederherstellen.
+- **Dateimanager und andere Apps** sehen den Tresor nicht. Verlässt du Piks, geht er von selbst zu.
+- **OneDrive** (im Tresor unter „Menü“): „Nie hochladen“ ist die Voreinstellung. Mit „In einen eigenen Ordner sichern“ kommt alles verschlüsselt in den Ordner „Tresor“ bei Piks. Auf der OneDrive-Seite sind die Bilder nicht zu sehen, öffnen kann sie nur Piks mit deinem Passwort.
+- **Neues Handy:** Piks installieren, mit OneDrive verbinden, „Hochladen erlauben“, dann im Tresor „Früheren Tresor zurückholen“.
+- **Kopien, die schon vorher in OneDrive lagen,** bleiben dort offen. Piks sagt dir nach dem Hineinlegen, wo sie liegen; löschen musst du sie dort selbst.
+- **Ohne Sicherung** sind die Bilder weg, wenn du Piks löschst oder das Handy verlierst.
 
 ## Updates
 Piks sucht selbst, lädt vorab und legt „Piks.apk“ in „Downloads“. Ein Tipp darauf installiert sie. Ganz von selbst geht es mit Obtainium (Adresse: github.com/gansklebrig/piks).
