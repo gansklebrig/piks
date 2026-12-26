@@ -57,6 +57,8 @@ object Ff {
     /** Läuft bis zum Ende; wirft bei Fehlern */
     fun lauf(vararg a: String, ab: () -> Boolean = { false }) { val f = File.createTempFile("ffm", ".txt", Orte.temp); try { val p = start(*a, fehlerNach = f); p.outputStream.close(); while (!p.waitFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)) if (ab()) { p.destroyForcibly().waitFor(); throw InterruptedException("abgebrochen") }; if (p.exitValue() != 0) throw IllegalStateException("ffmpeg: " + f.readText().take(800)) } finally { f.delete() } }
     fun probe(f: File): J { val p = ProcessBuilder(ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", f.path).redirectError(ProcessBuilder.Redirect.DISCARD).start(); laufend += p; val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8); if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly(); laufend -= p; return J(runCatching { Js.lies(t) }.getOrNull()) }
+    /** Bilder ohne Farbvermerk rechnet ffmpeg ab Fassung 8 sonst um, sobald am Ziel „bt709“ steht */
+    const val FARBMARKE = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
     /** Einkanalton auf beide Seiten in voller Stärke; „-ac 2“ machte ihn 3 dB leiser */
     const val MONO = "pan=stereo|c0=c0|c1=c0"
     /** Ton als 48 kHz Stereo, 16 Bit; genau [n] Abtastpaare, Fehlendes ist still */
