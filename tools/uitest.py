@@ -635,7 +635,7 @@ def main():
             run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); t = run(f"adb shell 'debuggerd -b $(pidof {PKG})'", 40); run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30); open(f"{OUT}/stapel.txt", "w").write(t); return "\nHAUPTFADEN " + t[:1500]
         def abspielen(name):
             e0 = warten(); vor0 = run("adb logcat -d -v time -s piks:V", 30)[-1800:]; run("adb logcat -c"); k = finde("Video mit Musik", t=4); tippen(k[2]); time.sleep(1); e = warten() and e0; v = stellen(); v = v[:-1] if len(v) > 12 and v[-1] < 300 else v; foto("leg_" + re.sub(r"\W+", "", name))   # zum Schluss springt das Bild auf Anfang, das darf noch im Protokoll stehen
-           ; st = run("adb logcat -d -s piks:W", 30).count("Bild steht")
+            st = run("adb logcat -d -s piks:W", 30).count("Bild steht")
             if len(v) < 12 or v != sorted(v) or max(v) < 7000 or not e: raise RuntimeError(f"{name}: Vorschau läuft nicht sauber durch: {v}, Ende {e}, hängen geblieben {st}\nerstes Ende {e0}, getippt auf {k}\nVORHER {vor0}\nNACHHER " + run("adb logcat -d -v time -s piks:V", 30)[-1500:] + haengt())
             return st
         steht = [abspielen(f"Durchlauf {i + 1}") for i in range(4)]; an = run("adb logcat -d -s piks:I", 30); an = re.findall(r"läuft nach (\d+) ms", an)   # nach jedem Ende von vorn
