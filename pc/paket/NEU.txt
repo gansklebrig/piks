@@ -1,1 +1,8 @@
-Erste Fassung von Piks für Windows.
+Personen, Collage, Guter Ton und Lichtspur
+
+- Personen und Dinge: Piks findet, wer und was auf deinen Bildern ist, nur auf diesem PC. Namen vergeben und danach suchen.
+- Videocollage: bis zu vier Felder oder ein kleines Fenster, von selbst auf dein Lied geschnitten.
+- Guter Ton: Eine saubere Aufnahme ersetzt den Ton vom Handy, die passende Stelle findet Piks.
+- Lichtspur: Feuer und Lichter als leuchtende Spur, als Foto oder Video.
+- Autoschnitt findet bessere Stellen, beginnt und endet auf Wunsch ruhig.
+- Gelöschtes hinterlässt keine Vorschaubilder mehr.

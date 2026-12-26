@@ -41,6 +41,7 @@ java -Xmx3g -Dfile.encoding=UTF-8 -cp "$KL/kotlin-preloader.jar" org.jetbrains.k
 # ---- Zusammenstellen ----
 A=$B/app; rm -rf "$A"; mkdir -p "$A/ffmpeg" "$A/lizenzen"
 cp "$B/piks.jar" "$A/"; cp -r pc/ui "$A/ui"; cp pc/ui.html "$A/ui/"; printf '%s\n' "$V" > "$A/version.txt"
+mkdir -p "$A/netze"; cp pc/netze/*.tflite app/src/main/assets/gesicht.tflite "$A/netze/"
 cp app/src/main/assets/schrift/InstrumentSans.ttf app/src/main/assets/schrift/Marcellus.ttf "$A/"
 hole "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FF_TAG/$FF.zip" $FF_SHA "$L/ffmpeg.zip"
 rm -rf "$B/ff"; auspacken "$L/ffmpeg.zip" "$B/ff"

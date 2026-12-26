@@ -45,7 +45,7 @@ class Selbsttest(private val o: File, private val nur: String = "") {
 
     fun alles(): Boolean { o.mkdirs(); Merk.laden(); sag("Piks ${Updater.version}, ${System.getProperty("os.name")}, ${Runtime.getRuntime().availableProcessors()} Kerne, Java ${System.getProperty("java.version")}, ffmpeg ${Ff.ffmpeg}")
         schritt("Bestand und Fotos") { bestand() }; schritt("Takt und Drop") { takt() }; schritt("Schnitte auf dem Schlag") { schnitte() }; schritt("Autoschnitt") { auto() }; schritt("Mixer") { mixer() }; schritt("Übergänge und Tempo") { wirkung() }; schritt("Rückwärts und Bumerang") { umkehr() }; schritt("Formate, Text, Fahrt, Farben") { formate() }
-        schritt("Guter Ton") { guterTon() }; schritt("Lichtspur") { spur() }; schritt("Collage") { collage() }; schritt("Tresor") { tresor() }; schritt("Papierkorb") { papierkorb() }; schritt("Dienst") { dienst() }; schritt("Update") { update() }; schritt("Tempo beim Rechnen") { leistung() }
+        schritt("Guter Ton") { guterTon() }; schritt("Lichtspur") { spur() }; schritt("Collage") { collage() }; schritt("Personen und Dinge") { erkennen() }; schritt("Tresor") { tresor() }; schritt("Papierkorb") { papierkorb() }; schritt("Dienst") { dienst() }; schritt("Update") { update() }; schritt("Tempo beim Rechnen") { leistung() }
         if (windows) schritt("Windows") { pruefe("Ordnerdialog lässt sich anlegen", Fenster.dialogProbe()) }
         sag("\n" + if (schlecht == 0) "ALLES GUT" else "$schlecht FEHLER"); return schlecht == 0 }
 
@@ -82,6 +82,17 @@ class Selbsttest(private val o: File, private val nur: String = "") {
         val b = Lichtspur.machen(d, 0, 4000, 0, still, nie); fun hell(b: BufferedImage, x: Int, y: Int) = (b.getRGB(x, y) shr 8) and 255
         val auf = (80..500 step 20).minOf { hell(b, it, 180) }; val neben = (80..500 step 20).maxOf { hell(b, it, 60) }; pruefe("Spur geschlossen, Hintergrund bleibt", auf > 215 && neben < 40, "auf der Bahn mindestens $auf, daneben höchstens $neben")
         val v = File(o, "spur.mp4"); Lichtspur.film(d, 0, 4000, 0, .35f, v, still, nie); val alt = farben(v, "crop=20:12:80:174"); val spaet = alt[110][0]; val frueh = alt[10][0]; pruefe("Als Video: Schweif verblasst", frueh > 180 && spaet < 60, "nach 0,3 s $frueh, nach 3,7 s $spaet"); val w = File(o, "spur2.mp4"); Lichtspur.film(d, 0, 4000, 0, 0f, w, still, nie); val st = farben(w, "crop=20:12:80:174")[110][0]; pruefe("Als Video: Spur bleibt stehen", st > 215, st)
+    }
+    /** Die Netze müssen dasselbe ausrechnen wie Googles eigene Umsetzung (Zahlen von dort, zu einem festen Muster) */
+    private fun erkennen() {
+        fun muster(n: Int) = FloatArray(n * n * 3) { k -> ((k.toLong() * 7919 + k / (n * 3) * 31) % 255) / 127.5f - 1 }
+        fun passt(x: FloatArray, soll: List<Double>, summe: Double) = listOf(0, 1, 50, 100, 150).withIndex().all { (i, p) -> abs(x[p] - soll[i]) < .002 + abs(soll[i]) * 1e-4 } && abs(x.sumOf { abs(it.toDouble()) } / summe - 1) < 1e-4
+        val f = Netze.finden.Lauf().rechne(muster(256)).sortedByDescending { it.size }; pruefe("Gesichter finden rechnet richtig", passt(f[0], listOf(-.9563, -3.6732, 60.4483, -1.606, 11.0802), 233359.21875) && passt(f[1], listOf(-3.4382, -2.8299, -238.2386, -61.7023, -107.7621), 50063.4609375)); val g = Netze.gesicht.Lauf().rechne(muster(112))[0]; pruefe("Gesichter vergleichen rechnet richtig", passt(g, listOf(-.0448, .703, .8473, .0769, -.1306), 189.38722229)); val d = Netze.dinge.Lauf().rechne(muster(224))[0]; pruefe("Dinge: Anteile ergeben zusammen eins", d.size == 1001 && abs(d.sum() - 1) < .001, d.size)
+        val b = BufferedImage(900, 600, BufferedImage.TYPE_INT_RGB); val q = b.createGraphics(); q.color = java.awt.Color(6, 6, 10); q.fillRect(0, 0, 900, 600); q.color = java.awt.Color(250, 240, 200); q.fillOval(600, 90, 40, 40); q.dispose(); val n = File(z, "nacht.jpg"); n.outputStream().use { Bilder.jpeg(b, .9f, it) }; val x = Bestand.dazu(n)
+        val blick = Blick(); val t = System.nanoTime(); repeat(5) { blick.gesichter(b); blick.dinge(b) }; sag("         ${(System.nanoTime() - t) / 5_000_000} ms je Bild auf einem Kern")
+        Erkennen.vergessen(); val vor = Erkennen.fassung; Erkennen.los(); var w = 0; while (w++ < 600 && (Erkennen.fassung == vor || (Erkennen.stand()["text"] as String).isNotEmpty())) Thread.sleep(200)
+        @Suppress("UNCHECKED_CAST") fun nacht() = ((Erkennen.uebersicht()["dinge"] as Map<String, List<String>>)["Nacht"] ?: emptyList()).contains(x.id)
+        pruefe("Alle Bilder im Hintergrund angesehen", nacht(), "${w * .2} s"); Erkennen.laden(); pruefe("Nach einem Neustart noch da", nacht()); Bestand.spurenWeg(x.id); pruefe("Kommt ein Bild weg, ist auch das Erkannte weg", !nacht()); Erkennen.vergessen(); pruefe("Alles vergessen", (Erkennen.uebersicht()["dinge"] as Map<*, *>).isEmpty() && !File(Orte.daten, "erkannt.dat").exists())
     }
     private fun collage() {
         fun feld(d: Ding) = Plan().also { it.fuellen = true; it.l += stueck(d, 0, d.dauer) }

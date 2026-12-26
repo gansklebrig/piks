@@ -13,4 +13,10 @@ Java-Laufzeit (Ordner „runtime“): Eclipse Temurin 21 (OpenJDK), GPL Version 
 
 Kotlin-Standardbibliothek (in piks.jar): Apache-Lizenz 2.0, Kotlin-Apache.txt. Quelltext: https://github.com/JetBrains/kotlin
 
+Netze zum Erkennen (Ordner „netze“), alle unter der Apache-Lizenz 2.0 (Text wie Kotlin-Apache.txt):
+  finden.tflite   BlazeFace aus MediaPipe, Google. https://github.com/google-ai-edge/mediapipe
+  dinge.tflite    MobileNet V2, Google. https://github.com/google-coral/test_data
+  gesicht.tflite  MobileFaceNet, dasselbe Netz wie in Piks für Android.
+  Piks rechnet sie auf diesem PC und verschickt nichts.
+
 Schriften Instrument Sans und Marcellus: SIL Open Font License 1.1, https://openfontlicense.org

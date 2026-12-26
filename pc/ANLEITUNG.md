@@ -19,6 +19,16 @@ Links steht die Leiste mit allen Bereichen. Die Taste **?** zeigt überall alle 
 - **Moment markieren** (Taste M): Diese Stelle kommt beim Autoschnitt sicher in den Film, auf Wunsch genau auf den Drop. Noch einmal M an derselben Stelle nimmt die Markierung weg.
 - Kann das Fenster ein Video nicht direkt zeigen, bereitet Piks es kurz vor.
 
+- **Gute Stellen suchen** (im Menü): Piks schlägt Stellen vor, an denen etwas passiert, und markiert sie, wenn du zustimmst.
+
+## Personen und Dinge
+- Piks sieht sich im Hintergrund deine Bilder an, **nur auf diesem PC**. Beim ersten Mal dauert das bei vielen Bildern eine Weile, du kannst solange weitermachen.
+- **Personen:** Wer auf mehreren Bildern vorkommt, erscheint hier. „Namen vergeben“ geht einen nach dem anderen durch. Gibst du zwei Gruppen denselben Namen, legt Piks sie nach Rückfrage zusammen.
+- Gehört ein Bild nicht dazu: auswählen, dann unter „Mehr“ **Das ist jemand anderes**.
+- **Dinge** sammelt Tiere, Essen, Berge, Instrumente und vieles mehr. Namen und Dinge findest du auch über die Suche.
+- Die Namen vom Handy kommen nicht von selbst herüber.
+- Ausschalten und alles vergessen geht unter **Einstellungen**.
+
 ## Foto bearbeiten
 Taste E oder der Stift. Licht, Farbe, acht Einzelfarben, Filter und Zuschnitt. Doppelklick auf einen Regler stellt den Grundwert ein, das Mausrad verstellt fein. „Vorher“ gedrückt halten zeigt das Original. Gespeichert wird immer ein neues Foto daneben. **Look anwenden** gibt vielen Fotos auf einmal denselben Filter.
 
@@ -29,10 +39,25 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Dieses Stück:** welche Stelle der Aufnahme läuft, Tempo und Rampen, rückwärts und Bumerang, Ausschnitt und Kamerafahrt, Text, eigener Ton, Übergang und Effekte. Das Schloss hält ein Stück fest.
 - **Ganzer Film:** Autoschnitt, Musik und Takt, Lautstärke, Übergänge und Effekte, Farben, Format, Medien.
 - **Autoschnitt:** Lied, Stil, Länge und Zahl der Schnitte wählen, „Schneiden“. „Andere Version“ mischt neu, Gesperrtes bleibt.
+- **Ruhig beginnen** und **Ruhig ausklingen** geben dem Film einen Einstieg und einen Schluss.
 - **Im Takt schneiden** legt jeden Schnitt auf einen Schlag. **Auf den Drop** lässt ein Stück genau dort beginnen, wo die Musik losgeht.
 - **Musik macht Platz:** Sie wird leiser, wenn im Originalton jemand spricht.
 - **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.
 - Piks merkt sich jeden Schnitt von selbst unter **Angefangene Filme**.
+
+## Videocollage
+Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
+- **Anordnung:** zwei, drei oder vier Felder oder ein kleines Fenster im großen Bild. Das Fenster ziehst du an seinen Platz, die Ecke ändert die Größe. Es kann rund sein und später erscheinen.
+- **Automatisch füllen** schneidet jedes Feld auf dein Lied. „Andere Version“ mischt neu.
+- **Doppelklick** auf ein Feld öffnet es im Filmschnitt, mit allem, was ein Film kann. „Fertig“ bringt es zurück.
+- Felder tauschst du durch Ziehen. Den Originalton stellst du je Feld ein.
+- **Ansehen** rechnet eine kleine Fassung. Beim Speichern geht auch jedes Feld als eigenes Video.
+
+## Guter Ton
+Im Betrachter im Menü **Guter Ton**, oder mehrere Videos auswählen und unter „Mehr“. Wähle eine saubere Aufnahme desselben Auftritts. Piks findet die Stelle, du hörst zum Vergleich hinein und speicherst eine Kopie. Das Bild bleibt genau gleich.
+
+## Lichtspur
+Im Betrachter eines Videos im Menü **Lichtspur**. Feuer und Lichter ziehen Spuren wie bei einer langen Belichtung. Als Foto oder als Video mit Schweif.
 
 ## Tresor
 - Dateien im Tresor sind verschlüsselt und nur mit deinem Passwort zu sehen. **Schreib es dir auf.** Ohne Passwort sind sie verloren.
