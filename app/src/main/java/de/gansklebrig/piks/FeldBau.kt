@@ -35,6 +35,8 @@ class FeldPlan {
     val mass get() = FilmPlan().also { it.format = format }
     private val imTakt get() = (0 until zahl).firstNotNullOfOrNull { i -> felder[i]?.takeIf { it.getaktet } }
     val dauer get() = imTakt?.dauer ?: lang
+    /** Das kleine Fenster beginnt, wenn es erscheint (µs). Im Takt geschnitten läuft es dagegen mit der Musik, sonst lägen seine Schnitte neben dem Schlag. */
+    val schub get() = if (art == Felder.FENSTER && felder[1]?.getaktet != true) pAb * 1000 else 0L
     val musikStart get() = imTakt?.let { it.musikAbUs / 1000 } ?: musikAb
     fun verhaeltnis(i: Int): Float { if (art == Felder.FENSTER) return if (i == 0) mass.verhaeltnis else if (form > 0) 1f else felder[1]?.clips?.firstOrNull()?.m?.let { if (it.breite > 0 && it.hoehe > 0) (it.breite.toFloat() / it.hoehe).coerceIn(.45f, 2.2f) else 1f } ?: 1f; val o = orte(1600, (1600 / mass.verhaeltnis).toInt())[i]; return o[2].toFloat() / o[3] }
     /** links, oben, Breite, Höhe je Feld */
@@ -49,7 +51,7 @@ class FeldPlan {
             while (da > ziel) { val l = p.clips.last(); if (da - l.frei >= ziel && p.clips.size > 1) { da -= l.frei; p.clips.removeAt(p.clips.size - 1); continue }; val rest = ziel - (da - l.frei); if (l.video) l.bis = l.von + maxOf(40L, (rest * l.mittel(0)).toLong()) else l.bis = maxOf(40L, rest); break } }
         return p }
     /** Musik oder Anfang geändert: Die Schnitte bleiben, wo sie sind, hängen aber nicht mehr am Raster des alten Lieds */
-    fun loesen(): Boolean { var war = false; val d = dauer; val ab = musikStart; for (p in felder) if (p != null && p.getaktet) { war = true; val q = p.clips.indices.map { p.quelle(it) to p.laenge(it) }; p.imTakt = false; p.dropWeg(); p.clips.forEachIndexed { i, k -> if (k.video) { k.von = q[i].first.first; k.bis = q[i].first.second } else k.bis = q[i].second } }; if (war) { lang = d; musikAb = ab }; return war }
+    fun loesen(): Boolean { var war = false; val d = dauer; val ab = musikStart; for (p in felder) if (p != null && p.getaktet) { war = true; val q = p.clips.indices.map { p.quelle(it) to p.laenge(it) }; p.imTakt = false; p.dropWeg(); p.clips.forEachIndexed { i, k -> if (k.video) { k.von = q[i].first.first; k.bis = q[i].first.second } else k.bis = q[i].second } }; for (p in felder) if (p != null) { p.musik = null; p.roh = null }; if (war) { lang = d; musikAb = ab }; return war }   // das alte Lied bleibt auch beim einzelnen Schneiden nicht hängen
     fun kopie() = FeldPlan().also { it.nimm(this) }
     fun nimm(p: FeldPlan) { art = p.art; format = p.format; rand = p.rand; rund = p.rund; weich = p.weich; for (i in 0..3) felder[i] = p.felder[i]?.kopie(); musik = p.musik; musikAb = p.musikAb; musikLaut = p.musikLaut; p.laut.copyInto(laut); lang = p.lang; px = p.px; py = p.py; pb = p.pb; form = p.form; pAb = p.pAb; pBis = p.pBis }
     fun json(): String = JSONObject().put("felder", 1).put("a", art).put("fo", format).put("ra", rand).put("ru", rund).put("we", weich).put("ma", musikAb).put("ml", musikLaut.toDouble()).put("la", JSONArray(laut.map { it.toDouble() })).put("l", lang).put("x", px.toDouble()).put("y", py.toDouble()).put("b", pb.toDouble()).put("f", form).put("v", pAb).put("bi", pBis).also { j -> musik?.let { j.put("mu", it.id) } }
@@ -73,7 +75,8 @@ object FeldBau {
     private fun ton(c: Context, p: FeldPlan, abbruch: () -> Boolean): FilmTon.Spur? {
         val filme = (0 until p.zahl).map { p.film(it) }; val q = filme.firstOrNull { it != null }?.kopie() ?: return null; val ab = p.musikStart
         if (q.getaktet && p.musik !== q.musik) q.imTakt = false; q.musik = p.musik; if (!q.getaktet) q.musikAb = ab; q.musikLaut = p.musikLaut; q.ausblenden = true
-        return FilmBau.ton(c, q, abbruch, filme.mapIndexedNotNull { i, f -> f?.let { it to p.laut[i] * it.tonLaut } }) { _, _ -> }
+        val z = filme.getOrNull(1)?.takeIf { p.art == Felder.FENSTER }?.let { mapOf(it to longArrayOf(p.schub, p.pAb * 1000, if (p.pBis <= 0) Long.MAX_VALUE / 100_000 else p.pBis * 1000)) } ?: emptyMap()
+        return FilmBau.ton(c, q, abbruch, filme.mapIndexedNotNull { i, f -> f?.let { it to p.laut[i] * it.tonLaut } }, z) { _, _ -> }
     }
     private fun einmal(c: Context, p: FeldPlan, ziel: File, kante: Int, hevc: Boolean, abbruch: () -> Boolean, fort: (String, Float) -> Unit) {
         val mass = p.mass; val (w, h) = mass.masse(kante); val orte = p.orte(w, h); val gesamt = p.dauer * 1000; val teile = arrayOfNulls<File>(orte.size); val n = orte.size + 1f
@@ -116,14 +119,14 @@ object FeldBau {
             // Neue Bilder genau dann, wenn in einem Feld eins kommt: So sitzt jeder Schnitt auf dem Schlag, statt auf das nächste Dreißigstel zu rutschen
             var t = 0L; var stand = 0L
             while (t < gesamt) { if (abbruch()) throw InterruptedException("abgebrochen"); val hell = if (p.weich) minOf(1f, t / 300_000f, (gesamt - t) / 500_000f).coerceIn(0f, 1f) else 1f
-                for ((i, l) in leser.withIndex()) l?.bis(if (fenster && i == 1) maxOf(0, t - p.pAb * 1000) else t, abbruch)   // das kleine Fenster beginnt, wenn es erscheint
+                for ((i, l) in leser.withIndex()) l?.bis(if (fenster && i == 1) maxOf(0, t - p.schub) else t, abbruch)
                 g.anfang(if (fenster || p.rand != 2) null else GOLD, hell)
                 for ((i, o) in orte.withIndex()) { val klein = fenster && i == 1; val l = leser[i]
                     if (!klein) { if (l != null && l.gemalt) g.feld(i, l.m, o, if (p.rund && !fenster) minOf(w, h) / 40f else 0f, 1f, hell); continue }
                     if (l == null || !l.gemalt) continue; val auf = if (p.pAb <= 0) 1f else ((t - p.pAb * 1000) / 250_000f).coerceIn(0f, 1f); val zu = ((pBis - t) / 250_000f).coerceIn(0f, 1f); val d = minOf(auf, zu); if (d <= 0f) continue; val r = if (p.form == 2) minOf(o[2], o[3]) / 2f else if (p.rund) minOf(o[2], o[3]) / 9f else 0f
                     if (p.rand > 0) g.flaeche(intArrayOf((o[0] - dick).toInt(), (o[1] - dick).toInt(), (o[2] + 2 * dick).toInt(), (o[3] + 2 * dick).toInt()), if (p.rand == 2) GOLD else SCHWARZ, if (r > 0) r + dick else 0f, d, hell); g.feld(1, l.m, o, r, d, hell) }
                 g.fertig(t); leeren(false); if (t - stand > 400_000) { stand = t; fort(t / gesamt.toFloat()) }
-                var n = t + 33_333; for ((i, l) in leser.withIndex()) if (l != null) { val v = l.naechstes + if (fenster && i == 1) p.pAb * 1000 else 0; if (v > t) n = minOf(n, v) }; t = maxOf(n, t + 12_000) }
+                var n = t + 33_333; for ((i, l) in leser.withIndex()) if (l != null) { val v = l.naechstes + if (fenster && i == 1) p.schub else 0; if (v > t) n = minOf(n, v) }; t = maxOf(n, t + 12_000) }
             en.signalEndOfInputStream(); leeren(true); if (!los) throw IllegalStateException("Der Film ist leer"); tonBis(Long.MAX_VALUE); mu.stop(); los = false
         } finally { leser.forEach { it?.weg() }; runCatching { enc?.stop() }; runCatching { enc?.release() }; maler?.ende(); runCatching { ein?.release() }; runCatching { if (los) mux?.stop() }; runCatching { mux?.release() }; faden.quitSafely() }
     }

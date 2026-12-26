@@ -6,6 +6,7 @@ Drei Seiten nebeneinander, einfach wischen: **Galerie**, **Alben** (mit Ordnern,
 - Bild antippen: nur das Bild. Nochmal tippen: Knöpfe. Links/rechts wischen blättert, nach unten schließt, nach oben zeigt Einzelheiten.
 - Video antippen: öffnet es. Nochmal tippen startet es, der nächste Tipp zeigt die Knöpfe mit Pause.
 - Doppelt tippen oder zwei Finger: vergrößern. Im Raster ändern zwei Finger die Größe der Bilder.
+- **Im Video springen:** links doppelt tippen springt 10 Sekunden zurück, rechts doppelt tippen 10 Sekunden vor. Jeder weitere Tipp gleich danach springt noch einmal. Größer ziehen geht mit zwei Fingern.
 
 ## Mehrere Bilder
 Ein Bild lange drücken und weiterziehen. Unten: Teilen, Album, Verschieben, Löschen, Mehr (Favorit, Umbenennen, Tresor).

@@ -17,9 +17,9 @@ class Begleiter(private val c: Context) {
         if (z < 0 || t - bewegt > 250) { still(); war = -1; return }
         if (mp == null || fuer != u.m.id) { mp?.release(); springt = 0; war = -1; fuer = u.m.id; mp = runCatching { MediaPlayer().apply { setDataSource(c, u.m.uri); prepare(); setOnSeekCompleteListener { springt = 0; letzte = SystemClock.uptimeMillis() } } }.getOrNull() }
         val p = mp ?: return; val v = u.laut * s.blende(im.toDouble()); runCatching { p.setVolume(v, v) }
-        if (!p.isPlaying) { gestellt = 0; hin(p, z, t); p.start() }
+        runCatching { if (!p.isPlaying) { gestellt = 0; hin(p, z, t); p.start() }
         else if (neu || (war >= 0 && z < war - 200)) { gestellt = 0; hin(p, z, t) }   // neu eingestellt, oder der Teil fängt von vorn an
-        else if (springt == 0L || t - springt > 1500) { if (t - letzte > 500 && gestellt < 2 && Math.abs(p.currentPosition - z) > 300) { gestellt++; hin(p, z, t) } }
+        else if (springt == 0L || t - springt > 1500) { if (t - letzte > 500 && gestellt < 2 && Math.abs(p.currentPosition - z) > 300) { gestellt++; hin(p, z, t) } } }.onFailure { weg(); return }   // das Lied ist weg oder der Abspieler hängt: nächstes Mal frisch öffnen
         war = z
     }
     private fun hin(p: MediaPlayer, z: Long, t: Long) { springt = t; letzte = t; p.seekTo(z, MediaPlayer.SEEK_CLOSEST) }

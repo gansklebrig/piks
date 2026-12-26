@@ -139,6 +139,7 @@ object Tresor {
     }
     /** [offen]: der Tresor war schon vorher offen und bleibt es */
     private fun schieben(a: MainActivity, l0: List<Medium>, offen: Boolean, danach: () -> Unit) {
+        if (l0.size > 800) { if (!offen) zu(); Meldung.zeigen(a, "Bitte höchstens 800 auf einmal. Mehr löscht Android nicht mit einer einzigen Rückfrage.", ms = 5000); return }
         val k = haupt?.clone() ?: return; if (!offen) zu()
         // Von bearbeiteten Bildern kommt die Bearbeitung hinein; das Original bleibt nicht heimlich liegen.
         val l = (l0 + l0.mapNotNull { m -> Lager.original[m.id]?.let { Lager.nachId[it] } }).distinctBy { it.id }

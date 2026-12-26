@@ -165,7 +165,7 @@ object Aktionen {
         if (m.id in Lager.fav) Lager.favorit(listOf(id), true)
         if (cr.delete(m.uri, null, null) != 1) { cr.delete(neu, null, null); throw IllegalStateException("Original blieb stehen") }   // sonst gäbe es das Bild zweimal
         // Die Datei hat eine neue Nummer: Bearbeitung, Momente und Titelbilder ziehen mit
-        Lager.tat { for ((t, s) in listOf("bearb" to "kopie", "bearb" to "orig", "moment" to "medium", "titel" to "medium")) Lager.db.execSQL("UPDATE OR IGNORE $t SET $s=? WHERE $s=?", arrayOf<Any>(id, m.id)) }; Momente.vergessen(); Titelbild.vergessen()
+        Lager.tat { for (s in listOf("kopie", "orig")) Lager.db.execSQL("UPDATE OR IGNORE bearb SET $s=? WHERE $s=?", arrayOf<Any>(id, m.id)) }; Spuren.eins(m.id, id)
     }
 
     fun umbenennen(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) {

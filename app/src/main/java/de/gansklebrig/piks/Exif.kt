@@ -56,6 +56,14 @@ object Exif {
         @Suppress("DEPRECATION") return if (e.getLatLong(p) && (p[0] != 0f || p[1] != 0f) && !p[0].isNaN() && !p[1].isNaN()) p[0].toDouble() to p[1].toDouble() else null
     }
 
+    /** Wie [ort], aber ein Lesefehler heißt nie „kein Ort“: Dann fliegt eine Ausnahme und es wird nicht geteilt. Ohne das Ortsrecht sieht Piks den Ort nicht, der Empfänger vielleicht schon. */
+    private fun ortMoeglich(c: Context, m: Medium): Boolean {
+        if (m.datei == null && m.mime != "image/gif" && c.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return true
+        if (m.art == VIDEO) { val r = MediaMetadataRetriever(); try { if (m.datei != null) r.setDataSource(m.datei.path) else c.contentResolver.openFileDescriptor(original(c, m), "r")!!.use { r.setDataSource(it.fileDescriptor) }
+            return !r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION).isNullOrBlank() } finally { r.release() } }
+        if (auf(c, m) == null) throw IllegalStateException("nicht lesbar"); return ort(c, m) != null
+    }
+
     private val GPS = ExifInterface::class.java.fields.filter { it.name.startsWith("TAG_GPS") }.mapNotNull { runCatching { it.get(null) as? String }.getOrNull() }
     private val UEBERNEHMEN = listOf(ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED,
         ExifInterface.TAG_OFFSET_TIME, ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_ISO_SPEED_RATINGS,
@@ -74,7 +82,7 @@ object Exif {
 
     /** Kopie ohne Aufnahmeort – oder null, wenn das Bild gar keinen enthält. */
     fun ohneOrt(c: Context, m: Medium, ordner: File): File? {
-        if (m.art == AUDIO || ort(c, m) == null) return null
+        if (m.art == AUDIO || !ortMoeglich(c, m)) return null
         ordner.mkdirs(); val f = File(ordner, m.name.replace('/', '_'))
         if (m.art == VIDEO) { umpacken(c, m, f, 0, Long.MAX_VALUE, null); return f }
         if (m.mime == "image/jpeg") {
@@ -98,8 +106,8 @@ object Exif {
         pfd.use { fd ->
             try { r.setDataSource(fd.fileDescriptor); dreh = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
                 lang = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) * 1000 } finally { r.release() }
-            val x = MediaExtractor(); x.setDataSource(fd.fileDescriptor)
-            val mux = MediaMuxer(ziel.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); mux.setOrientationHint(((drehung ?: 0) + dreh) % 360)
+            val x = MediaExtractor(); var offen: MediaMuxer? = null; try { x.setDataSource(fd.fileDescriptor)
+            val mux = MediaMuxer(ziel.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); offen = mux; mux.setOrientationHint(((drehung ?: 0) + dreh) % 360)
             val spur = HashMap<Int, Int>(); var puffer = 1 shl 20; var bildspur = -1
             for (i in 0 until x.trackCount) { val f = x.getTrackFormat(i); val mi = f.getString(MediaFormat.KEY_MIME) ?: continue
                 if (!mi.startsWith("video/") && (ton != null || !mi.startsWith("audio/"))) continue
@@ -128,9 +136,9 @@ object Exif {
                 }
                 if (!x.advance()) break
             }
-            x.release(); if (n == 0) throw IllegalStateException("Der Ausschnitt ist leer")
-            tonBis(Long.MAX_VALUE); mux.stop(); mux.release()
-            return anfang
+            if (n == 0) throw IllegalStateException("Der Ausschnitt ist leer")
+            tonBis(Long.MAX_VALUE); mux.stop()
+            return anfang } finally { x.release(); runCatching { offen?.release() } }
         }
     }
 }

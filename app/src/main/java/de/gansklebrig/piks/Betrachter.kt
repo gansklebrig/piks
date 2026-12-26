@@ -46,6 +46,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private val video = TextureView(c)
     private val oben = LinearLayout(c); private val fuss = c.spalte()
     private val spielKnopf = ImageView(c)
+    private val sprungWort = c.text("", 16f, Stil.TEXT, 600).apply { gravity = Gravity.CENTER; setPadding(dp(18), dp(12), dp(18), dp(12)); background = GradientDrawable().apply { setColor(0xB3000000.toInt()); cornerRadius = dpf(26f) }; visibility = GONE; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val titel = c.text("", 16f, Stil.TEXT, 600); private val unter = c.text("", 13f, Stil.MATT)
     private val schild = c.spalte(); private val schildT = c.titel("", 24f); private val schildU = c.text("", 14f, Stil.MATT)
     private val herz = c.symbol(R.drawable.ic_herz, "Favorit", Stil.GOLD) { herzTipp() }
@@ -69,6 +70,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             setOnClickListener { abspielen() }; visibility = GONE
         }
         addView(spielKnopf, rahmen(dp(76), dp(76), Gravity.CENTER))
+        addView(sprungWort, rahmen(INHALT, INHALT, Gravity.CENTER_VERTICAL).apply { setMargins(dp(36), 0, dp(36), 0) })
         baueLeisten()
         video.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { schirm = Surface(s); spieler?.setSurface(schirm) }
@@ -166,7 +168,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         videoZeile.visibility = if (m.art == VIDEO) VISIBLE else GONE
     }
 
-    private fun neuesBild() {
+    private fun neuesBild() { sprungAb = -1; sprungUm = 0L;
         val m = jetzt ?: return
         if (fuer != m.id) stopp()
         spielKnopf.visibility = if (m.art == VIDEO && !dia) VISIBLE else GONE
@@ -202,13 +204,25 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         video.visibility = VISIBLE; flaeche.videoPlatz()
         spieler = MediaPlayer().apply {
             setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            setOnPreparedListener { bereit = true; tonDa(it); it.start(); haupt.post(takt) }
+            setOnPreparedListener { bereit = true; tonDa(it); if (sprungAb >= 0) { it.seekTo(sprungAb.toLong(), MediaPlayer.SEEK_CLOSEST); sprungAb = -1 }; it.start(); haupt.post(takt) }
             setOnCompletionListener { anhalten(); it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
             setOnErrorListener { _, _, _ -> stopp(); if (dia) flaeche.weiter() else spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
             if (schirm != null) setSurface(schirm) else if (video.isAvailable) { schirm = Surface(video.surfaceTexture); setSurface(schirm) }
             runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(Tresor.quelle(m.datei)) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
     }
+    // ---------- Doppelt tippen springt ----------
+    private var sprungUm = 0L; private var sprungZu = 0; private var sprungVor = false; private var sprungAb = -1; private var sprungWeite = 0
+    private val sprungWeg = Runnable { sprungWort.animate().alpha(0f).setDuration(200).withEndAction { sprungWort.visibility = GONE } }
+    /** gerade gesprungen: jeder weitere Tipp auf dieselbe Seite springt noch einmal */
+    private fun springtNoch(vor: Boolean) = sprungVor == vor && android.os.SystemClock.uptimeMillis() - sprungUm < 700
+    /** 10 Sekunden vor oder zurück. Läuft das Video noch nicht, fängt es dort an. */
+    private fun springen(vor: Boolean) { val m = jetzt ?: return; val s = spieler?.takeIf { fuer == m.id }; val noch = springtNoch(vor); val ganz = (if (s != null && bereit) s.duration else m.dauer.toInt()).coerceAtLeast(1)
+        val von = if (android.os.SystemClock.uptimeMillis() - sprungUm < 700) sprungZu else if (s != null && bereit) s.currentPosition else maxOf(0, sprungAb)
+        sprungZu = (von + if (vor) 10_000 else -10_000).coerceIn(0, maxOf(0, ganz - 300)); val weit = Math.abs(sprungZu - von); sprungWeite = (if (noch) sprungWeite else 0) + weit; sprungVor = vor; sprungUm = android.os.SystemClock.uptimeMillis()
+        if (s != null && bereit) { s.seekTo(sprungZu.toLong(), MediaPlayer.SEEK_CLOSEST); regler.progress = (sprungZu * 1000L / ganz).toInt(); zeitL.text = dauer(sprungZu.toLong()) } else { sprungAb = sprungZu; if (s == null) abspielen() }
+        android.util.Log.i("piks", "Sprung nach $sprungZu"); sprungWort.text = if (weit == 0) (if (vor) "Ende" else "Anfang") else "${Math.round(sprungWeite / 1000f)} Sekunden ${if (vor) "vor" else "zurück"}"
+        (sprungWort.layoutParams as LayoutParams).apply { gravity = Gravity.CENTER_VERTICAL or if (vor) Gravity.RIGHT else Gravity.LEFT; sprungWort.layoutParams = this }; sprungWort.animate().cancel(); sprungWort.alpha = 1f; sprungWort.visibility = VISIBLE; haupt.removeCallbacks(sprungWeg); haupt.postDelayed(sprungWeg, 700); flaeche.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
     /** Nur ein Video mit Ton hält fremde Musik an */
     private fun tonDa(s: MediaPlayer) { if (runCatching { s.trackInfo.any { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO } }.getOrDefault(true)) Wach.halten(this, Wach.SPIELT, true) }
     private fun ausgespielt() { Wach.halten(this, Wach.BILD, false); Wach.halten(this, Wach.SPIELT, false) }
@@ -217,7 +231,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private fun stromHolen(m: Medium) {
         if (holt == m.id) return; holt = m.id; spielKnopf.alpha = .45f
         Thread { val e = runCatching { Online.strom(m) }
-            haupt.post { holt = 0; spielKnopf.alpha = 1f; if (zu || jetzt?.id != m.id) return@post; val u = e.getOrNull(); if (u == null) Meldung.zeigen(context.act, (e.exceptionOrNull() as? Wolke.Fehler)?.message ?: "Das Video lässt sich gerade nicht laden.") else { adresse = m.id to u; abspielen() } } }.start()
+            haupt.post { holt = 0; spielKnopf.alpha = 1f; if (zu || jetzt?.id != m.id) return@post; val u = e.getOrNull(); if (!context.act.vorn) { u?.let { adresse = m.id to it }; return@post }; if (u == null) Meldung.zeigen(context.act, (e.exceptionOrNull() as? Wolke.Fehler)?.message ?: "Das Video lässt sich gerade nicht laden.") else { adresse = m.id to u; abspielen() } } }.start()
     }
     /** spielt gerade oder lädt noch */
     private fun videoLaeuft() = spieler != null && fuer == jetzt?.id && (!bereit || spieler!!.isPlaying)
@@ -459,9 +473,12 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         }
 
         private val gesten = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (!knoepfe && !dia && jetzt?.art == VIDEO && !videoLaeuft()) abspielen() else zeigeKnoepfe(!knoepfe); return true }
+            private fun seite(e: MotionEvent) = e.x > width / 2f
+            override fun onSingleTapUp(e: MotionEvent): Boolean { if (jetzt?.art == VIDEO && springtNoch(seite(e))) springen(seite(e)); return false }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (android.os.SystemClock.uptimeMillis() - sprungUm < 700) return true; if (!knoepfe && !dia && jetzt?.art == VIDEO && !videoLaeuft()) abspielen() else zeigeKnoepfe(!knoepfe); return true }
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (dia) return true
+                if (jetzt?.art == VIDEO && zoom <= 1.05f && rahmenT <= 0) { springen(seite(e)); return true }
                 if (rahmenT > 0) { zeigeKnoepfe(false); return true }
                 val m = jetzt ?: return true
                 if (zoom > 1.05f) zoomAuf(1f, e.x, e.y) else { lage(m, 0f, false, r); val f = maxOf(width / r.width(), height / r.height()); zoomAuf(if (f in 1.25f..4f) f else 2.5f, e.x, e.y) }

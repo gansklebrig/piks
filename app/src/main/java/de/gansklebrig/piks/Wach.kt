@@ -25,6 +25,8 @@ object Wach {
     fun weg(wer: View) { val k = kennung(wer); if (gruende.removeAll { it.startsWith(k) }) stellen(wer.context.act) }
     /** Eine neue Oberfläche fängt von vorn an */
     fun neu(a: MainActivity) { gruende.clear(); hell = false; still(a) }
+    /** Ein Fenster kommt wieder nach vorn: Seine Einstellung kann von einem anderen Fenster überholt sein */
+    fun richten(a: MainActivity) { val f = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; hell = gruende.any { !it.endsWith("/$TON") }; if (hell) a.window.addFlags(f) else a.window.clearFlags(f) }
 
     private fun stellen(a: MainActivity) {
         val f = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; val an = gruende.any { !it.endsWith("/$TON") }

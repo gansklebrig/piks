@@ -153,7 +153,7 @@ object Meldung {
     private var jetzt: View? = null
     private var weg: Runnable? = null
     fun zeigen(a: MainActivity, s: String, knopf: String? = null, ms: Long = 4000, zweit: Pair<String, () -> Unit>? = null, tun: (() -> Unit)? = null) {
-        jetzt?.let { a.wurzel.removeView(it) }; weg?.let { haupt.removeCallbacks(it) }
+        if (a.testbau()) android.util.Log.i("piks", "Meldung: $s"); jetzt?.let { a.wurzel.removeView(it) }; weg?.let { haupt.removeCallbacks(it) }
         val v = LinearLayout(a).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(4), dp(8), dp(4)); minimumHeight = dp(50); isClickable = true
             background = GradientDrawable().apply { setColor(0xFF24211A.toInt()); setStroke(1, Stil.GOLD_DUNKEL) }

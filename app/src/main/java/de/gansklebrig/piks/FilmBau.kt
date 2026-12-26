@@ -497,7 +497,7 @@ object FilmBau {
     /** Ein Feld für das geteilte Bild: nur das Bild, in [FilmPlan.feldB] × [FilmPlan.feldH] */
     fun nurBild(c: Context, plan: FilmPlan, ziel: File, abbruch: () -> Boolean, fort: (String, Float) -> Unit) = bild(c, plan, ziel, null, maxOf(plan.feldB, plan.feldH), false, abbruch, fort)
     /** [stimmen]: woher der Originalton kommt und wie laut; bei der Videocollage mehrere Felder zugleich */
-    fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, stimmen: List<Pair<FilmPlan, Float>> = listOf(plan to plan.tonLaut), fort: (String, Float) -> Unit): FilmTon.Spur? {
+    fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, stimmen: List<Pair<FilmPlan, Float>> = listOf(plan to plan.tonLaut), /** µs: beginnt so viel später; nur von … bis … zu hören */ zeiten: Map<FilmPlan, LongArray> = emptyMap(), fort: (String, Float) -> Unit): FilmTon.Spur? {
         fun hoerbar(k: Clip, v: Float) = k.video && k.normal && k.laut * v > .005f
         val reden = stimmen.filter { (p, v) -> p.clips.any { hoerbar(it, v) } }; val orig = reden.isNotEmpty(); val mu = plan.musik?.takeIf { plan.musikLaut > .01f }
         if (!orig && mu == null) return null
@@ -505,9 +505,11 @@ object FilmBau {
         val g = plan.grenzen(); val stelle = { us: Long -> us * FilmTon.RATE / 1_000_000 }
         val n = stelle(g.last()); val fa = reden.map { File.createTempFile("film_a", ".pcm", c.cacheDir) }; val fb = File.createTempFile("film_b", ".pcm", c.cacheDir)
         try {
-            val fertig = reden.mapIndexed { r, (p, v) -> val h = p.grenzen()
-                BufferedOutputStream(FileOutputStream(fa[r]), 1 shl 16).use { o -> p.clips.forEachIndexed { i, k -> fort("Ton wird vorbereitet", -1f); val m = stelle(h[i + 1]) - stelle(h[i]); if (hoerbar(k, v)) FilmTon.lesen(c, k.m.uri, p.quelle(i).first * 1000, m, o, abbruch = abbruch) else FilmTon.stille(m, o) } }
-                FilmTon.Stimme(fa[r], LongArray(p.clips.size) { stelle(h[it + 1]) }, FloatArray(p.clips.size) { if (hoerbar(p.clips[it], v)) p.clips[it].laut * v else 0f }) }
+            val fertig = reden.mapIndexed { r, (p, v) -> val h = p.grenzen(); val z = zeiten[p]; val spaeter = minOf(n, stelle(z?.get(0) ?: 0L))
+                BufferedOutputStream(FileOutputStream(fa[r]), 1 shl 16).use { o -> if (spaeter > 0) FilmTon.stille(spaeter, o); p.clips.forEachIndexed { i, k -> fort("Ton wird vorbereitet", -1f); val m = minOf(stelle(h[i + 1]), n - spaeter) - stelle(h[i]); if (m <= 0) return@forEachIndexed; if (hoerbar(k, v)) FilmTon.lesen(c, k.m.uri, p.quelle(i).first * 1000, m, o, abbruch = abbruch) else FilmTon.stille(m, o) } }
+                val enden = LongArray(p.clips.size) { stelle(h[it + 1]) + spaeter }; val laut = FloatArray(p.clips.size) { if (hoerbar(p.clips[it], v)) p.clips[it].laut * v else 0f }
+                if (z == null) FilmTon.Stimme(fa[r], enden, laut) else { val auf = stelle(z[1]); val zu = stelle(z[2]); val alle = (enden.toList() + listOf(auf, zu)).filter { it in 1..n }.toSortedSet().toList().ifEmpty { listOf(n) }   // außerhalb des Fensters ist es still
+                    FilmTon.Stimme(fa[r], alle.toLongArray(), FloatArray(alle.size) { i -> val m = ((if (i == 0) 0L else alle[i - 1]) + alle[i]) / 2; if (m < auf || m >= zu) 0f else laut[enden.indexOfFirst { m < it }.let { if (it < 0) laut.size - 1 else it }] }) } }
             if (mu != null) { fort("Musik wird vorbereitet", -1f); BufferedOutputStream(FileOutputStream(fb), 1 shl 16).use { FilmTon.lesen(c, mu.uri, plan.musikAbUs, n, it, true, abbruch = abbruch) } }
             fort("Ton wird gemischt", -1f)
             return FilmTon.mischen(fertig, fb.takeIf { mu != null }, n, plan.musikLaut, plan.ausblenden, plan.getaktet, abbruch, if (plan.platz && mu != null) platz(fertig, n) else null)

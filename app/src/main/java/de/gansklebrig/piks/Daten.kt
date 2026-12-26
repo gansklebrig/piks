@@ -44,7 +44,7 @@ class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 9) {
         d.execSQL("CREATE INDEX g1 ON gesicht(medium)"); d.execSQL("CREATE INDEX g2 ON gesicht(person)")
         d.execSQL("CREATE TABLE tresor(id INTEGER PRIMARY KEY AUTOINCREMENT, datei TEXT, name TEXT, pfad TEXT, datum INTEGER, mime TEXT, art INTEGER, b INTEGER, h INTEGER, groesse INTEGER, dauer INTEGER)")
         d.execSQL("CREATE TABLE wolke(id INTEGER PRIMARY KEY, groesse INTEGER, geaendert INTEGER, hash TEXT)")
-        zwei(d); drei(d); vier(d); fuenf(d); sechs(d); sieben(d); acht(d)
+        zwei(d); drei(d); vier(d); fuenf(d); sechs(d); sieben(d); acht(d); neun(d)   // jede neue Stufe auch hier eintragen, sonst fehlt sie nach einer frischen Installation
         d.execSQL("CREATE TABLE datum(id INTEGER PRIMARY KEY, ms INTEGER)")
         d.execSQL("CREATE TABLE suche(wort TEXT PRIMARY KEY, zeit INTEGER)")
     }
