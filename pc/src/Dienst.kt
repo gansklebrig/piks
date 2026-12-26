@@ -1,0 +1,175 @@
+package de.gansklebrig.piks.pc
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import de.gansklebrig.piks.AutoSchnitt
+import de.gansklebrig.piks.Ausschnitt
+import de.gansklebrig.piks.Farbe
+import de.gansklebrig.piks.Safe
+import de.gansklebrig.piks.Wirkung
+import java.io.File
+import java.io.OutputStream
+import java.io.RandomAccessFile
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Kleiner Webdienst nur für das eigene Fenster: nur 127.0.0.1, zufälliger Port, Geheimwort in jeder Anfrage, Host- und Origin-Prüfung.
+ * Dateien gibt es nur über Kennungen aus dem Bestand, nie über freie Pfade.
+ */
+class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString("") { "%02x".format(it) }) {
+    private val server = HttpServer.create(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), port), 50)
+    val port: Int get() = server.address.port
+    val adresse get() = "http://127.0.0.1:$port/?g=$geheim"
+    /** offene Fenster; ohne Fenster und ohne Arbeit endet das Programm */
+    val fenster = AtomicInteger(); @Volatile var letztes = System.currentTimeMillis(); @Volatile var schluss = false
+    private val vorschau = File(Orte.temp, "genau.mp4")
+
+    fun start() { server.executor = Executors.newCachedThreadPool { r -> Thread(r, "dienst").apply { isDaemon = true } }; server.createContext("/") { x -> try { annehmen(x) } catch (e: java.io.IOException) { } catch (e: Throwable) { protokoll("Anfrage ${x.requestURI.path}", e); runCatching { antwort(x, 500, "text/plain", "Fehler".toByteArray()) } } finally { x.close() } }; server.start() }
+    fun halt() = server.stop(0)
+
+    private fun gleich(a: String?, b: String) = a != null && java.security.MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+    private fun antwort(x: HttpExchange, code: Int, art: String, d: ByteArray, merken: Boolean = false) { kopf(x, art, merken); x.sendResponseHeaders(code, if (d.isEmpty()) -1 else d.size.toLong()); if (d.isNotEmpty()) x.responseBody.use { it.write(d) } }
+    private fun kopf(x: HttpExchange, art: String, merken: Boolean) = x.responseHeaders.apply { set("Content-Type", art); set("Cache-Control", if (merken) "private, max-age=86400" else "no-store"); set("X-Content-Type-Options", "nosniff"); set("Referrer-Policy", "no-referrer"); set("Cross-Origin-Resource-Policy", "same-origin"); set("X-Frame-Options", "DENY")
+        set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'") }
+    private fun frage(x: HttpExchange): Map<String, String> = (x.requestURI.rawQuery ?: "").split('&').filter { it.contains('=') }.associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) }
+
+    private fun annehmen(x: HttpExchange) {
+        val q = frage(x); val pfad = x.requestURI.path; val origin = x.requestHeaders.getFirst("Origin")
+        // Host prüfen: Sonst könnte eine fremde Webseite über einen umgebogenen Namen hierher greifen
+        if (x.requestHeaders.getFirst("Host") != "127.0.0.1:$port" || (origin != null && origin != "http://127.0.0.1:$port")) { antwort(x, 403, "text/plain", "Nein".toByteArray()); return }
+        if (!gleich(x.requestHeaders.getFirst("X-Piks") ?: q["g"], geheim)) { antwort(x, 403, "text/plain", "Nein".toByteArray()); return }
+        if (x.requestMethod == "POST" && pfad.startsWith("/api/")) { api(x, pfad.substring(5)); return }
+        if (x.requestMethod != "GET") { antwort(x, 405, "text/plain", ByteArray(0)); return }
+        try { when (pfad) {
+            "/" -> antwort(x, 200, "text/html; charset=utf-8", oberflaeche("ui.html").readText().replace("GEHEIM", geheim).toByteArray())
+            "/ui.css", "/ui.js", "/galerie.js", "/foto.js", "/film.js", "/tresor.js", "/schau.js" -> antwort(x, 200, if (pfad.endsWith("css")) "text/css; charset=utf-8" else "text/javascript; charset=utf-8", oberflaeche(pfad.substring(1)).let { f -> if (pfad.endsWith("css")) f.readText().replace("GEHEIM", geheim).toByteArray() else f.readBytes() })
+            "/InstrumentSans.ttf", "/Marcellus.ttf" -> antwort(x, 200, "font/ttf", File(Orte.programm, pfad.substring(1)).readBytes(), true)
+            "/strom" -> strom(x)
+            "/klein" -> antwort(x, 200, "image/jpeg", (if (q["id"]!!.startsWith("u:")) Bildchen.von(ding(q), 0) else Bilder.klein(ding(q))).readBytes(), true)
+            "/bildchen" -> antwort(x, 200, "image/jpeg", Bildchen.von(ding(q), (q["ms"]?.toLongOrNull() ?: 0).coerceAtLeast(0)).readBytes(), true)
+            "/bild" -> { val d = nah(ding(q)); val k = (q["k"]?.toIntOrNull() ?: 0).coerceIn(0, 8000); if (k == 0 && d.datei.extension.lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")) datei(x, d.datei, mime(d.datei)) else antwort(x, 200, "image/jpeg", java.io.ByteArrayOutputStream().also { Bilder.jpeg(Bilder.lesen(d.datei, k), .9f, it) }.toByteArray(), true) }
+            "/video" -> { val d = nah(ding(q)); val l = if (q["leicht"] == "1") Leicht.da(d) else null; datei(x, l ?: d.datei, if (l != null) "video/mp4" else mime(d.datei)) }
+            "/genau" -> datei(x, vorschau, "video/mp4")
+            "/ton" -> musik(x, nah(ding(q)), (q["ab"]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0), (q["lang"]?.toDoubleOrNull() ?: 0.0).coerceIn(100.0, 3_600_000.0))
+            "/tabelle" -> { val t = FilmBau.tabelle((q["f"]?.toIntOrNull() ?: 0).coerceIn(Farbe.FILTER.indices), floatArrayOf(1f, 1f, 1f))!!; val b = ByteArray(t.size * 4); for (i in t.indices) { b[i * 4] = (t[i] shr 16).toByte(); b[i * 4 + 1] = (t[i] shr 8).toByte(); b[i * 4 + 2] = t[i].toByte(); b[i * 4 + 3] = -1 }; antwort(x, 200, "application/octet-stream", b, true) }
+            "/tresor/bild" -> antwort(x, 200, "image/jpeg", TresorPc.bild(q["id"]!!, (q["k"]?.toIntOrNull() ?: 420).coerceIn(100, 4000), "http://127.0.0.1:$port/tresor/roh?id=${q["id"]}&g=$geheim"))
+            "/tresor/roh" -> TresorPc.offenFuer(q["id"]!!).use { o -> teil(x, o.laenge, TresorPc.inhalt(q["id"]!!).mime.takeIf { Regex("(image|video)/[a-z0-9.+-]+").matches(it) } ?: "application/octet-stream") { ab, n, aus -> val b = ByteArray(1 shl 16); var p = ab; var r = n; while (r > 0) { val m = o.lies(p, b, 0, minOf(r, b.size.toLong()).toInt()); if (m <= 0) break; aus.write(b, 0, m); p += m; r -= m } } }
+            else -> antwort(x, 404, "text/plain", "Nicht da".toByteArray())
+        } } catch (e: Grund) { antwort(x, 409, "text/plain; charset=utf-8", (e.message ?: "").toByteArray()) } catch (e: NullPointerException) { antwort(x, 404, "text/plain", "Nicht da".toByteArray()) }
+    }
+    private fun oberflaeche(n: String) = File(Orte.programm, "ui/$n").takeIf { it.exists() } ?: File(Orte.programm, n)
+    private fun ding(q: Map<String, String>) = Bestand.ding(q["id"] ?: "") ?: throw Grund("Diese Datei gibt es nicht mehr.")
+    private fun nah(d: Ding): Ding { if (d.fern) throw Grund("Diese Datei liegt nur in OneDrive."); return d }
+    private fun mime(f: File) = when (f.extension.lowercase()) { "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"; "gif" -> "image/gif"; "webp" -> "image/webp"; "bmp" -> "image/bmp"; "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "mp4", "m4v", "mov", "3gp" -> "video/mp4"; "mp3" -> "audio/mpeg"; "wav" -> "audio/wav"; else -> "application/octet-stream" }
+
+    /** Range-Anfragen in Häppchen: So hält ein wartendes Video keine der wenigen Verbindungen fest */
+    private fun teil(x: HttpExchange, laenge: Long, art: String, schreib: (Long, Long, OutputStream) -> Unit) {
+        val r = Regex("bytes=(\\d+)-(\\d*)").matchEntire(x.requestHeaders.getFirst("Range") ?: ""); kopf(x, art, false); x.responseHeaders.set("Accept-Ranges", "bytes")
+        if (r == null) { x.sendResponseHeaders(200, if (laenge == 0L) -1 else laenge); if (laenge > 0) x.responseBody.use { schreib(0, laenge, it) }; return }
+        val ab = r.groupValues[1].toLong(); if (ab >= laenge) { x.responseHeaders.set("Content-Range", "bytes */$laenge"); x.sendResponseHeaders(416, -1); return }
+        val bis = minOf(laenge - 1, r.groupValues[2].toLongOrNull() ?: Long.MAX_VALUE, ab + HAPPEN - 1); x.responseHeaders.set("Content-Range", "bytes $ab-$bis/$laenge"); x.sendResponseHeaders(206, bis - ab + 1); x.responseBody.use { schreib(ab, bis - ab + 1, it) }
+    }
+    private fun datei(x: HttpExchange, f: File, art: String) { if (!f.isFile) throw Grund("Diese Datei gibt es nicht mehr."); RandomAccessFile(f, "r").use { q -> teil(x, q.length(), art) { ab, n, aus -> q.seek(ab); val b = ByteArray(1 shl 17); var r = n; while (r > 0) { val m = q.read(b, 0, minOf(r, b.size.toLong()).toInt()); if (m < 0) break; aus.write(b, 0, m); r -= m } } } }
+    /** Ein Stück Musik als WAV: Das Fenster spielt es auf den Abtastwert genau, MP3-Marken wären ungenau */
+    private fun musik(x: HttpExchange, d: Ding, ab: Double, lang: Double) { val rate = if (lang <= 300_000) 48000 else 24000; val n = (lang / 1000 * rate).toLong(); kopf(x, "audio/wav", false); x.sendResponseHeaders(200, 44 + n * 4); val p = Ff.start("-ss", dez(ab / 1000, 6), "-i", d.datei.path, "-vn", "-sn", "-map", "0:a:0", *(if (Spur.von(d).mono) arrayOf("-af", Ff.MONO) else arrayOf("-ac", "2")), "-ar", "$rate", "-t", dez(lang / 1000 + .1), "-f", "s16le", "-"); p.outputStream.close()
+        try { x.responseBody.use { o -> o.write(FilmBau.wavKopf(n, rate, 2)); var rest = n * 4; val b = ByteArray(1 shl 16); p.inputStream.use { i -> while (rest > 0) { val m = i.read(b, 0, minOf(b.size.toLong(), rest).toInt()); if (m < 0) break; o.write(b, 0, m); rest -= m } }; Ff.stille(rest, o) } } finally { p.destroyForcibly() } }
+
+    /** Dauerleitung zum Fenster: meldet Fortschritt und Änderungen. Reißt sie ab, ist das Fenster zu. */
+    private fun strom(x: HttpExchange) { fenster.incrementAndGet(); letztes = System.currentTimeMillis()
+        try { kopf(x, "text/event-stream; charset=utf-8", false); x.sendResponseHeaders(200, 0); val o = x.responseBody; var alt = ""; var ping = 0L; while (!schluss) { val t = Js.text(stand()); val jetzt = System.currentTimeMillis(); if (t != alt) { o.write("data: $t\n\n".toByteArray()); o.flush(); alt = t; ping = jetzt } else if (jetzt - ping > 2500) { o.write(": da\n\n".toByteArray()); o.flush(); ping = jetzt }; Thread.sleep(150) } } finally { fenster.decrementAndGet(); letztes = System.currentTimeMillis() } }
+    private fun stand(): Map<String, Any?> = mapOf("arbeit" to Arbeit.stand(), "bestand" to Bestand.fassung, "lesen" to Bestand.stand, "tresor" to TresorPc.stand(), "leicht" to Leicht.stand, "update" to Updater.bereit?.let { mapOf("name" to it.name, "neu" to it.neu) }, "updateStand" to Updater.stand)
+
+    private fun api(x: HttpExchange, was: String) {
+        val roh = x.requestBody.readNBytes(20_000_000); val t = roh.toString(Charsets.UTF_8)
+        try {
+            val j = J(if (t.isBlank()) null else Js.lies(t)); val a = tun(was, j)
+            if (a is ByteArray) antwort(x, 200, "image/jpeg", a) else antwort(x, 200, "application/json; charset=utf-8", Js.text(a ?: mapOf("ok" to true)).toByteArray())
+        } catch (e: Grund) { antwort(x, 409, "text/plain; charset=utf-8", (e.message ?: "").toByteArray()) }
+        catch (e: java.io.IOException) { throw e }
+        catch (e: Throwable) { protokoll("Aufruf $was", e); antwort(x, 500, "text/plain; charset=utf-8", "Das hat nicht geklappt. Einzelheiten stehen im Protokoll.".toByteArray()) }
+    }
+    private fun ids(j: J) = j.a("ids").filterIsInstance<String>()
+    private fun dinge(j: J) = ids(j).mapNotNull { Bestand.nach[it] }
+    private fun ding(j: J) = Bestand.ding(j.s("id")) ?: throw Grund("Diese Datei gibt es nicht mehr.")
+    private fun arbeit(t: String, tun: ((String, Float) -> Unit, () -> Boolean) -> String): Map<String, Any?> { if (!Arbeit.start(t, tun)) throw Grund("Piks rechnet gerade noch etwas anderes. Bitte kurz warten oder dort abbrechen."); return mapOf("nr" to Arbeit.nr) }
+    private fun passwort(j: J, k: String = "passwort") = j.s(k).toCharArray()
+    private fun momente(): Map<String, List<AutoSchnitt.Moment>> = Merk.hole<Map<String, Any?>>("momente", emptyMap()).mapValues { (_, l) -> (l as? List<*> ?: emptyList<Any>()).map { J(it) }.map { AutoSchnitt.Moment(it.l("zeit"), it.i("art").coerceIn(0, 3), it.b("drop")) } }
+
+    private fun tun(was: String, j: J): Any? {
+        when (was) {
+            "start" -> return mapOf("version" to Updater.version, "ordner" to Merk.ordner().map { it.path }, "fav" to Merk.hole("fav", emptyList<String>()), "alben" to Merk.alben(), "momente" to Merk.hole<Any?>("momente", null), "einst" to Merk.hole<Any?>("einst", null), "updateAn" to Merk.hole("updateAn", true), "filmOrdner" to Merk.filme().path, "tresor" to TresorPc.stand(),
+                "filter" to Farbe.FILTER.map { it.first }, "licht" to Farbe.LICHT, "ton" to Farbe.TON, "farben" to Farbe.FARBEN, "je" to Farbe.JE, "ueber" to Wirkung.NAMEN, "effekte" to Wirkung.EFFEKTE.map { listOf(it.first, it.second) }, "fahrten" to Ausschnitt.NAMEN)
+            "bestand" -> { val o = LinkedHashMap<String, Int>(); val l = Bestand.alle(); val z = l.map { d -> listOf(d.id, d.art, d.name, o.getOrPut(d.ordner) { o.size }, d.datum, d.breite, d.hoehe, d.dauer, d.groesse, if (d.fern) 1 else 0, d.geaendert) }; return mapOf("fassung" to Bestand.fassung, "ordner" to o.keys.toList(), "l" to z, "lieder" to Bestand.lieder().map { listOf(it.id, it.name, it.dauer, if (it.fern) 1 else 0, it.ordner) }) }
+            "ding" -> return ding(j).kurz()
+            "neulesen" -> { Bestand.lesen(Merk.ordner()); return null }
+            "ordner/dazu" -> { val f = Fenster.ordnerWahl("Welchen Ordner soll Piks zeigen?") ?: return mapOf("ordner" to null); val l = Merk.ordner().map { it.path }; if (l.none { File(it).canonicalPath.equals(f.canonicalPath, true) }) { Merk.setze("ordner", l + f.path); Bestand.lesen(Merk.ordner()) }; return mapOf("ordner" to Merk.ordner().map { it.path }) }
+            "ordner/weg" -> { Merk.setze("ordner", Merk.ordner().map { it.path } - j.s("ordner")); Bestand.lesen(Merk.ordner()); return mapOf("ordner" to Merk.ordner().map { it.path }) }
+            "ordner/filme" -> { val f = Fenster.ordnerWahl("Wohin sollen fertige Filme?") ?: return mapOf("ordner" to Merk.filme().path); Merk.setze("filmOrdner", f.path); return mapOf("ordner" to f.path) }
+            "fav" -> { Merk.favorit(ids(j), j.b("an")); return null }
+            "album" -> { val n = j.s("name").trim().take(80); if (n.isEmpty()) throw Grund("Gib dem Album einen Namen."); Merk.album(n, if (j.hat("ids")) ids(j).distinct() else null); return mapOf("alben" to Merk.alben()) }
+            "album/name" -> { val a = Merk.alben(); val n = j.s("neu").trim().take(80); if (n.isEmpty()) throw Grund("Gib dem Album einen Namen."); if (n in a) throw Grund("Dieses Album gibt es schon."); val l = a[j.s("alt")] ?: throw Grund("Dieses Album gibt es nicht mehr."); Merk.album(n, l); Merk.album(j.s("alt"), null); return mapOf("alben" to Merk.alben()) }
+            "momente" -> { val m = LinkedHashMap(Merk.hole<Map<String, Any?>>("momente", emptyMap())); if (j.a("l").isEmpty()) m.remove(j.s("id")) else m[j.s("id")] = j.a("l"); Merk.setze("momente", m); return null }
+            "einst" -> { Merk.setze("einst", LinkedHashMap(Merk.hole<Map<String, Any?>>("einst", emptyMap())).also { it[j.s("k").take(40)] = j.m["v"] }); return null }
+            "zeigen" -> { Fenster.imExplorer(ding(j).datei); return null }
+            "ordnerZeigen" -> { val f = if (j.s("was") == "filme") Merk.filme().apply { mkdirs() } else Orte.daten; Fenster.imExplorer(f); return null }
+            "loeschen" -> { val l = dinge(j); val weg = ArrayList<String>(); var grund = ""; for (d in l) try { Fenster.papierkorb(d.datei); weg += d.id } catch (e: Grund) { grund = e.message ?: "" }; Bestand.weg(weg); return mapOf("weg" to weg, "grund" to grund) }
+            "holen" -> { val l = dinge(j).filter { it.fern }; return arbeit("Aus OneDrive holen") { m, ab -> val g = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; for (d in l) { d.datei.inputStream().use { i -> val b = ByteArray(1 shl 18); while (true) { if (ab()) throw InterruptedException("abgebrochen"); val k = i.read(b); if (k < 0) break; n += k; m(d.name, n.toFloat() / g) } }; Bestand.dazu(d.datei) }; if (l.size == 1) "Die Datei liegt jetzt auf dem PC." else "${l.size} Dateien liegen jetzt auf dem PC." } }
+            "leicht" -> { val d = ding(j); if (d.fern) throw Grund("Diese Datei liegt nur in OneDrive."); if (d.art != VIDEO) return mapOf("noetig" to false, "da" to false); val n = j.b("sicher") || Leicht.noetig(d); if (n) Leicht.bestellen(d, j.b("eilig")); return mapOf("noetig" to n, "da" to (Leicht.da(d) != null), "kaputt" to Leicht.misslungen(d)) }
+            "arbeit/ab" -> { Arbeit.abbrechen(); return null }
+
+            // ---------- Foto ----------
+            "foto/vorschau" -> return Foto.vorschau(nah(ding(j)), Rezept.lies(j.j("rezept")), j.b("ganz"), j.i("kante", 1500).coerceIn(300, 2600))
+            "foto/filter" -> return Foto.filterBild(nah(ding(j)), j.i("filter").coerceIn(Farbe.FILTER.indices))
+            "foto/sichern" -> { val d = nah(ding(j)); val n = Foto.sichern(d, Rezept.lies(j.j("rezept"))); return n.kurz() }
+            "foto/viele" -> { val l = dinge(j).filter { it.art == BILD && !it.fern }; if (l.isEmpty()) throw Grund("Wähle Fotos aus."); val r = Rezept(farbe = Rezept.farbe(j.j("farbe"))); return arbeit("Farben auf Fotos anwenden") { m, ab -> val neu = ArrayList<String>(); l.forEachIndexed { i, d -> if (ab()) throw InterruptedException("abgebrochen"); m("Foto ${i + 1} von ${l.size}", i / l.size.toFloat()); neu += Foto.sichern(d, r).id }; Arbeit.neu = neu; if (neu.size == 1) "Ein neues Foto ist gespeichert." else "${neu.size} neue Fotos sind gespeichert." } }
+
+            // ---------- Film ----------
+            "film/ansicht" -> { val p = Plan.lies(j); return mapOf("fehlt" to (j.a("l").size - p.l.size), "ansicht" to p.ansicht(), "dinge" to p.l.map { it.d }.distinctBy { it.id }.map { it.kurz() }) }
+            "film/auto" -> { val p = Plan.lies(j.j("plan")); val l = dinge(j).filter { it.art != AUDIO && !it.fern }; return arbeit("Autoschnitt") { m, ab -> Auto.schneiden(p, l, j.i("stil", 1).coerceIn(0, 2), j.d("sekunden", 30.0).coerceIn(4.0, 1200.0), j.i("schnitte").coerceIn(0, 119), j.i("zeitlupe", 1).coerceIn(0, 2), j.b("drop", true), j.l("saat", 1), if (j.b("momente", true)) momente() else emptyMap(), m, ab); Arbeit.daten = p.json(); "Der Film ist geschnitten." } }
+            "film/passend" -> { val p = Plan.lies(j.j("plan")); Auto.passend(p, j.i("stil", 1).coerceIn(0, 2), j.l("saat", 1)); return p.json() }
+            "film/umkehr" -> { val d = nah(ding(j)); val h = Bestand.nach[Umkehr.herkunft(d.id)] ?: throw Grund("Die Aufnahme gibt es nicht mehr."); return arbeit(if (j.i("art") == Umkehr.BUMERANG) "Bumerang" else "Rückwärts") { m, ab -> Arbeit.daten = Umkehr.machen(h, j.l("von").coerceIn(0, h.dauer), j.l("bis").coerceIn(0, h.dauer), j.i("art").coerceIn(1, 2), m, ab).kurz(); "Fertig" } }
+            "film/genau" -> { val p = Plan.lies(j.j("plan")); return arbeit("Genaue Vorschau") { m, ab -> Umkehr.sicherstellen(p, m, ab); FilmBau.schreiben(p, vorschau, 960, false, false, ab) { t, a -> m(t, a) }; Arbeit.daten = mapOf("genau" to true); "Die Vorschau ist fertig." } }
+            "film/sichern" -> { val p = Plan.lies(j.j("plan")); val kante = j.i("kante", 1920).coerceIn(640, 3840); val fps = if (j.i("fps", 30) == 60) 60 else 30; val stamm = j.s("name").replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trimEnd('.').ifEmpty { "Film " + java.time.LocalDate.now() }.take(100)
+                return arbeit("Film speichern") { m, ab -> Umkehr.sicherstellen(p, m, ab); val o = Merk.filme(); if (!o.isDirectory && !o.mkdirs()) throw Grund("Der Ordner für Filme lässt sich nicht anlegen. Wähle in den Einstellungen einen anderen."); val z = Foto.frei(o, stamm, "mp4"); val t0 = System.currentTimeMillis(); FilmBau.schreiben(p, z, kante, j.b("klein"), true, ab, fps) { t, a -> m(t, a) }; protokoll("Film gerechnet in ${(System.currentTimeMillis() - t0) / 1000} s"); Arbeit.neu = listOf(Bestand.dazu(z).id); "„${z.name}“ ist gespeichert." } }
+            "lied" -> { val d = nah(ding(j)); val h = Lied.hoeren(d); return mapOf("bpm" to h.takt?.bpm, "drops" to h.drops.map { h.takt!!.zeit(it) * 1000 }, "welle" to Lied.welle(d, j.i("n", 600).coerceIn(50, 4000)).map { Math.round(it * 1000) / 1000.0 }, "dauer" to d.dauer) }
+            "entwurf/liste" -> return Entwuerfe.liste()
+            "entwurf/lesen" -> return Entwuerfe.lesen(j.s("name"))
+            "entwurf/sichern" -> { Entwuerfe.sichern(j.s("name"), j.s("titel").take(100), j.m["plan"]); return null }
+            "entwurf/weg" -> { Entwuerfe.weg(j.s("name")); return null }
+
+            // ---------- Tresor ----------
+            "tresor/anlegen" -> { val p = passwort(j); try { TresorPc.anlegen(p) } finally { p.fill('0') }; return TresorPc.stand() }
+            "tresor/auf" -> { val p = passwort(j); try { TresorPc.oeffnen(p, j.s("ort").takeIf { it.isNotEmpty() }?.let { o -> (TresorPc.sicherungen() + listOfNotNull(gewaehlt)).firstOrNull { it.path == o } ?: throw Grund("Diese Sicherung gibt es nicht mehr.") }) } finally { p.fill('0') }; return TresorPc.stand() }
+            "tresor/zu" -> { TresorPc.zu(); return TresorPc.stand() }
+            "tresor/wach" -> { TresorPc.genutzt(); return null }
+            "tresor/passwort" -> { val p = passwort(j, "alt"); val n = passwort(j, "neu"); try { TresorPc.neuesPasswort(p, n) } finally { p.fill('0'); n.fill('0') }; return null }
+            "tresor/liste" -> return TresorPc.liste().map { mapOf("id" to it.id, "a" to it.art, "n" to it.name, "d" to it.datum, "b" to it.breite, "h" to it.hoehe, "l" to it.dauer, "g" to it.groesse) }
+            "tresor/sicherungen" -> return (TresorPc.sicherungen() + listOfNotNull(gewaehlt)).distinct().map { TresorPc.beschreiben(it) }
+            "tresor/waehlen" -> { val f = Fenster.ordnerWahl("Wo liegt die Sicherung des Tresors?") ?: return mapOf("ok" to false); val z = if (TresorPc.istSicherung(f)) f else f.listFiles { x -> x.isDirectory }?.firstOrNull { TresorPc.istSicherung(it) } ?: throw Grund("In diesem Ordner liegt keine Sicherung des Tresors."); gewaehlt = z; return TresorPc.beschreiben(z) }
+            "tresor/hinein" -> { val l = dinge(j); if (!TresorPc.offen) throw Grund("Der Tresor ist zu."); return arbeit("In den Tresor legen") { m, ab -> TresorPc.hinein(l, m, ab) } }
+            "tresor/heraus" -> { val l = ids(j); val z = Fenster.ordnerWahl("Wohin sollen die Dateien?") ?: return mapOf("nr" to 0); return arbeit("Aus dem Tresor holen") { m, ab -> val n = TresorPc.heraus(l, z, m, ab); Arbeit.neu = n.map { it.id }; "${n.size} von ${l.size} Dateien liegen jetzt in „${z.name}“." } }
+            "tresor/loeschen" -> { TresorPc.loeschen(ids(j)); return null }
+
+            // ---------- Update ----------
+            "update/an" -> { Merk.setze("updateAn", j.b("an")); return null }
+            "update/suchen" -> { val f = try { Updater.suchen() } catch (e: Throwable) { protokoll("Update: ${e.message}"); throw Grund("Piks konnte nicht nachsehen. Bist du mit dem Internet verbunden?") }; if (f != null && f.name != Updater.bereit?.name) Thread({ runCatching { Updater.laden(f) }.onFailure { protokoll("Update: ${it.message}") } }, "laden").start(); return mapOf("neu" to f?.name) }
+            "update/jetzt" -> { if (Arbeit.laeuft) throw Grund("Piks rechnet gerade noch. Installiere das Update danach."); if (Updater.bereit == null || !Updater.installieren(true)) throw Grund("Das Update ist noch nicht fertig geladen."); eingespielt = true; schluss = true; return null }
+            "fenster" -> { Fenster.oeffnen(adresse); return null }
+            else -> throw Grund("Das kennt Piks nicht.")
+        }
+    }
+    private var gewaehlt: File? = null; @Volatile var eingespielt = false
+    companion object { const val HAPPEN = 3L shl 20 }
+}
+
+/** Angefangene Filme, jeder eine kleine Datei */
+object Entwuerfe {
+    private val ordner = File(Orte.daten, "filme").apply { mkdirs() }; private fun f(n: String): File { if (!Regex("[a-z0-9]{4,40}").matches(n)) throw Grund("Diesen Film gibt es nicht."); return File(ordner, "$n.json") }
+    fun liste() = (ordner.listFiles { x -> x.name.endsWith(".json") } ?: emptyArray()).sortedByDescending { it.lastModified() }.mapNotNull { x -> runCatching { val j = J(Js.lies(x.readText())); val p = j.j("plan"); mapOf("name" to x.nameWithoutExtension, "titel" to j.s("titel"), "zeit" to x.lastModified(), "stuecke" to p.a("l").size, "bild" to p.a("l").firstOrNull()?.let { J(it).s("id") }) }.getOrNull() }
+    fun lesen(n: String): Any? = Js.lies(f(n).readText())
+    @Synchronized fun sichern(n: String, titel: String, plan: Any?) = f(n).sicherSchreiben(Js.text(mapOf("titel" to titel, "plan" to plan)))
+    fun weg(n: String) { f(n).delete() }
+}

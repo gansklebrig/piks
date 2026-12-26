@@ -37,3 +37,13 @@
 - Sicherheit: Fremde Adressen nur über `ausUri` (kein `file:` in den eigenen Ordner); Update nur mit SHA-256 UND gleicher Signatur; Statistik-Versand von ML Kit ist im Manifest entfernt; GitHub-Actions auf feste Stände genagelt, Schreibrecht nur für Test und Release.
 - `tools/erlaubnis-pruefen.py` läuft vor dem Bau: keine Installations-Berechtigung, kein „alle Dateien“, kein Schlüssel im Repo.
 - Lokal: kein SDK; Typprüfung mit Kotlin-Compiler (GitHub-Release) gegen `android.jar` aus `Sable/android-platforms` und Attrappen für ML Kit/TFLite/R.
+
+## PC-Programm (Ordner `pc/`, Windows)
+
+- Kotlin/JVM ohne Fremdbibliotheken, Paket `de.gansklebrig.piks.pc`. Mitübersetzt werden die reinen Rechendateien der Handy-App (Farbe, Takt, AutoSchnitt, Wirkung, Rampe, Stelle, Felder, Safe, Abgleich, Fuellen, Ruhe, Zauber, QuickXor, Drehung, FilmRechnung): nie kopieren, nie nur für den PC ändern.
+- `Haupt` Start und Ende · `Dienst` Webdienst auf 127.0.0.1 mit Geheimwort (alle Aufrufe der Oberfläche), `Entwuerfe` · `Grund` JSON, Orte, `Ff` (ffmpeg), `Arbeit` (eine lange Arbeit) · `Bestand` Ordner, Vorschaubilder, EXIF, `Merk` · `Foto` `Rezept` · `Film` `Plan`/`Stueck`/`Lied`/`Auto` (einziger Aufruf von `AutoSchnitt.machen` in `Auto.schneiden`) · `FilmBau` Ton mischen, `Maler`, Kodieren, `Umkehr` · `Leicht` leichte Fassungen für die Vorschau · `TresorPc` · `Fenster` Edge, Ordnerdialog, Papierkorb · `Updater` · `Selbsttest`.
+- Oberfläche: `pc/ui.html` und `pc/ui/*.js`, `pc/ui/ui.css`, ohne Fremdbibliotheken. Im Programmordner liegen neben `piks.jar`: `ui/` (alle Dateien der Oberfläche), `InstrumentSans.ttf`, `Marcellus.ttf`, `ffmpeg/`, `version.txt`.
+- `Plan.grenzen()` ist die eine Quelle aller Schnittzeiten; die Vorschau bekommt Übergänge, Rampen und Fahrten fertig gerechnet (`Plan.ansicht()`). `Maler.nach` rechnet dasselbe wie `NACH_PUNKT` am Handy und der Shader in `schau.js`.
+- Kotlin-Falle: lokale Funktionen `fun f() = …;` gehen nicht in einer Zeile mit weiteren Anweisungen, dort `{ return … }` schreiben.
+- Prüfen: `java -Dpiks.daten=<leer> -cp piks.jar de.gansklebrig.piks.pc.HauptKt --selbsttest <ordner>` (unter Linux mit `LC_ALL=C.UTF-8`), Bericht `selbsttest.txt`. Oberfläche: `--kein-fenster --port 8765 --geheim test`.
+- Regeln: nur Papierkorb, nie endgültig löschen · Dateien, die nur in OneDrive liegen, nie ungefragt lesen · Original nie überschreiben · Tresor nur im Arbeitsspeicher entschlüsseln · nie ein „latest“-Release für den PC (`make_latest: false`), sonst sieht das Handy es als Update.

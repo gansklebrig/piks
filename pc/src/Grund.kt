@@ -1,0 +1,75 @@
+package de.gansklebrig.piks.pc
+
+import java.io.File
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
+// ---------- JSON, so viel wie nötig ----------
+object Js {
+    fun text(o: Any?): String = StringBuilder().also { rein(it, o) }.toString()
+    private fun rein(s: StringBuilder, o: Any?) { when (o) { null -> s.append("null"); is String -> wort(s, o); is Boolean -> s.append(o); is Double -> s.append(if (o.isFinite()) o else 0); is Float -> s.append(if (o.isFinite()) o else 0); is Number -> s.append(o)
+        is Map<*, *> -> { s.append('{'); var e = true; for ((k, v) in o) { if (!e) s.append(','); e = false; wort(s, k.toString()); s.append(':'); rein(s, v) }; s.append('}') }
+        is Iterable<*> -> { s.append('['); var e = true; for (v in o) { if (!e) s.append(','); e = false; rein(s, v) }; s.append(']') }
+        is Array<*> -> rein(s, o.asList()); is DoubleArray -> rein(s, o.asList()); is LongArray -> rein(s, o.asList()); is IntArray -> rein(s, o.asList()); is FloatArray -> rein(s, o.asList()); else -> wort(s, o.toString()) } }
+    private fun wort(s: StringBuilder, w: String) { s.append('"'); for (c in w) when { c == '"' -> s.append("\\\""); c == '\\' -> s.append("\\\\"); c == '\n' -> s.append("\\n"); c < ' ' || c == '\u2028' || c == '\u2029' || c == '<' -> s.append("\\u%04x".format(c.code)); else -> s.append(c) }; s.append('"') }
+    fun lies(t: String): Any? = Leser(t).ganz()
+    private class Leser(val t: String) { var i = 0
+        fun ganz(): Any? { val v = wert(0); leer(); if (i < t.length) fehler(); return v }
+        private fun fehler(): Nothing = throw IllegalArgumentException("JSON bei $i"); private fun leer() { while (i < t.length && t[i] <= ' ') i++ }
+        private fun wert(tief: Int): Any? { if (tief > 60) fehler(); leer(); if (i >= t.length) fehler(); return when (val c = t[i]) {
+            '{' -> { i++; val m = LinkedHashMap<String, Any?>(); leer(); if (t.getOrNull(i) == '}') { i++; return m }; while (true) { leer(); val k = str(); leer(); if (t.getOrNull(i++) != ':') fehler(); m[k] = wert(tief + 1); leer(); when (t.getOrNull(i++)) { ',' -> {}; '}' -> return m; else -> fehler() } }; @Suppress("UNREACHABLE_CODE") m }
+            '[' -> { i++; val l = ArrayList<Any?>(); leer(); if (t.getOrNull(i) == ']') { i++; return l }; while (true) { l += wert(tief + 1); leer(); when (t.getOrNull(i++)) { ',' -> {}; ']' -> return l; else -> fehler() } }; @Suppress("UNREACHABLE_CODE") l }
+            '"' -> str(); 't' -> fest("true", true); 'f' -> fest("false", false); 'n' -> fest("null", null)
+            else -> { val a = i; while (i < t.length && (t[i].isDigit() || t[i] in "+-.eE")) i++; if (a == i) fehler(); val z = t.substring(a, i); c.let { }; z.toLongOrNull() ?: z.toDoubleOrNull() ?: fehler() } } }
+        private fun fest(w: String, v: Any?): Any? { if (!t.startsWith(w, i)) fehler(); i += w.length; return v }
+        private fun str(): String { if (t.getOrNull(i++) != '"') fehler(); val s = StringBuilder(); while (true) { val c = t.getOrNull(i++) ?: fehler(); if (c == '"') return s.toString(); if (c != '\\') { s.append(c); continue }; when (val d = t.getOrNull(i++)) { 'n' -> s.append('\n'); 't' -> s.append('\t'); 'r' -> s.append('\r'); 'b' -> s.append('\b'); 'f' -> s.append('\u000c'); 'u' -> { s.append(t.substring(i, i + 4).toInt(16).toChar()); i += 4 }; '"', '\\', '/' -> s.append(d); else -> fehler() } } } }
+}
+/** Bequemer Zugriff auf gelesenes JSON */
+@Suppress("UNCHECKED_CAST") class J(o: Any?) { val m = o as? Map<String, Any?> ?: emptyMap()
+    fun s(k: String, d: String = "") = m[k] as? String ?: d; fun l(k: String, d: Long = 0) = (m[k] as? Number)?.toLong() ?: d; fun i(k: String, d: Int = 0) = (m[k] as? Number)?.toInt() ?: d; fun f(k: String, d: Float = 0f) = (m[k] as? Number)?.toFloat() ?: d; fun d(k: String, d: Double = 0.0) = (m[k] as? Number)?.toDouble() ?: d; fun b(k: String, d: Boolean = false) = m[k] as? Boolean ?: d
+    fun j(k: String) = J(m[k]); fun a(k: String): List<Any?> = m[k] as? List<Any?> ?: emptyList(); fun hat(k: String) = m[k] != null }
+
+/** Verständliche Meldung für den Nutzer */
+class Grund(s: String) : Exception(s)
+
+val windows = System.getProperty("os.name").startsWith("Windows")
+object Orte {
+    val daten: File = File(System.getProperty("piks.daten") ?: ((System.getenv("LOCALAPPDATA") ?: (System.getProperty("user.home") + "/.local/share")) + File.separator + "Piks")).apply { mkdirs() }
+    val klein = File(daten, "klein").apply { mkdirs() }; val bildchen = File(daten, "bildchen").apply { mkdirs() }; val temp = File(daten, "temp").apply { mkdirs() }; val tresor = File(daten, "tresor").apply { mkdirs() }
+    /** Programmordner: hier liegen ffmpeg und die Oberfläche */
+    val programm: File = System.getProperty("piks.programm")?.let { File(it) } ?: File(Orte::class.java.protectionDomain.codeSource.location.toURI()).parentFile
+}
+/** Erst vollständig daneben schreiben, dann tauschen: Bei einem Absturz bleibt der alte Stand heil */
+fun File.sicherSchreiben(t: String) { val n = File(parentFile, "$name.neu"); n.writeText(t); Files.move(n.toPath(), toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) }
+fun protokoll(s: String, e: Throwable? = null) = synchronized(Orte) { runCatching { val f = File(Orte.daten, "protokoll.txt"); if (f.length() > 1_000_000) f.delete(); f.appendText("${java.time.LocalDateTime.now().withNano(0)} $s${if (e != null) ": " + e.stackTraceToString().take(1500) else ""}\n") } }
+
+/** ffmpeg und ffprobe */
+object Ff {
+    private fun pfad(n: String): String { val f = File(Orte.programm, "ffmpeg/$n" + if (windows) ".exe" else ""); return if (f.exists()) f.path else n }
+    val ffmpeg by lazy { pfad("ffmpeg") }; val ffprobe by lazy { pfad("ffprobe") }
+    private val laufend = java.util.Collections.synchronizedSet(HashSet<Process>())
+    init { Runtime.getRuntime().addShutdownHook(Thread { synchronized(laufend) { laufend.toList() }.forEach { it.destroyForcibly() } }) }
+    fun merken(p: Process) { laufend += p; p.onExit().thenRun { laufend -= p } }
+    fun start(vararg a: String, fehlerNach: File? = null): Process { val b = ProcessBuilder(listOf(ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin") + a); b.redirectError(if (fehlerNach != null) ProcessBuilder.Redirect.to(fehlerNach) else ProcessBuilder.Redirect.DISCARD); val p = b.start(); merken(p); return p }
+    /** Läuft bis zum Ende; wirft bei Fehlern */
+    fun lauf(vararg a: String, ab: () -> Boolean = { false }) { val f = File.createTempFile("ffm", ".txt", Orte.temp); try { val p = start(*a, fehlerNach = f); p.outputStream.close(); while (!p.waitFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)) if (ab()) { p.destroyForcibly().waitFor(); throw InterruptedException("abgebrochen") }; if (p.exitValue() != 0) throw IllegalStateException("ffmpeg: " + f.readText().take(800)) } finally { f.delete() } }
+    fun probe(f: File): J { val p = ProcessBuilder(ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", f.path).redirectError(ProcessBuilder.Redirect.DISCARD).start(); laufend += p; val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8); if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly(); laufend -= p; return J(runCatching { Js.lies(t) }.getOrNull()) }
+    /** Einkanalton auf beide Seiten in voller Stärke; „-ac 2“ machte ihn 3 dB leiser */
+    const val MONO = "pan=stereo|c0=c0|c1=c0"
+    /** Ton als 48 kHz Stereo, 16 Bit; genau [n] Abtastpaare, Fehlendes ist still */
+    fun ton(f: File, vonUs: Long, n: Long, aus: java.io.OutputStream, ab: () -> Boolean, mono: Boolean = false) { val p = start("-ss", "%.6f".format(java.util.Locale.US, vonUs / 1e6), "-i", f.path, "-vn", "-sn", "-map", "0:a:0", *(if (mono) arrayOf("-af", MONO) else arrayOf("-ac", "2")), "-ar", "48000", "-t", "%.6f".format(java.util.Locale.US, n / 48000.0 + .1), "-f", "s16le", "-"); p.outputStream.close()
+        try { var rest = n * 4; val b = ByteArray(1 shl 16); p.inputStream.use { i -> while (rest > 0) { if (ab()) throw InterruptedException("abgebrochen"); val m = i.read(b, 0, minOf(b.size.toLong(), rest).toInt()); if (m < 0) break; aus.write(b, 0, m); rest -= m } }; stille(rest, aus) } finally { p.destroyForcibly() } }
+    fun stille(byte: Long, aus: java.io.OutputStream) { var r = byte; val b = ByteArray(1 shl 14); while (r > 0) { val m = minOf(r, b.size.toLong()).toInt(); aus.write(b, 0, m); r -= m } }
+}
+fun InputStream.voll(b: ByteArray, n: Int = b.size): Boolean { var k = 0; while (k < n) { val m = read(b, k, n - k); if (m < 0) return false; k += m }; return true }
+
+/** Eine lange Arbeit im Hintergrund mit Fortschritt; es läuft immer nur eine */
+object Arbeit {
+    @Volatile var titel = ""; @Volatile var text = ""; @Volatile var anteil = -1f; @Volatile var laeuft = false; @Volatile private var halt = false; @Volatile var ergebnis = ""; @Volatile var fehler = ""; @Volatile var nr = 0; @Volatile var neu: List<String> = emptyList(); /** Ergebnis für die Oberfläche, etwa ein neuer Schnitt */ @Volatile var daten: Any? = null
+    fun abbrechen() { halt = true }
+    @Synchronized fun start(t: String, tun: ((String, Float) -> Unit, () -> Boolean) -> String): Boolean { if (laeuft) return false; laeuft = true; halt = false; titel = t; text = ""; anteil = -1f; ergebnis = ""; fehler = ""; neu = emptyList(); daten = null; nr++
+        Thread({ try { ergebnis = tun({ s, a -> text = s; anteil = a }, { halt }) } catch (e: InterruptedException) { ergebnis = "Abgebrochen" } catch (e: Grund) { fehler = e.message ?: "" } catch (e: Throwable) { protokoll(t, e); fehler = "Das hat nicht geklappt. Einzelheiten stehen im Protokoll." } finally { laeuft = false } }, "arbeit").start(); return true }
+    fun stand() = mapOf("titel" to titel, "text" to text, "anteil" to anteil, "laeuft" to laeuft, "ergebnis" to ergebnis, "fehler" to fehler, "nr" to nr, "neu" to neu, "daten" to if (laeuft) null else daten)
+}
