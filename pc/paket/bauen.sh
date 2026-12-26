@@ -3,7 +3,7 @@
 #   pc/paket/bauen.sh jar              nur übersetzen
 #   pc/paket/bauen.sh ordner 1.0.7     dazu ffmpeg, Oberfläche, Lizenzen und Java-Laufzeit zusammenstellen
 #   pc/paket/bauen.sh msi 1.0.7        dazu das Installationspaket und version-pc.json
-# Ergebnis: pc/paket/build/. Alles Heruntergeladene hat hier eine feste Prüfsumme. Braucht JDK 21, curl, unzip.
+# Ergebnis: pc/paket/build/. Alles Heruntergeladene hat hier eine feste Prüfsumme. Braucht JDK 21, curl und Python.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 WAS=${1:-jar}; V=${2:-0.0.0}; P=pc/paket; B=$P/build; L=$B/laden; Q=app/src/main/java/de/gansklebrig/piks
@@ -25,9 +25,11 @@ hole() { # Adresse Summe Datei
   echo "$2 *$3" | sha256sum -c --status - || { echo "Prüfsumme stimmt nicht: $1 ($(sha256sum "$3" | cut -c1-64))"; rm -f "$3"; exit 1; }
 }
 
+auspacken() { local z="$PWD/$1"; mkdir -p "$2"; (cd "$2" && jar xf "$([ $WIN = ja ] && cygpath -m "$z" || echo "$z")"); }   # „jar“ gibt es überall, „unzip“ unter Windows nicht
+
 # ---- Übersetzen ----
 hole "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN/kotlin-compiler-$KOTLIN.zip" $KOTLIN_SHA "$L/kotlin.zip"
-[ -d "$B/kotlin-$KOTLIN" ] || { rm -rf "$B/k.neu"; unzip -q "$L/kotlin.zip" -d "$B/k.neu"; mv "$B/k.neu" "$B/kotlin-$KOTLIN"; }
+[ -d "$B/kotlin-$KOTLIN" ] || { rm -rf "$B/k.neu"; auspacken "$L/kotlin.zip" "$B/k.neu"; mv "$B/k.neu" "$B/kotlin-$KOTLIN"; }
 KL=$B/kotlin-$KOTLIN/kotlinc/lib
 # Die reinen Rechendateien der Handy-App werden direkt mit übersetzt, nie kopiert
 RECHNUNG=""; for f in $(grep -v '^#' $P/rechendateien.txt | tr -d '\r'); do RECHNUNG="$RECHNUNG $Q/$f.kt"; done
@@ -41,7 +43,7 @@ A=$B/app; rm -rf "$A"; mkdir -p "$A/ffmpeg" "$A/lizenzen"
 cp "$B/piks.jar" "$A/"; cp -r pc/ui "$A/ui"; cp pc/ui.html "$A/ui/"; printf '%s\n' "$V" > "$A/version.txt"
 cp app/src/main/assets/schrift/InstrumentSans.ttf app/src/main/assets/schrift/Marcellus.ttf "$A/"
 hole "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FF_TAG/$FF.zip" $FF_SHA "$L/ffmpeg.zip"
-rm -rf "$B/ff"; unzip -q "$L/ffmpeg.zip" -d "$B/ff"
+rm -rf "$B/ff"; auspacken "$L/ffmpeg.zip" "$B/ff"
 cp "$B/ff/$FF/bin/"{ffmpeg.exe,ffprobe.exe,*.dll} "$A/ffmpeg/"; cp "$B/ff/$FF/LICENSE.txt" "$A/lizenzen/FFmpeg-GPL.txt"
 sed -e "s/@FASSUNG@/$FF/" -e "s/@TAG@/$FF_TAG/" $P/LIZENZEN.txt > "$A/lizenzen/LIESMICH.txt"
 cp "$B/kotlin-$KOTLIN/kotlinc/license/LICENSE.txt" "$A/lizenzen/Kotlin-Apache.txt" 2>/dev/null || cp "$B/kotlin-$KOTLIN/kotlinc/license/LICENSE" "$A/lizenzen/Kotlin-Apache.txt"
@@ -53,7 +55,7 @@ jlink --add-modules java.base,java.desktop,java.management,jdk.httpserver,jdk.cr
 # ---- Installationspaket ----
 [ $WIN = ja ] || { echo "Das Installationspaket lässt sich nur unter Windows bauen"; exit 1; }
 hole https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip $WIX_SHA "$L/wix.zip"
-[ -d "$B/wix" ] || { rm -rf "$B/w.neu"; unzip -q "$L/wix.zip" -d "$B/w.neu"; mv "$B/w.neu" "$B/wix"; }
+[ -d "$B/wix" ] || { rm -rf "$B/w.neu"; auspacken "$L/wix.zip" "$B/w.neu"; mv "$B/w.neu" "$B/wix"; }
 export PATH="$PWD/$B/wix:$PATH"
 # Die Vorlage aus dem JDK mit zwei Änderungen: Die alte Fassung wird erst innerhalb der Installation entfernt. Bricht sie ab,
 # stellt Windows die alte wieder her (sonst wäre Piks dann ganz weg). „amus“: jede Datei wird neu geschrieben.
@@ -71,7 +73,7 @@ JAVA_TOOL_OPTIONS="-Duser.language=de -Duser.country=DE" MSYS2_ARG_CONV_EXCL='*'
   --win-per-user-install --win-upgrade-uuid 6f1c7c0e-52b5-4d1b-9a55-0f3f0c1f7a52 --install-dir 'Programs\Piks' --win-menu --win-menu-group Piks --win-shortcut --dest "$B/msi" --verbose > "$B/jpackage.txt" 2>&1 || { tail -60 "$B/jpackage.txt"; exit 1; }
 M=$B/msi/Piks-$V.msi; [ -f "$M" ] || { ls "$B/msi"; exit 1; }
 S=$(sha256sum "$M" | cut -d' ' -f1); G=$(stat -c %s "$M")
-python - "$V" "$S" "$G" $P/NEU.txt "$B/msi/version-pc.json" <<'PY'
+"$(command -v python || command -v python3)" - "$V" "$S" "$G" $P/NEU.txt "$B/msi/version-pc.json" <<'PY'
 import json, sys
 v, s, g, neu, ziel = sys.argv[1:]
 json.dump({"version": v, "notes": open(neu, encoding="utf-8").read().strip()[:900], "size": int(g), "sha256": s,

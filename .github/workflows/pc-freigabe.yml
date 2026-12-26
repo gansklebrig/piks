@@ -1,0 +1,78 @@
+name: Piks für Windows veröffentlichen
+
+# Nur von Hand. Veröffentlicht genau das Paket eines bestandenen Laufs von „Piks für Windows“, gebaut wird hier nichts neu.
+# Damit GitHub den Startknopf anbietet, muss diese Datei auch auf main liegen.
+on:
+  workflow_dispatch:
+    inputs:
+      lauf:
+        description: 'Kennung des bestandenen Laufs (Zahl am Ende seiner Adresse, …/actions/runs/…)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-freigabe
+  cancel-in-progress: false
+
+jobs:
+  freigabe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # Releases anlegen
+      actions: read     # Paket des anderen Laufs holen
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      LAUF: ${{ inputs.lauf }}
+    steps:
+      - name: Lauf prüfen
+        id: lauf
+        run: |
+          [[ $LAUF =~ ^[0-9]{5,20}$ ]] || { echo "::error::Das ist keine Kennung"; exit 1; }
+          gh api "repos/$GH_REPO/actions/runs/$LAUF" > lauf.json
+          jq -e '.path == ".github/workflows/pc.yml" and .conclusion == "success" and .event == "push" and .head_branch == "pc"' lauf.json > /dev/null || { echo "::error::Nur bestandene Läufe von pc.yml auf dem Zweig pc: $(jq -c '[.path,.conclusion,.event,.head_branch]' lauf.json)"; exit 1; }
+          echo "sha=$(jq -r .head_sha lauf.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
+        with:
+          name: piks-pc
+          path: paket
+          run-id: ${{ inputs.lauf }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Paket prüfen
+        id: paket
+        run: |
+          cd paket; V=$(jq -r .version version-pc.json)
+          [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Fassung $V"; exit 1; }
+          [ "$(ls ./*.msi | wc -l)" = 1 ] && [ -f "Piks-$V.msi" ]
+          echo "$(jq -r .sha256 version-pc.json) *Piks-$V.msi" | sha256sum -c -
+          [ "$(stat -c %s "Piks-$V.msi")" = "$(jq -r .size version-pc.json)" ]
+          [ "$(jq -r .msi version-pc.json)" = "https://github.com/$GH_REPO/releases/download/pc-v$V/Piks-$V.msi" ]
+          # Nie eine ältere Fassung über eine neuere legen
+          if gh release download pc-aktuell -p version-pc.json -D ../da 2>/dev/null; then
+            D=$(jq -r .version ../da/version-pc.json); [ "$(printf '%s\n' "$D" "$V" | sort -V | tail -1)" = "$V" ] || { echo "::error::Veröffentlicht ist schon $D"; exit 1; }
+          fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"; jq -r .notes version-pc.json > ../neu.txt
+          printf '\n\nZum Installieren **Piks-%s.msi** herunterladen und öffnen. Das Programm ist nicht signiert, Windows warnt deshalb: „Weitere Informationen“, dann „Trotzdem ausführen“.\n\nSHA-256: `%s`\n' "$V" "$(jq -r .sha256 version-pc.json)" >> ../neu.txt
+      # Die Handy-App liest „latest“. Dieses Release darf es deshalb nie werden, und am Ende wird das nachgesehen.
+      - name: Veröffentlichen
+        env:
+          V: ${{ steps.paket.outputs.v }}
+          SHA: ${{ steps.lauf.outputs.sha }}
+        run: |
+          latest() { gh api "repos/$GH_REPO/releases/latest" --jq .tag_name; }
+          VORHER=$(latest)
+          anlegen() { # Tag, Name, Textdatei
+            gh release view "$1" > /dev/null 2>&1 || jq -n --arg t "$1" --arg n "$2" --rawfile b "$3" --arg s "$SHA" '{tag_name:$t,name:$n,body:$b,target_commitish:$s,make_latest:"false"}' | gh api -X POST "repos/$GH_REPO/releases" --input - > /dev/null
+          }
+          anlegen "pc-v$V" "Piks für Windows $V" neu.txt
+          gh release upload "pc-v$V" "paket/Piks-$V.msi" --clobber
+          # Erst wenn das Paket wirklich abrufbar und heil ist, erfahren die Programme davon
+          curl -fsSL --retry 5 --retry-all-errors -o probe.msi "https://github.com/$GH_REPO/releases/download/pc-v$V/Piks-$V.msi"; cmp probe.msi "paket/Piks-$V.msi"
+          echo "Hier sieht Piks für Windows nach, ob es etwas Neues gibt. Zum Installieren das neueste Release „Piks für Windows“ nehmen." > aktuell.txt
+          anlegen pc-aktuell "Piks für Windows, Update-Ablage" aktuell.txt
+          gh release upload pc-aktuell paket/version-pc.json --clobber
+          NACHHER=$(latest); [ "$VORHER" = "$NACHHER" ] || { echo "::error::„latest“ ist jetzt $NACHHER statt $VORHER. Sofort zurückstellen, sonst sieht die Handy-App ein falsches Update!"; exit 1; }
+          echo "Veröffentlicht: Piks für Windows $V. „latest“ ist weiter $NACHHER." >> "$GITHUB_STEP_SUMMARY"
