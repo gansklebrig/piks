@@ -68,7 +68,7 @@ sed -e 's#<RemoveExistingProducts Before="CostInitialize" */>#<RemoveExistingPro
 grep -n 'RemoveExistingProducts\|REINSTALLMODE' "$B/res/main.wxs"
 rm -rf "$B/msi" "$B/t"; mkdir -p "$B/msi"
 # Programm nach %LOCALAPPDATA%\Piks-Programm. Nie nach %LOCALAPPDATA%\Piks (Vorgabe von jpackage!): Dort liegen Tresor und Entwürfe, und Deinstallieren leert den Programmordner.
-JAVA_TOOL_OPTIONS="-Duser.language=de -Duser.country=DE" MSYS2_ARG_CONV_EXCL='*' jpackage --type msi --name Piks --app-version "$V" --vendor gansklebrig --description "Bilder ansehen, Filme schneiden" \
+JAVA_TOOL_OPTIONS="-Duser.language=de -Duser.country=DE" MSYS2_ARG_CONV_EXCL='*' jpackage --type msi --name Piks --java-options -XX:MaxRAMPercentage=50 --app-version "$V" --vendor gansklebrig --description "Bilder ansehen, Filme schneiden" \
   --input "$A" --main-jar piks.jar --main-class de.gansklebrig.piks.pc.HauptKt --runtime-image "$B/laufzeit" --icon $P/piks.ico --resource-dir "$B/res" --temp "$B/t" \
   --win-per-user-install --win-upgrade-uuid 6f1c7c0e-52b5-4d1b-9a55-0f3f0c1f7a52 --install-dir Piks-Programm --win-menu --win-menu-group Piks --win-shortcut --dest "$B/msi" --verbose > "$B/jpackage.txt" 2>&1 || { tail -60 "$B/jpackage.txt"; exit 1; }
 M=$B/msi/Piks-$V.msi; [ -f "$M" ] || { ls "$B/msi"; exit 1; }
