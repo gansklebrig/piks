@@ -1,0 +1,100 @@
+Paket Piks-1.0.10.msi, 128488733 Byte, SHA-256 8aca72b8ae5f8302409b899ee399fe35dce9495e2ee3df1493f43a364e9df549
+Läuft als Administrator: True
+gut      Angaben passen zur Datei
+
+== Installieren
+gut      Fassung 0.9.10 installiert: Rückgabe 0
+gut      Eintrag nur für diesen Nutzer: [('0.9.10', 'nur dieser Nutzer')]
+gut      Im Startmenü und auf dem Schreibtisch
+gut      Fassung im Programm
+         (4 s)
+
+== Rechte
+gut      Paket verlangt keine Administratorrechte: Kennzahl 10
+         (0 s)
+
+== Erster Start
+gut      Piks startet mit eigenem Fenster: 0.9.10
+gut      Edge-Fenster offen, Piks läuft weiter
+         (11 s)
+
+== Update: Verbindung reißt ab
+gut      Abgebrochener Download bleibt als Teil liegen: 51395493
+gut      Nichts zum Installieren freigegeben
+         (3 s)
+
+== Update: falsche Prüfsumme
+gut      Falsche Prüfsumme erkannt
+gut      Datei verworfen, nichts bereit: []
+gut      Einspielen verweigert
+         (2 s)
+
+== Update: fremde Adresse
+gut      Umleitung zu fremder Adresse abgelehnt: ['umgeleitet']
+         (1 s)
+
+== Update: weiterladen
+gut      Fertig geladen und geprüft: C:\Users\runneradmin\AppData\Local\Piks\update\Piks-1.0.10.msi
+gut      An der alten Stelle weitergeladen: [51395493]
+gut      Uralte Installationsdatei ist weg
+         (3 s)
+
+== Update: auf Knopfdruck
+gut      Aktualisiert auf 1.0.10 und von selbst wieder offen: 11 s, Einträge [('1.0.10', 'nur dieser Nutzer')]
+gut      Genau eine Fassung eingetragen: [('1.0.10', 'nur dieser Nutzer')]
+gut      Installationsdatei aufgeräumt: ['ergebnis.txt']
+gut      Tresor und Daten unberührt
+         (11 s)
+
+== Vollständig
+gut      Nach dem Update ist jede Datei die neue: 183 Dateien, abweichend [], zusätzlich []
+         Installiert: 269 MB, Paket: 128 MB
+gut      Lizenzen liegen bei
+         (4 s)
+
+== Selbsttest
+gut      Selbsttest des installierten Programms: Rückgabe 0, 109 gut, 0 Fehler
+         (147 s)
+
+== Oberfläche
+gut      Dienst läuft: 1.0.10
+gut      Bilder gefunden: 19
+gut      oberflaeche.png: 180207
+gut      oberflaeche-schmal.png: 136548
+         (21 s)
+
+== Deinstallieren
+gut      Deinstalliert: Rückgabe 0
+gut      Programmordner und Verknüpfungen weg
+gut      Tresor und Entwürfe bleiben beim Deinstallieren: ['bestand.tsv', 'bildchen', 'fenster', 'filme', 'installation.txt', 'klein', 'laeuft.txt', 'leicht', 'merk.json', 'protokoll.txt', 'sperre', 'temp', 'tresor', 'umkehr', 'update']
+         (4 s)
+
+== Update beim Beenden, unterbrochen
+gut      Fassung 0.9.10 installiert: Rückgabe 0
+gut      Eintrag nur für diesen Nutzer: [('0.9.10', 'nur dieser Nutzer')]
+gut      Im Startmenü und auf dem Schreibtisch
+gut      Fassung im Programm
+gut      Geladen
+gut      Beim Schließen beginnt das Einspielen
+gut      Mitten im Kopieren unterbrochen
+         Danach: Einträge [], 183 von 183 Dateien, unverändert 183
+         (25 s)
+
+== Update: weitermachen
+         Start nach der Unterbrechung: 0.9.10
+gut      Piks erkennt das unterbrochene Update
+gut      Datei liegt noch bereit
+gut      Zweiter Anlauf bringt die neue Fassung: [('1.0.10', 'nur dieser Nutzer')]
+gut      und sie startet
+gut      Nach dem Update ist jede Datei die neue: 183 Dateien, abweichend [], zusätzlich []
+         Installiert: 269 MB, Paket: 128 MB
+gut      Lizenzen liegen bei
+         (30 s)
+
+== Zum Schluss deinstallieren
+gut      Deinstalliert: Rückgabe 0
+gut      Programmordner und Verknüpfungen weg
+gut      Tresor und Entwürfe bleiben beim Deinstallieren: ['bestand.tsv', 'bildchen', 'erkannt.dat', 'fenster', 'filme', 'installation.txt', 'klein', 'laeuft.txt', 'leicht', 'merk.json', 'personen.json', 'protokoll.txt', 'sperre', 'temp', 'tresor', 'umkehr', 'update']
+         (4 s)
+
+ALLES GUT

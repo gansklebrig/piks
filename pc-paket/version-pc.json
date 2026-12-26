@@ -1,0 +1,7 @@
+{
+ "version": "1.0.6",
+ "notes": "Erste Fassung von Piks für Windows.",
+ "size": 120328256,
+ "sha256": "e9d4899686b4586940e55b0658a356c89e504489360e234376f8209581877050",
+ "msi": "https://github.com/gansklebrig/piks/releases/download/pc-v1.0.6/Piks-1.0.6.msi"
+}

@@ -1,0 +1,7 @@
+{
+ "version": "1.0.10",
+ "notes": "Personen, Collage, Guter Ton und Lichtspur\n\n- Personen und Dinge: Piks findet, wer und was auf deinen Bildern ist, nur auf diesem PC. Namen vergeben und danach suchen.\n- Videocollage: bis zu vier Felder oder ein kleines Fenster, von selbst auf dein Lied geschnitten.\n- Guter Ton: Eine saubere Aufnahme ersetzt den Ton vom Handy, die passende Stelle findet Piks.\n- Lichtspur: Feuer und Lichter als leuchtende Spur, als Foto oder Video.\n- Autoschnitt findet bessere Stellen, beginnt und endet auf Wunsch ruhig.\n- Gelöschtes hinterlässt keine Vorschaubilder mehr.",
+ "size": 128488733,
+ "sha256": "8aca72b8ae5f8302409b899ee399fe35dce9495e2ee3df1493f43a364e9df549",
+ "msi": "https://github.com/gansklebrig/piks/releases/download/pc-v1.0.10/Piks-1.0.10.msi"
+}

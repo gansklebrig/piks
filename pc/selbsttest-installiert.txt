@@ -1,0 +1,189 @@
+Piks 1.0.10, Windows Server 2025, 4 Kerne, Java 21.0.13.1, ffmpeg C:\Users\runneradmin\AppData\Local\Piks-Programm\app\ffmpeg\ffmpeg.exe
+
+== Bestand und Fotos
+gut      Videolänge: 20000 ms, 1280×720
+gut      Drehvermerk und Aufnahmezeit: 800×1200, Sun Jul 04 12:30:00 UTC 2021
+gut      Vorschaubild aufrecht: d21e1f
+gut      Zuschnitt, Schwarzweiß, neue Datei: 400×600, Grau 146 statt 120
+gut      Original unverändert
+gut      Aufnahmezeit bleibt, Drehvermerk gerade
+gut      Drehen, spiegeln, gerade richten: 1200×800
+         (8.4 s)
+
+== Takt und Drop
+gut      Tempo: 120.0034348508145
+gut      Schlag bei 8,25 s: -0.9 ms daneben
+gut      Drop bei 16,25 s: 16.248882973421612
+         (0.2 s)
+
+== Schnitte auf dem Schlag
+gut      Schnittzeiten liegen auf den Schlägen: höchstens 1.29 ms daneben
+gut      Drop-Stück beginnt auf dem Drop: 16.248883
+         takt.mp4: 10.00 s Film in 2.9 s, 179 KB
+gut      Anzahl Bilder: 300
+gut      Jedes Bild zeigt das richtige Stück in der richtigen Farbe: 0 von 300 falsch, erstes Bild [186, 28, 26]
+gut      Ton passt zum Bild: 1.3 ms
+         (3.0 s)
+
+== Autoschnitt
+gut      Stil 0, Version 1: 7 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 0, Version 2: 6 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 0, Version 3: 6 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 1, Version 1: 11 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 1, Version 2: 12 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 1, Version 3: 10 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 2, Version 1: 22 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 2, Version 2: 24 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 2, Version 3: 21 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Gewünschte Schnittzahl 14: 14
+gut      Gesperrtes Stück bleibt an seinem Platz: vorher 5999 ms, jetzt 5999 ms
+gut      Entwurf hin und zurück
+         (1.3 s)
+
+== Mixer
+gut      Stück auf 50 %: 0.500
+gut      Stück auf 150 %: 1.500
+gut      Tonwechsel genau am Schnitt
+gut      Originalton im ganzen Film auf 25 %: 0.250
+gut      Alles stumm ergibt keine Tonspur
+gut      Laut gegen laut wird weich begrenzt: 1.000
+gut      Musik macht Platz, wenn jemand spricht: leiser auf 26 %, danach wieder 99 %
+         (1.7 s)
+
+== Übergänge und Tempo
+         uebergaenge.mp4: 12.00 s Film in 2.2 s, 21 KB
+gut      Weich: beide Bilder gemischt: [119, 81, 28]
+gut      Über Schwarz: am Schnitt dunkel: [0, 0, 0]
+gut      Blitz: am Schnitt fast weiß: [233, 243, 222]
+gut      Wischen: kein Schwarz am Rand: [187, 28, 28]
+gut      Hart: sofort das neue Bild: [187, 28, 28] [26, 157, 31]
+         tempo.mp4: 6.00 s Film in 0.6 s, 13 KB
+         tempo.mp4: 12.00 s Film in 0.9 s, 25 KB
+         tempo.mp4: 3.00 s Film in 0.5 s, 7 KB
+gut      Normal: 6 s, Stelle stimmt: 180 Bilder, Mitte 4.97 s
+gut      Halbes Tempo: 12 s: 360, 4.97
+gut      Doppeltes Tempo: 3 s: 90, 4.97
+         tempo.mp4: 4.92 s Film in 0.6 s, 11 KB
+gut      Rampe: schnell, langsam, schnell: 148 Bilder
+         (5.2 s)
+
+== Rückwärts und Bumerang
+gut      Rückwärts: läuft von 8 nach 2: 180 Bilder, 7.97 bis 2.02
+gut      Bumerang: hin und zurück: 120 Bilder
+         bumerang.mp4: 4.00 s Film in 0.5 s, 9 KB
+gut      Bumerang im Film: 120
+gut      Fehlender Zwischenfilm entsteht neu
+         (4.0 s)
+
+== Formate, Text, Fahrt, Farben
+         format0.mp4: 0.50 s Film in 0.3 s, 6 KB
+gut      Format 0: 1280×720
+         format1.mp4: 0.50 s Film in 0.4 s, 6 KB
+gut      Format 1: 720×1280
+         format2.mp4: 0.50 s Film in 0.3 s, 5 KB
+gut      Format 2: 720×720
+         format3.mp4: 0.50 s Film in 0.3 s, 4 KB
+gut      Format 3: 720×900
+         format4.mp4: 0.50 s Film in 0.3 s, 5 KB
+gut      Format 4: 960×720
+         ausschnitt.mp4: 8.00 s Film in 2.7 s, 37 KB
+gut      Ausschnitt rechts und links: [27, 156, 29] [187, 28, 28]
+gut      Kamerafahrt nach rechts: [118, 82, 28] dann [95, 100, 27]
+gut      Text ist zu sehen: [127, 113, 70]
+         rand.mp4: 1.00 s Film in 0.4 s, 3 KB
+         schwarz.mp4: 1.00 s Film in 0.3 s, 3 KB
+gut      Rand weich oder schwarz: [66, 9, 9] [0, 0, 0]
+gut      Gedrehtes Handyvideo: 720×1280
+         angleich.mp4: 2.00 s Film in 0.7 s, 3 KB
+gut      Farben angleichen: Unterschied wird kleiner: [80, 80, 86] [89, 86, 79], vorher 1,8-mal so hell
+         h265.mp4: 1.50 s Film in 1.2 s, 29 KB
+gut      H.265
+         hdraus.mp4: 0.80 s Film in 0.2 s, 2 KB
+gut      HDR-Video wird umgerechnet: [140, 140, 140]
+         (10.2 s)
+
+== Guter Ton
+gut      Stelle gefunden: -0.00 ms daneben, Güte 1.29
+gut      Bild unverändert
+gut      Guter Ton sitzt und ist sauber: 0.00 ms, Übereinstimmung 1.000
+         (2.1 s)
+
+== Lichtspur
+gut      Spur geschlossen, Hintergrund bleibt: auf der Bahn mindestens 255, daneben höchstens 24
+gut      Als Video: Schweif verblasst: nach 0,3 s 187, nach 3,7 s 23
+gut      Als Video: Spur bleibt stehen: 253
+         (1.1 s)
+
+== Collage
+gut      Länge der Collage: 150
+gut      Vier Felder, jedes mit seiner Aufnahme: 0 Bilder falsch
+gut      Nur das laute Feld ist zu hören: 0.497 gegen 0.0000
+gut      Kleines Fenster kommt und geht: [185, 27, 25] [25, 155, 27] [185, 27, 25]
+gut      Kreis schneidet die Ecken weg: [185, 27, 25]
+gut      Feld 1: Musik beginnt gleich: 0 ms
+gut      Feld 2: Musik beginnt gleich: 0 ms
+gut      Schnitte in allen Feldern auf dem Schlag: höchstens 1.40 ms daneben
+gut      Fertige Datei zeigt die richtigen Stücke: 0 von 940 Bildern falsch
+gut      Entwurf bleibt gleich
+         (11.8 s)
+
+== Personen und Dinge
+gut      Gesichter finden rechnet richtig
+gut      Gesichter vergleichen rechnet richtig
+gut      Dinge: Anteile ergeben zusammen eins: 1001
+         827 ms je Bild auf einem Kern
+gut      Alle Bilder im Hintergrund angesehen: 12.200000000000001 s
+gut      Nach einem Neustart noch da
+gut      Kommt ein Bild weg, ist auch das Erkannte weg
+gut      Alles vergessen
+         (17.4 s)
+
+== Tresor
+gut      Originale sind weg, zwei Dateien im Tresor
+gut      Nichts Lesbares auf der Platte
+gut      Falsches Passwort
+gut      Herausgeholt, Byte für Byte gleich
+gut      Sicherung im OneDrive-Ordner gefunden: [D:\a\piks\piks\selbst\OneDrive\Apps\Piks App\Piks\Tresor\abcd1234]
+gut      Sicherung geöffnet, nur lesbar
+gut      Passwort geändert
+gut      Nach dem Schließen gesperrt
+         (2.1 s)
+
+== Papierkorb
+gut      Datei ist weg vom Platz
+gut      und liegt im Windows-Papierkorb: 21 Einträge
+         (0.0 s)
+
+== Dienst
+gut      Ohne Geheimwort gesperrt
+gut      Fremder Host gesperrt: HTTP/1.1 403 Forbidden
+gut      Teil eines Videos: 206
+gut      Freie Pfade gehen nicht
+gut      Bestand: 2714 Byte
+gut      Fotovorschau
+gut      Musikstück als WAV: 384044
+gut      Oberfläche: 2007
+         (0.1 s)
+
+== Update
+gut      Neue Fassung gefunden: 999.1.2
+gut      Erster Download bricht ab
+gut      Weitergeladen statt neu: [0, 1000000]
+gut      Geprüft und bereit
+gut      Alte Installationsdatei gelöscht, neue bleibt
+gut      Veränderte Datei wird nicht installiert
+gut      Versionen vergleichen
+         (0.0 s)
+
+== Tempo beim Rechnen
+         Full HD, harte Schnitte: 26 Bilder je Sekunde
+         Full HD, Zoom-Stöße und Wischen: 10 Bilder je Sekunde
+         Genaue Vorschau: 55 Bilder je Sekunde
+         4K: 7 Bilder je Sekunde
+         (75.9 s)
+
+== Windows
+gut      Ordnerdialog lässt sich anlegen
+         (1.4 s)
+
+ALLES GUT

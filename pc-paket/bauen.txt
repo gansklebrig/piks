@@ -1,0 +1,14 @@
+Lade kotlin-compiler-2.3.21.zip
+Übersetze
+Lade ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-shared-8.1.zip
+200M	pc/paket/build/app
+48M	pc/paket/build/laufzeit
+Übersetze
+Lade wix314-binaries.zip
+44:    <Property Id="REINSTALLMODE" Value="amus"/>
+127:      <RemoveExistingProducts After="InstallInitialize"/>
+Fertig: pc/paket/build/msi/Piks-0.9.6.msi, 120328256 Byte, SHA-256 a9563dc29225b03ea53df87191e9408bfa56f8b6ec397b8d2fc5e12bd2dce87e
+Übersetze
+44:    <Property Id="REINSTALLMODE" Value="amus"/>
+127:      <RemoveExistingProducts After="InstallInitialize"/>
+Fertig: pc/paket/build/msi/Piks-1.0.6.msi, 120328256 Byte, SHA-256 e9d4899686b4586940e55b0658a356c89e504489360e234376f8209581877050
