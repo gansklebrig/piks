@@ -25,6 +25,7 @@ import de.gansklebrig.piks.AutoSchnitt.Moment
 object Momente {
     private var da: HashMap<Long, List<Moment>>? = null
     private fun alle(): HashMap<Long, List<Moment>> = da ?: HashMap<Long, List<Moment>>().also { h -> runCatching { Lager.db.rawQuery("SELECT medium, zeit, art, aufdrop, wo FROM moment ORDER BY zeit", null).use { while (it.moveToNext()) h[it.getLong(0)] = (h[it.getLong(0)] ?: emptyList()) + Moment(it.getLong(1), it.getInt(2), it.getInt(3) != 0, it.getInt(4)) } }; da = h }
+    fun vergessen() { haupt.post { da = null } }
     fun von(id: Long): List<Moment> = alle()[id] ?: emptyList()
     fun setzen(id: Long, l: List<Moment>) { val s = l.sortedBy { it.zeit }.distinctBy { it.zeit }; if (s.isEmpty()) alle().remove(id) else alle()[id] = s
         Lager.io.execute { runCatching { Lager.tat { Lager.db.execSQL("DELETE FROM moment WHERE medium=?", arrayOf<Any>(id)); for (m in s) Lager.db.execSQL("INSERT INTO moment(medium, zeit, art, aufdrop, wo) VALUES(?,?,?,?,?)", arrayOf<Any>(id, m.zeit, m.art, if (m.drop) 1 else 0, m.wo)) } }.onFailure { android.util.Log.w("piks", "Momente", it) } } }

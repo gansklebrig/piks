@@ -56,7 +56,7 @@ class Vorlage(val id: Long, val name: String, val werte: JSONObject) {
     /** Legt das Muster auf [p]; hat der Film mehr Stücke, fängt es von vorn an. [laengen] = auch den Rhythmus */
     fun anwenden(p: FilmPlan, laengen: Boolean) {
         val a = werte.getJSONArray("st"); if (a.length() == 0) return; val per = p.takt?.let { 60000 / it.bpm }
-        p.ueber = werte.optInt("ue").coerceIn(0, 7); p.fx = werte.optInt("fx"); p.fxWo = werte.optInt("fw", 1).coerceIn(0, 2); p.fxKraft = werte.optDouble("fk", .6).toFloat(); p.feuer = werte.optDouble("fe", 0.0).toFloat(); p.spur = werte.optDouble("sp", 0.0).toFloat(); p.weich = werte.optBoolean("we", true)
+        p.ueber = werte.optInt("ue").coerceIn(0, 7); p.fx = werte.optInt("fx"); p.fxWo = werte.optInt("fw", 1).coerceIn(0, 2); p.fxKraft = werte.optDouble("fk", .6).toFloat(); p.feuer = werte.optDouble("fe", 0.0).toFloat(); p.spur = werte.optDouble("sp", 0.0).toFloat(); p.weich = werte.optBoolean("we", true); p.look = werte.optJSONObject("lo")?.let { o -> runCatching { Looks.lies(o.toString()) }.getOrNull() }
         p.clips.forEachIndexed { i, k -> val s = a.getJSONObject(i % a.length()); if (k.m.id == Clip.TAFEL) return@forEachIndexed; k.ueber = s.optInt("u", -1).coerceIn(-1, 7); k.fx = s.optInt("x", -1); if (k.video) { k.rampe = s.optInt("r").coerceIn(0, 3); k.tempo = s.optDouble("t", 1.0).toFloat().coerceIn(.25f, 4f) }
             if (!laengen) return@forEachIndexed
             if (p.getaktet && per != null) { var n = maxOf(1, s.optInt("s", 4)); while (k.video && n > 1 && n * per * k.mittel(n) > k.m.dauer) n--; k.schlaege = n }
@@ -66,7 +66,7 @@ class Vorlage(val id: Long, val name: String, val werte: JSONObject) {
 object Vorlagen {
     fun alle(): List<Vorlage> { val o = ArrayList<Vorlage>(); Lager.db.rawQuery("SELECT id, name, werte FROM vorlage ORDER BY id DESC", null).use { while (it.moveToNext()) { val i = it.getLong(0); val n = it.getString(1); val t = it.getString(2); runCatching { val v = Vorlage(i, n, JSONObject(t)); if (v.stuecke > 0) o += v } } }; return o }
     fun merken(name: String, p: FilmPlan) { val g = p.grenzen()
-        val j = JSONObject().put("ue", p.ueber).put("fx", p.fx).put("fw", p.fxWo).put("fk", p.fxKraft.toDouble()).put("fe", p.feuer.toDouble()).put("sp", p.spur.toDouble()).put("we", p.weich)
+        val j = JSONObject().put("ue", p.ueber).put("fx", p.fx).put("fw", p.fxWo).put("fk", p.fxKraft.toDouble()).put("fe", p.feuer.toDouble()).put("sp", p.spur.toDouble()).put("we", p.weich).also { o -> p.look?.let { o.put("lo", JSONObject(Looks.text(it))) } }
             .put("st", JSONArray(p.clips.withIndex().filter { it.value.m.id != Clip.TAFEL }.map { (i, k) -> JSONObject().put("s", k.schlaege).put("l", (g[i + 1] - g[i]) / 1000).put("u", k.ueber).put("x", k.fx).put("r", k.rampe).put("t", k.tempo.toDouble()) }))
         Lager.db.insert("vorlage", null, ContentValues().apply { put("name", name); put("werte", j.toString()) }) }
     fun umbenennen(id: Long, n: String) = Lager.db.execSQL("UPDATE vorlage SET name=? WHERE id=?", arrayOf<Any>(n, id))

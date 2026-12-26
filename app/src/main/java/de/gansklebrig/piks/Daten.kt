@@ -50,7 +50,7 @@ class Db(c: Context) : SQLiteOpenHelper(c, "galerie.db", null, 9) {
     }
     override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) zwei(d); if (alt < 3) drei(d); if (alt < 4) vier(d); if (alt < 5) fuenf(d); if (alt < 6) sechs(d); if (alt < 7) sieben(d); if (alt < 8) acht(d); if (alt < 9) neun(d) }
     /** Moment als Anfang oder Ende des Films */
-    private fun neun(d: SQLiteDatabase) { if (d.rawQuery("PRAGMA table_info(moment)", null).use { c -> var da = false; while (c.moveToNext()) if (c.getString(1) == "wo") da = true; !da }) d.execSQL("ALTER TABLE moment ADD COLUMN wo INTEGER DEFAULT 0") }
+    private fun neun(d: SQLiteDatabase) { if (d.rawQuery("PRAGMA table_info(moment)", null).use { c -> var da = false; while (c.moveToNext()) if (c.getString(1) == "wo") da = true; !da }) d.execSQL("ALTER TABLE moment ADD COLUMN wo INTEGER DEFAULT 0"); d.execSQL("CREATE TABLE IF NOT EXISTS spur(id INTEGER PRIMARY KEY, s TEXT)") }
     /** aus Mukke geholte Lieder */
     private fun acht(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS lied(id INTEGER PRIMARY KEY AUTOINCREMENT, quelle TEXT UNIQUE, datei TEXT, name TEXT, album TEXT, dauer INTEGER)") }
     /** beste Momente in Videos, von Hand markiert */
@@ -97,14 +97,22 @@ object Lager {
             override fun onChange(self: Boolean) { haupt.removeCallbacks(nachladen); haupt.postDelayed(nachladen, 600) }
         }
         ctx.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, b)
-        io.execute { favLesen(); albenLesen(); db.rawQuery("SELECT id, ms FROM datum", null).use { while (it.moveToNext()) eigeneDaten[it.getLong(0)] = it.getLong(1) } }
+        io.execute { favLesen(); albenLesen(); datenLesen() }
     }
-    private val nachladen = Runnable { laden() }
+    private fun datenLesen() = db.rawQuery("SELECT id, ms FROM datum", null).use { while (it.moveToNext()) eigeneDaten[it.getLong(0)] = it.getLong(1) }
+    private val nachladen = Runnable { laden(true) }
 
     fun neu() { haupt.post { hoerer.forEach { it() } } }
 
-    fun laden(danach: (() -> Unit)? = null) = io.execute {
-        val m = runCatching { abfragen(false) }.getOrDefault(emptyList())
+    private var zuletzt: List<Medium> = emptyList()
+    private fun wieVorher(m: List<Medium>): Boolean { val z = zuletzt; if (z.size != m.size) return false; for (i in m.indices) { val a = m[i]; val b = z[i]; if (a != b || a.pfad != b.pfad || a.name != b.name || a.datum != b.datum || a.groesse != b.groesse || a.breite != b.breite || a.dauer != b.dauer) return false }; return true }
+    fun laden(danach: (() -> Unit)? = null): Unit = laden(false, danach)
+    /** [nurNeues]: hat sich gar nichts geändert, bleibt alles stehen. Android meldet sich auch, wenn irgendeine andere App eine Datei anlegt. */
+    fun laden(nurNeues: Boolean, danach: (() -> Unit)? = null): Unit = io.execute {
+        // Klappt das Lesen einmal nicht, bleibt der letzte Stand stehen, statt eine leere Galerie zu zeigen
+        val m = runCatching { abfragen(false) }.getOrElse { android.util.Log.w("piks", "Bestand lesen", it); if (geladen) zuletzt else emptyList() }
+        if (nurNeues && geladen && wieVorher(m)) { danach?.let { haupt.post(it) }; return@execute }; zuletzt = m
+        if (runCatching { Spuren.pruefen(ctx, m) }.onFailure { android.util.Log.w("piks", "Zählung", it) }.getOrDefault(false)) { fav.clear(); favLesen(); albenLesen(); eigeneDaten.clear(); datenLesen(); Momente.vergessen(); Titelbild.vergessen(); haupt.post { laden() } }   // noch einmal, jetzt mit den richtigen Aufnahmedaten
         val o = HashMap<Long, Long>()
         db.rawQuery("SELECT kopie, orig FROM bearb", null).use { while (it.moveToNext()) o[it.getLong(0)] = it.getLong(1) }
         val ids = HashMap<Long, Medium>(m.size * 2); m.forEach { ids[it.id] = it }

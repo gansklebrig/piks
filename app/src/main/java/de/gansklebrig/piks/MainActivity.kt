@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("seite", blaetter?.seite ?: 0) }
     override fun onDestroy() { super.onDestroy(); Lager.hoerer -= hoerer; Arbeit.hoerer -= arbeitHoerer; Arbeit.hoerer -= balkenHoerer; if (Rechnet.hoerer === balkenRuf) Rechnet.hoerer = null; if (isFinishing) Analyse.halt() }
-    override fun onResume() { super.onResume(); vorn = true; Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
+    override fun onResume() { super.onResume(); vorn = true; Rechnet.hoerer = balkenRuf; balkenRuf(); wurzel.post { arbeitZeigen() }; if (gebaut && rechtDa()) { if (galerie == null && !fremd && !auswaehlen) aufbauen() else Lager.laden(true) { Analyse.start(this) } }; (schichten.lastOrNull() as? Einstellungen)?.auffrischen() }
     override fun onPause() { super.onPause(); vorn = false; ArrayList(schichten).forEach { (it as? Schicht)?.pausieren() } }
     /** Der Kopfhörer wurde herausgezogen, oder ein anderes Programm spielt Ton ab */
     fun tonWeg() { ArrayList(schichten).forEach { (it as? Schicht)?.tonWeg() } }
@@ -131,6 +131,7 @@ class MainActivity : Activity() {
     private fun auswahlFuerApp(i: Intent) {
         auswaehlen = true; wurzel.removeAllViews(); val t = i.type ?: i.data?.let { contentResolver.getType(it) } ?: "*/*"; val nur = when { t.contains("video") -> VIDEO; t.contains("image") -> BILD; else -> -1 }
         val s = RasterSeite(this, if (nur == VIDEO) "Video wählen" else "Bild wählen", { Lager.alle.filter { nur < 0 || it.art == nur } }, RasterSeite.WAHL); s.gewaehlt = { m -> setResult(RESULT_OK, Intent().setDataAndType(m.uri, m.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); finish() }
+        if (i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)) s.sammeln("Übernehmen") { l -> val u = l.take(500).map { it.uri }; val d = Intent().addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); d.clipData = android.content.ClipData.newRawUri("", u[0]).apply { u.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }; if (u.size == 1) d.setDataAndType(u[0], l[0].mime); setResult(RESULT_OK, d); finish() }
         schichtAuf(s); Lager.laden()
     }
 

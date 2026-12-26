@@ -89,6 +89,8 @@ class Blatt(c: Context, private val zu: (() -> Unit)? = null) : FrameLayout(c), 
             addView(context.knopf(ja, true) { schliessen(); tun() }, lin(0, INHALT, 1f))
         }); return this
     }
+    /** Kleine Überschrift, damit lange Menüs überschaubar bleiben; steht nur da, wenn danach etwas kommt */
+    fun gruppe(t: String, bauen: Blatt.() -> Unit): Blatt { val n = inhalt.childCount; bauen(); if (inhalt.childCount > n) inhalt.addView(context.text(t, 13.5f, Stil.MATT, 500).apply { setPadding(dp(20), dp(14), dp(20), dp(2)) }, n, lin()); return this }
     /** Seltenes: erst nach einem Tipp auf [t] zu sehen */
     fun klappe(t: String, zusatz: String, auf: Boolean, merken: (Boolean) -> Unit, bauen: (LinearLayout) -> Unit): Blatt {
         val s = context.spalte().apply { visibility = if (auf) VISIBLE else GONE }; bauen(s); val z = context.zeile(null, t, zusatz, if (auf) "Zuklappen" else "Aufklappen"); inhalt.addView(z); inhalt.addView(s)

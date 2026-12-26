@@ -204,7 +204,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
             setOnPreparedListener { bereit = true; tonDa(it); it.start(); haupt.post(takt) }
             setOnCompletionListener { anhalten(); it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
-            setOnErrorListener { _, _, _ -> stopp(); spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
+            setOnErrorListener { _, _, _ -> stopp(); if (dia) flaeche.weiter() else spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
             if (schirm != null) setSurface(schirm) else if (video.isAvailable) { schirm = Surface(video.surfaceTexture); setSurface(schirm) }
             runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(Tresor.quelle(m.datei)) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
@@ -254,21 +254,27 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private fun mehr() {
         val m = jetzt ?: return; val a = context.act
         val b = Blatt(context)
-        b.zeile(R.drawable.ic_album, "Zum Album hinzufügen") { Aktionen.insAlbum(a, listOf(m)) }
-        if (albumId != null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(albumId, listOf(m.id)) }
-        b.zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
-        b.zeile(R.drawable.ic_drehen, "Drehen ohne Verlust", "Liegt falsch herum? Ohne neu zu speichern richten") { Drehen.fragen(a, listOf(m)) { zeige(m.id) } }
-        if (m.art == VIDEO) b.zeile(R.drawable.ic_haken, "Beste Momente markieren", "Sie kommen beim Autoschnitt sicher in den Film") { stopp(); neuesBild(); a.schichtAuf(MomentSeite(context, listOf(m))) }
-        if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Musik dazu", "Ein Lied frei darunterlegen, ganz ohne Takt") { stopp(); neuesBild(); a.schichtAuf(MusikSeite(context, m)) }
-        if (m.art == VIDEO) b.zeile(R.drawable.ic_ton, "Guter Ton", "Handyton durch eine saubere Aufnahme ersetzen") { stopp(); neuesBild(); a.schichtAuf(TonSeite(context, m)) }
-        b.zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }
-        b.zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, listOf(m)) }
-        if (Lager.original.containsKey(m.id)) b.zeile(R.drawable.ic_zuruecksetzen, "Zurück zum Original", "Die Bearbeitung wird entfernt") { Aktionen.zumOriginal(a, m) }
-        if (m.art == BILD) {
-            if (Aktionen.formatDa(context)) b.zeile(R.drawable.ic_format, "In Format öffnen", "Für aufwendige Bearbeitung") { Aktionen.inFormat(a, m) }
-            b.zeile(R.drawable.ic_bild, "Als Hintergrundbild oder Kontaktbild") { Aktionen.hintergrund(a, m) }
+        b.gruppe("Video") {
+            if (m.art == VIDEO) zeile(R.drawable.ic_haken, "Beste Momente markieren", "Sie kommen beim Autoschnitt sicher in den Film") { stopp(); neuesBild(); a.schichtAuf(MomentSeite(context, listOf(m))) }
+            if (m.art == VIDEO) zeile(R.drawable.ic_ton, "Musik dazu", "Ein Lied frei darunterlegen, ganz ohne Takt") { stopp(); neuesBild(); a.schichtAuf(MusikSeite(context, m)) }
+            if (m.art == VIDEO) zeile(R.drawable.ic_ton, "Guter Ton", "Handyton durch eine saubere Aufnahme ersetzen") { stopp(); neuesBild(); a.schichtAuf(TonSeite(context, m)) }
         }
-        b.zeile(R.drawable.ic_dia, "Diashow ab hier") { diashow() }
+        b.gruppe("Bild") {
+            zeile(R.drawable.ic_drehen, "Drehen ohne Verlust", "Liegt falsch herum? Ohne neu zu speichern richten") { Drehen.fragen(a, listOf(m)) { zeige(m.id) } }
+            if (Lager.original.containsKey(m.id)) zeile(R.drawable.ic_zuruecksetzen, "Zurück zum Original", "Die Bearbeitung wird entfernt") { Aktionen.zumOriginal(a, m) }
+            if (m.art == BILD) {
+                if (Aktionen.formatDa(context)) zeile(R.drawable.ic_format, "In Format öffnen", "Für aufwendige Bearbeitung") { Aktionen.inFormat(a, m) }
+                zeile(R.drawable.ic_bild, "Als Hintergrundbild oder Kontaktbild") { Aktionen.hintergrund(a, m) }
+            }
+            zeile(R.drawable.ic_dia, "Diashow ab hier") { diashow() }
+        }
+        b.gruppe("Ordnen und sichern") {
+            zeile(R.drawable.ic_album, "Zum Album hinzufügen") { Aktionen.insAlbum(a, listOf(m)) }
+            if (albumId != null) zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(albumId, listOf(m.id)) }
+            zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
+            zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }
+            zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, listOf(m)) }
+        }
         b.zeigen()
     }
     private fun details() { jetzt?.let { if (online) Online.details(context.act, it) else Einzelheiten.zeigen(context.act, it) } }

@@ -39,7 +39,7 @@ object Aktionen {
                 i.type = typ; i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 i.clipData = android.content.ClipData.newRawUri("", uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
                 if (entfernt > 0) Meldung.zeigen(a, if (entfernt == 1) "Aufnahmeort entfernt" else "Aufnahmeort bei $entfernt Dateien entfernt")
-                a.startActivity(Intent.createChooser(i, null))
+                if (a.isDestroyed) return@post; runCatching { a.startActivity(Intent.createChooser(i, null)) }.onFailure { android.util.Log.w("piks", "Teilen", it); Meldung.zeigen(a, "Das sind zu viele Dateien auf einmal. Nimm weniger, oder gib ein Album als Paket weiter.", ms = 5000) }
             }
         }
     }
@@ -161,7 +161,9 @@ object Aktionen {
         val id = ContentUris.parseId(neu); Lager.datumMerken(id, m.datum)
         Lager.tat { Lager.db.execSQL("INSERT OR IGNORE INTO albumbild SELECT album, ? FROM albumbild WHERE medium=?", arrayOf<Any>(id, m.id)) }
         if (m.id in Lager.fav) Lager.favorit(listOf(id), true)
-        if (cr.delete(m.uri, null, null) != 1) throw IllegalStateException("Original blieb stehen")
+        if (cr.delete(m.uri, null, null) != 1) { cr.delete(neu, null, null); throw IllegalStateException("Original blieb stehen") }   // sonst gäbe es das Bild zweimal
+        // Die Datei hat eine neue Nummer: Bearbeitung, Momente und Titelbilder ziehen mit
+        Lager.tat { for ((t, s) in listOf("bearb" to "kopie", "bearb" to "orig", "moment" to "medium", "titel" to "medium")) Lager.db.execSQL("UPDATE OR IGNORE $t SET $s=? WHERE $s=?", arrayOf<Any>(id, m.id)) }; Momente.vergessen(); Titelbild.vergessen()
     }
 
     fun umbenennen(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) {

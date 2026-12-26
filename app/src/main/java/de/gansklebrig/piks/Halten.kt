@@ -10,6 +10,7 @@ import android.view.Gravity
 object Titelbild {
     private var karte: HashMap<String, Long>? = null
     private fun alle() = synchronized(this) { karte ?: HashMap<String, Long>().also { m -> Lager.db.rawQuery("SELECT art, medium FROM titel", null).use { while (it.moveToNext()) m[it.getString(0)] = it.getLong(1) }; karte = m } }
+    fun vergessen() = synchronized(this) { karte = null }
     /** Das gewählte Titelbild; gibt es das nicht (mehr), das übliche */
     fun von(art: String, sonst: Medium?): Medium? = alle()[art]?.let { Lager.nachId[it] } ?: sonst
     fun hat(art: String) = alle().containsKey(art)
