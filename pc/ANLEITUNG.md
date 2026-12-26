@@ -1,0 +1,42 @@
+# Piks für Windows – kurze Anleitung
+
+Piks zeigt Bilder und Videos aus deinen Ordnern, bearbeitet Fotos und schneidet Filme auf Musik. Alles bleibt auf deinem PC. Originale werden nie verändert.
+
+Links steht die Leiste mit allen Bereichen. Die Taste **?** zeigt überall alle Tasten.
+
+## Galerie
+- Beim ersten Start liest Piks die Ordner Bilder, Videos und Musik. Andere Ordner fügst du unter **Einstellungen** hinzu.
+- **Klick** öffnet ein Bild. Der **Kreis** oben links, Strg und Klick oder ein gezogener Rahmen wählen mehrere aus. Umschalt und Klick wählt alles bis dorthin.
+- Der Regler oben rechts oder Strg und Mausrad macht die Bilder größer und kleiner.
+- **Suchen:** etwa „Juli 2025“, „Video 2026“, „14.8.“ oder ein Teil des Namens oder Ordners.
+- Eine **Wolke** heißt: Die Datei liegt nur in OneDrive. Piks lädt sie erst herunter, wenn du zustimmst.
+- **Alben** sammeln Bilder, ohne sie zu bewegen.
+- **Löschen** fragt nach und legt die Datei in den Papierkorb von Windows. Auf USB-Sticks und Netzlaufwerken gibt es keinen Papierkorb, dort löscht Piks nichts.
+
+## Betrachter
+- Pfeiltasten blättern, das Mausrad vergrößert, Ziehen verschiebt.
+- **Video:** Klick oder Leertaste hält an. Doppelklick links springt 10 Sekunden zurück, rechts 10 Sekunden vor. J und L gehen auch, ebenso Umschalt mit den Pfeiltasten.
+- **Moment markieren** (Taste M): Diese Stelle kommt beim Autoschnitt sicher in den Film, auf Wunsch genau auf den Drop. Noch einmal M an derselben Stelle nimmt die Markierung weg.
+- Kann das Fenster ein Video nicht direkt zeigen, bereitet Piks es kurz vor.
+
+## Foto bearbeiten
+Taste E oder der Stift. Licht, Farbe, acht Einzelfarben, Filter und Zuschnitt. Doppelklick auf einen Regler stellt den Grundwert ein, das Mausrad verstellt fein. „Vorher“ gedrückt halten zeigt das Original. Gespeichert wird immer ein neues Foto daneben. **Look anwenden** gibt vielen Fotos auf einmal denselben Filter.
+
+## Film schneiden
+Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
+- **Unten** liegen die Stücke: ziehen ordnet um, die goldenen Griffe kürzen, das Mausrad rollt, mit Strg wird die Leiste größer.
+- **Medien** nimmt weitere Videos und Bilder dazu. Herausnehmen geht mit Entf oder rechts unter „Ganzer Film“, „Medien“.
+- **Dieses Stück:** welche Stelle der Aufnahme läuft, Tempo und Rampen, rückwärts und Bumerang, Ausschnitt und Kamerafahrt, Text, eigener Ton, Übergang und Effekte. Das Schloss hält ein Stück fest.
+- **Ganzer Film:** Autoschnitt, Musik und Takt, Lautstärke, Übergänge und Effekte, Farben, Format, Medien.
+- **Autoschnitt:** Lied, Stil, Länge und Zahl der Schnitte wählen, „Schneiden“. „Andere Version“ mischt neu, Gesperrtes bleibt.
+- **Im Takt schneiden** legt jeden Schnitt auf einen Schlag. **Auf den Drop** lässt ein Stück genau dort beginnen, wo die Musik losgeht.
+- **Musik macht Platz:** Sie wird leiser, wenn im Originalton jemand spricht.
+- **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.
+- Piks merkt sich jeden Schnitt von selbst unter **Angefangene Filme**.
+
+## Tresor
+- Dateien im Tresor sind verschlüsselt und nur mit deinem Passwort zu sehen. **Schreib es dir auf.** Ohne Passwort sind sie verloren.
+- Beim Hineinlegen prüft Piks die verschlüsselte Kopie und legt das Original in den Papierkorb. **Leere danach den Papierkorb**, sonst ist es dort noch zu sehen.
+- Der Tresor schließt sich, wenn du ihn verlässt, das Fenster kleinmachst oder einige Minuten nichts tust.
+- **Sicherung vom Handy:** Hast du am Handy die Sicherung in OneDrive eingeschaltet, öffnet Piks sie hier mit dem Passwort vom Handy. Du kannst alles ansehen und herausholen. Die beiden Tresore gleichen sich nicht von selbst ab.
+- Wer sicher gehen will: SSDs und OneDrive können alte Kopien eines Originals eine Zeit lang behalten, auch wenn der Papierkorb leer ist.

@@ -15,11 +15,11 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** Prüft mit erzeugten Bildern, Videos und Tönen, ob alles wirklich stimmt, und misst nach. Bericht: `selbsttest.txt` im angegebenen Ordner. */
-class Selbsttest(private val o: File) {
+class Selbsttest(private val o: File, private val nur: String = "") {
     private val bericht = StringBuilder(); private var schlecht = 0; private val nie = { false }; private val still = { _: String, _: Float -> }
     private fun sag(s: String) { bericht.append(s).append('\n'); println(s); File(o, "selbsttest.txt").writeText(bericht.toString()) }
     private fun pruefe(was: String, gut: Boolean, wert: Any? = "") { if (!gut) schlecht++; sag((if (gut) "gut      " else "FEHLER   ") + was + if ("$wert".isEmpty()) "" else ": $wert") }
-    private fun schritt(n: String, tun: () -> Unit) { sag("\n== $n"); val t = System.currentTimeMillis(); try { tun() } catch (e: Throwable) { schlecht++; sag("FEHLER   $n: $e\n" + e.stackTrace.take(8).joinToString("\n") { "           $it" }) }; sag("         (${(System.currentTimeMillis() - t) / 100 / 10.0} s)") }
+    private fun schritt(n: String, tun: () -> Unit) { if (nur.isNotEmpty() && n != "Bestand und Fotos" && nur.split(',').none { n.contains(it, true) }) return; sag("\n== $n"); val t = System.currentTimeMillis(); try { tun() } catch (e: Throwable) { schlecht++; sag("FEHLER   $n: $e\n" + e.stackTrace.take(8).joinToString("\n") { "           $it" }) }; sag("         (${(System.currentTimeMillis() - t) / 100 / 10.0} s)") }
     private val z get() = File(o, "medien").apply { mkdirs() }
 
     // ---------- Messen ----------

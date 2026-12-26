@@ -8,8 +8,8 @@ const bildchen = (id, ms) => url('bildchen', { id, ms: Math.max(0, Math.round(ms
 
 /** Kleine Videobilder nur zu zweit holen: Der Browser hat bloß sechs Verbindungen, und die braucht die Vorschau */
 const bildSchlange = []; let bildLauf = 0; const bildFertig = new Set();
-function bildHolen(u, tun) { if (!u) { tun(''); return; } if (bildFertig.has(u)) { tun(u); return; } bildSchlange.push([u, tun]); bildWeiter(); }
-function bildWeiter() { while (bildLauf < 2 && bildSchlange.length) { const [u, tun] = bildSchlange.shift(); bildLauf++; const i = new Image(); const ende = gut => { bildLauf--; if (gut) { bildFertig.add(u); tun(u); } bildWeiter(); }; i.onload = () => ende(true); i.onerror = () => ende(false); i.src = u; } }
+function bildHolen(u, tun) { if (!u) { tun(''); return; } if (bildFertig.has(u)) { tun(u); return; } bildSchlange.push([u, tun]); if (bildSchlange.length > 90) bildSchlange.shift(); bildWeiter(); }
+function bildWeiter() { while (bildLauf < 2 && bildSchlange.length) { const [u, tun] = bildSchlange.pop(); if (bildFertig.has(u)) { tun(u); continue; } bildLauf++; const i = new Image(); const ende = gut => { bildLauf--; if (gut) { bildFertig.add(u); tun(u); } bildWeiter(); }; i.onload = () => ende(true); i.onerror = () => ende(false); i.src = u; } }
 
 class Fehler extends Error {}
 async function api(was, daten = {}, roh = false) {
@@ -55,7 +55,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('contextmenu', e => { if (!tippt(e)) e.preventDefault(); });
 
 /** Blatt in der Mitte. Liefert ein Versprechen, das mit dem Wert des gedrückten Knopfs endet (null = geschlossen). */
-function blatt(titel, inhalt, knoepfe = [], { breit, bereit } = {}) {
+function blatt(titel, inhalt, knoepfe = [], { breit, bereit } = {}) { meldungEl?.remove();
   return new Promise(fertig => {
     let s; const zu = v => { schichtWeg(s); fertig(v ?? null); }; const reihe = h('div.knoepfe', knoepfe.map(k => knopf(k.text, async () => { if (k.tun) { const v = await k.tun(zu); if (v === false) return; zu(v === undefined ? k.wert ?? true : v); } else zu(k.wert ?? true); }, { gold: k.gold })));
     const b = h('div.blatt' + (breit ? '.breit' : ''), { role: 'dialog', 'aria-modal': 'true', 'aria-label': titel }, titel && h('h2', titel), typeof inhalt === 'string' ? h('p', inhalt) : typeof inhalt === 'function' ? inhalt(zu) : inhalt, knoepfe.length > 0 && reihe);
