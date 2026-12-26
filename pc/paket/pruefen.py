@@ -40,15 +40,16 @@ def sha(p):
     with open(p, "rb") as f: return hashlib.file_digest(f, "sha256").hexdigest()
 def baum(o): return {str(p.relative_to(o)): sha(p) for p in sorted(o.rglob("*")) if p.is_file()}
 def eintraege():
-    r = []
-    for wurzel, n in ((winreg.HKEY_CURRENT_USER, "nur dieser Nutzer"), (winreg.HKEY_LOCAL_MACHINE, "ganzer Rechner")):
-        with winreg.OpenKey(wurzel, r"Software\Microsoft\Windows\CurrentVersion\Uninstall") as k:
-            for i in range(winreg.QueryInfoKey(k)[0]):
-                try:
-                    with winreg.OpenKey(k, winreg.EnumKey(k, i)) as u:
-                        if winreg.QueryValueEx(u, "DisplayName")[0] == "Piks": r.append((winreg.QueryValueEx(u, "DisplayVersion")[0], n))
-                except OSError: pass
-    return r
+    """Was Windows Installer kennt: Fassung und für wen. Direkt gefragt statt in der Registrierung gesucht, deren Ort je nach Windows wechselt."""
+    m = ctypes.windll.msi; r = []; i = 0
+    while True:
+        k = ctypes.create_unicode_buffer(39); art = ctypes.c_ulong(0); sid = ctypes.create_unicode_buffer(256); n = ctypes.c_ulong(256)
+        c = m.MsiEnumProductsExW(None, None, 7, i, k, ctypes.byref(art), sid, ctypes.byref(n)); i += 1
+        if c: return r
+        def frage(was):
+            b = ctypes.create_unicode_buffer(400); l = ctypes.c_ulong(400); wer = None if art.value == 4 else sid.value
+            return b.value if m.MsiGetProductInfoExW(k.value, wer, art.value, was, b, ctypes.byref(l)) == 0 else ""
+        if frage("InstalledProductName") == "Piks": r.append((frage("VersionString"), "ganzer Rechner" if art.value == 4 else "nur dieser Nutzer"))
 def schreibtisch(): return pathlib.Path(ps("[Environment]::GetFolderPath('Desktop')")) / "Piks.lnk"
 def bild(name):
     ps("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; "

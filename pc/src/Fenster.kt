@@ -55,6 +55,10 @@ public static class Wahl { [DllImport("user32.dll")] static extern IntPtr GetFor
         for (versuch in 0..5) { if (runCatching { Desktop.getDesktop().moveToTrash(f) }.getOrDefault(false) && !f.exists()) return; Thread.sleep(250) }
         if (f.exists()) throw Grund("„${f.name}“ ließ sich nicht löschen. Vielleicht ist die Datei gerade woanders geöffnet.")
     }
-    private fun mitPapierkorb(f: File): Boolean { val p = f.absolutePath; if (p.startsWith("\\\\")) return false; val wurzel = f.toPath().toAbsolutePath().root ?: return false; if (!File(wurzel.toFile(), "\$Recycle.Bin").exists()) return false
+    /** Auf einer neuen Festplatte legt Windows den Papierkorb erst beim ersten Löschen an. Darum zählt, ob es ein fest eingebautes Laufwerk ist. */
+    private val feste = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private fun fest(wurzel: String) = feste.getOrPut(wurzel) { Regex("[A-Za-z]:\\\\").matches(wurzel) && runCatching {
+        val p = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", "[IO.DriveInfo]::new('$wurzel').DriveType").redirectError(ProcessBuilder.Redirect.DISCARD).start(); p.outputStream.close(); val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8).trim(); p.waitFor(20, TimeUnit.SECONDS); t == "Fixed" }.getOrDefault(false) }
+    private fun mitPapierkorb(f: File): Boolean { val p = f.absolutePath; if (p.startsWith("\\\\")) return false; val wurzel = f.toPath().toAbsolutePath().root ?: return false; if (!File(wurzel.toFile(), "\$Recycle.Bin").exists() && !fest(wurzel.toString())) return false
         return runCatching { java.nio.file.Files.getFileStore(f.toPath()).getAttribute("volume:isRemovable") != true }.getOrDefault(true) }
 }
