@@ -85,6 +85,8 @@ def schritt(name):
             bereit.append(1); erlauben()
             neu(); tipp("Personen & Dinge", True); ende = time.time() + 240
             while time.time() < ende and da("schaut sich deine Bilder an", 1): time.sleep(5)
+        # Die Frage nach Benachrichtigungen prüfen die Teile 2 und 3; hier käme sie mitten in andere Schritte
+        if os.environ.get("TEIL") == "1" and name.startswith("OneDrive"): adb(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
         run("adb logcat -b crash -c"); t0 = time.time()
         try: h, s = f() or "", "OK"
         except Exception as e: h, s = str(e) or repr(e), "FEHLER"

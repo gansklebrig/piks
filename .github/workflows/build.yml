@@ -136,7 +136,7 @@ jobs:
           echo "Build ${{ github.run_number }} · ${{ github.sha }}" > LAUF.txt
           for i in 1 2 3; do [ -f bericht-$i/BERICHT.md ] && { echo "## Teil $i"; cat bericht-$i/BERICHT.md; echo; }; done > BERICHT.md
           git add -A && git commit -qm "Testbericht ${{ github.run_number }}"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "testbericht:refs/heads/${{ github.ref_name == 'probe-2' && 'testbericht-2' || 'testbericht' }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "testbericht:refs/heads/${{ startsWith(github.ref_name, 'probe-') && format('testbericht-{0}', github.ref_name) || 'testbericht' }}"
 
   # Nur mit echter Signatur und bestandenem Test gibt es ein Release
   release:
