@@ -15,7 +15,7 @@ object Fenster {
     fun oeffnen(adresse: String) {
         val b = browser(); if (b == null) { runCatching { Desktop.getDesktop().browse(java.net.URI(adresse)) }.onFailure { protokoll("Browser", it) }; return }
         // Eigenes Verzeichnis: Das Fenster teilt nichts mit dem normalen Browser, und sein kleiner Zwischenspeicher bleibt bei Piks
-        val a = arrayListOf(b, "--app=$adresse", "--user-data-dir=" + File(Orte.daten, "fenster").path, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions", "--disable-background-mode", "--disk-cache-size=60000000", "--autoplay-policy=no-user-gesture-required", "--window-size=1480,940", "--disable-features=msEdgeSidebarV2,msHubApps,Translate")
+        val a = arrayListOf(b, "--app=$adresse", "--user-data-dir=" + File(Orte.daten, "fenster").path, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions", "--disable-background-mode", "--disk-cache-size=60000000", "--autoplay-policy=no-user-gesture-required", "--window-size=1480,940", "--disable-features=msEdgeSidebarV2,msHubApps,Translate,CalculateNativeWinOcclusion")
         if (!windows) a += listOf("--no-sandbox")
         proz = ProcessBuilder(a).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
     }

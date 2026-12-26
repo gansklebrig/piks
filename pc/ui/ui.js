@@ -55,7 +55,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('contextmenu', e => { if (!tippt(e)) e.preventDefault(); });
 
 /** Blatt in der Mitte. Liefert ein Versprechen, das mit dem Wert des gedrückten Knopfs endet (null = geschlossen). */
-function blatt(titel, inhalt, knoepfe = [], { breit, bereit } = {}) {
+function blatt(titel, inhalt, knoepfe = [], { breit, bereit } = {}) { meldungEl?.remove();
   return new Promise(fertig => {
     let s; const zu = v => { schichtWeg(s); fertig(v ?? null); }; const reihe = h('div.knoepfe', knoepfe.map(k => knopf(k.text, async () => { if (k.tun) { const v = await k.tun(zu); if (v === false) return; zu(v === undefined ? k.wert ?? true : v); } else zu(k.wert ?? true); }, { gold: k.gold })));
     const b = h('div.blatt' + (breit ? '.breit' : ''), { role: 'dialog', 'aria-modal': 'true', 'aria-label': titel }, titel && h('h2', titel), typeof inhalt === 'string' ? h('p', inhalt) : typeof inhalt === 'function' ? inhalt(zu) : inhalt, knoepfe.length > 0 && reihe);
