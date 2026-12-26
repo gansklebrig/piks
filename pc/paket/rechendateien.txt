@@ -1,0 +1,16 @@
+# Reine Rechendateien der Handy-App, die das PC-Programm direkt mitübersetzt (ohne .kt)
+Farbe
+Takt
+AutoSchnitt
+Wirkung
+Rampe
+Stelle
+Felder
+Safe
+Abgleich
+Fuellen
+Ruhe
+Zauber
+QuickXor
+Drehung
+FilmRechnung

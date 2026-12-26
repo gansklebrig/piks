@@ -1,0 +1,101 @@
+name: Piks für Windows
+
+on:
+  push:
+    branches: [pc, pc-paket]
+    paths: ['pc/**', 'app/src/main/java/**', 'app/src/main/assets/schrift/**', '.github/workflows/pc.yml']
+
+# Veröffentlicht wird hier nichts, das macht nur pc-freigabe.yml von Hand
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-${{ github.ref_name }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3   # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Übersetzen und zusammenstellen
+        run: |
+          mkdir -p bericht; set -o pipefail
+          V="$(tr -d '\r\n' < pc/paket/VERSION).${{ github.run_number }}"
+          echo "V=$V" >> "$GITHUB_ENV"; echo "ALT=0.9.${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "Fassung $V · Lauf ${{ github.run_number }} · ${{ github.ref_name }} · ${{ github.sha }}" > bericht/LAUF.txt
+          pc/paket/bauen.sh ordner "$V" 2>&1 | tee bericht/bauen.txt
+      - name: Selbsttest im Quelltext
+        run: |
+          B=pc/paket/build
+          java -Dpiks.daten="$(cygpath -m "$RUNNER_TEMP")/daten" -Dpiks.programm="$(cygpath -m "$PWD")/$B/app" -cp $B/app/piks.jar de.gansklebrig.piks.pc.HauptKt --selbsttest "$(cygpath -m "$RUNNER_TEMP")/quelltext" > /dev/null || SCHLECHT=ja
+          cp "$RUNNER_TEMP/quelltext/selbsttest.txt" bericht/selbsttest-quelltext.txt; cat bericht/selbsttest-quelltext.txt
+          [ -z "${SCHLECHT:-}" ] || { echo "::error::Selbsttest im Quelltext"; exit 1; }
+      # Dasselbe Programm mit kleinerer Nummer: Damit wird die echte Aktualisierung auf das Paket geprüft, das später veröffentlicht wird
+      - name: Pakete bauen
+        if: '!cancelled()'
+        run: |
+          set -o pipefail
+          pc/paket/bauen.sh msi "$ALT" 2>&1 | tee -a bericht/bauen.txt; mkdir -p alt; mv pc/paket/build/msi/Piks-$ALT.msi alt/
+          pc/paket/bauen.sh msi "$V" 2>&1 | tee -a bericht/bauen.txt; cp pc/paket/build/msi/version-pc.json bericht/
+      - name: Paket prüfen
+        if: '!cancelled()'
+        timeout-minutes: 45
+        env:
+          PYTHONUTF8: '1'
+        run: python pc/paket/pruefen.py "alt/Piks-$ALT.msi" "pc/paket/build/msi/Piks-$V.msi" pc/paket/build/msi/version-pc.json bericht
+      - name: Einzelheiten bei Fehlern
+        if: failure()
+        run: cp pc/paket/build/jpackage.txt pc/paket/build/res/main.wxs bericht/ 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        if: '!cancelled()'
+        with:
+          name: bericht
+          path: bericht
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: piks-pc
+          path: |
+            pc/paket/build/msi/*.msi
+            pc/paket/build/msi/version-pc.json
+          retention-days: 30
+          compression-level: 0
+
+  # Nur dieser kleine Teil darf schreiben, und er führt nichts aus dem Programm aus
+  bericht:
+    needs: bauen
+    if: '!cancelled()'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
+        with:
+          name: bericht
+          path: bericht
+      - name: Bericht in Zweig „pc-testbericht“ ablegen, je Zweig ein Ordner
+        env:
+          T: ${{ secrets.GITHUB_TOKEN }}
+          O: ${{ github.ref_name }}
+        run: |
+          U="https://x-access-token:$T@github.com/${{ github.repository }}.git"
+          for i in 1 2 3; do
+            rm -rf z; git clone -q --depth 1 -b pc-testbericht "$U" z 2>/dev/null || git init -q z
+            cd z; H=$(git rev-parse -q --verify HEAD || true); rm -rf "./$O"; cp -r ../bericht "./$O"
+            git checkout -q --orphan neu; git add -A
+            git -c user.name=piks-ci -c user.email=ci@users.noreply.github.com commit -qm "Testbericht $O ${{ github.run_number }}"
+            git push -q --force-with-lease="refs/heads/pc-testbericht:$H" "$U" neu:refs/heads/pc-testbericht && exit 0
+            cd ..; sleep 5
+          done; exit 1
