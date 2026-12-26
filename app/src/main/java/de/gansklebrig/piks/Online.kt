@@ -38,6 +38,7 @@ object Online {
     /** null = dort gelöscht oder kein Bild mehr. [ganz]: alles Alte vorher weg. */
     fun uebernehmen(neu: Map<String, Roh?>, ganz: Boolean) {
         if (neu.isEmpty() && !ganz) return
+        runCatching { Lager.io.submit {}.get() }   // ein Abmelden von eben räumt erst noch auf, sonst löschte es die neue Liste gleich wieder
         val d = Lager.db
         Lager.tat {
             if (ganz) d.execSQL("DELETE FROM online")
