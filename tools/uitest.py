@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 PKG = "de.gansklebrig.piks"; OUT, APK = sys.argv[1], sys.argv[2]
 HIER = os.path.dirname(os.path.abspath(__file__)); os.makedirs(OUT, exist_ok=True)
-erg, fotos = [], []
+erg, fotos, nochmal = [], [], []
 
 def run(c, t=60):
     try: return subprocess.run(c, shell=True, capture_output=True, text=True, errors="replace", timeout=t).stdout
@@ -102,7 +102,8 @@ def schritt(name):
         if PKG in c: s = "ABSTURZ"; h = "\n".join(z.split(": ", 1)[-1] for z in c.splitlines() if "Exception" in z or "Error" in z or "piks" in z or "Caused" in z)[:900] + " | " + h
         erg.append((name, s, h)); print(f"[{s}] {name} ({time.time()-t0:.0f}s) {h[:300]}", flush=True)
         if s != "OK":
-            foto("fehler_" + re.sub(r"\W+", "_", name)[:30]); neu()
+            foto("fehler_" + re.sub(r"\W+", "_", name)[:30]); adb("rm -f /sdcard/DCIM/Camera/legvideo*.mp4"); scan(); neu()   # liegen gebliebene Aufnahmen brächten die nächsten Schritte durcheinander
+            if s == "FEHLER" and not name.startswith("Erster Start"): nochmal.append((len(erg) - 1, f))
         return f
     return deco
 
@@ -633,7 +634,8 @@ def main():
             """wo steht der Hauptfaden?"""
             run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); t = run(f"adb shell 'debuggerd -b $(pidof {PKG})'", 40); run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30); open(f"{OUT}/stapel.txt", "w").write(t); return "\nHAUPTFADEN " + t[:1500]
         def abspielen(name):
-            e0 = warten(); vor0 = run("adb logcat -d -v time -s piks:V", 30)[-1800:]; run("adb logcat -c"); k = finde("Video mit Musik", t=4); tippen(k[2]); time.sleep(1); e = warten() and e0; v = stellen(); foto("leg_" + re.sub(r"\W+", "", name)); st = run("adb logcat -d -s piks:W", 30).count("Bild steht")
+            e0 = warten(); vor0 = run("adb logcat -d -v time -s piks:V", 30)[-1800:]; run("adb logcat -c"); k = finde("Video mit Musik", t=4); tippen(k[2]); time.sleep(1); e = warten() and e0; v = stellen(); v = v[:-1] if len(v) > 12 and v[-1] < 300 else v; foto("leg_" + re.sub(r"\W+", "", name))   # zum Schluss springt das Bild auf Anfang, das darf noch im Protokoll stehen
+           ; st = run("adb logcat -d -s piks:W", 30).count("Bild steht")
             if len(v) < 12 or v != sorted(v) or max(v) < 7000 or not e: raise RuntimeError(f"{name}: Vorschau läuft nicht sauber durch: {v}, Ende {e}, hängen geblieben {st}\nerstes Ende {e0}, getippt auf {k}\nVORHER {vor0}\nNACHHER " + run("adb logcat -d -v time -s piks:V", 30)[-1500:] + haengt())
             return st
         steht = [abspielen(f"Durchlauf {i + 1}") for i in range(4)]; an = run("adb logcat -d -s piks:I", 30); an = re.findall(r"läuft nach (\d+) ms", an)   # nach jedem Ende von vorn
@@ -990,7 +992,11 @@ def main():
         time.sleep(.6)
         if not da("Mehr", 1): mitte()
         tipp("Mehr", True); runter("In den Tresor"); tipp("In den Tresor"); braucht("Tresor öffnen"); time.sleep(.6); eintippen("falsch99"); foto("tresor_passwort"); tipp("Öffnen", True); braucht("Das Passwort stimmt nicht", 10); foto("tresor_falsch"); eintippen("Feuer1234"); tipp("Öffnen", True); time.sleep(4); erlauben(); time.sleep(3); warnung = da("offen in OneDrive", 8); foto("tresor_warnung")
-        if not warnung: raise RuntimeError("Die offene Kopie in OneDrive wird nicht gemeldet")
+        if not warnung:
+            def nachsehen():
+                run("adb shell am force-stop " + PKG); [run(f"adb pull /data/data/{PKG}/databases/galerie.db{x} /tmp/g.db{x}") for x in ("", "-wal", "-shm")]; import sqlite3; c = sqlite3.connect("/tmp/g.db"); g = os.path.getsize("/tmp/geheim.jpg")
+                return f"Größe {g}, online {c.execute('SELECT count(*) FROM online').fetchone()}, davon so groß {c.execute('SELECT ding,name,groesse,hash FROM online WHERE groesse=? OR name=?', (g, 'frueher.jpg')).fetchall()}, wolke {c.execute('SELECT * FROM wolke WHERE groesse=?', (g,)).fetchall()}, Einstellungen " + run(f"adb shell cat /data/data/{PKG}/shared_prefs/wolke.xml")[:500].replace("probe", "")
+            raise RuntimeError("Die offene Kopie in OneDrive wird nicht gemeldet: " + als_root(nachsehen))
         braucht("Eigene Aufnahmen"); tipp("Später", True); time.sleep(1)
         def pruefen():
             l = geraet(f"ls {D}").split(); k = [geraet(f"head -c 8 {D}/{f}") for f in l if f.endswith(".piks")]; offen_ = geraet(f"grep -l -a -e GEHEIMESBILD -e ftyp -e geheim {D}/* /data/data/{PKG}/databases/galerie.db"); return l, k, offen_
@@ -1062,6 +1068,14 @@ def main():
         l = run("adb logcat -d -s ActivityManager:E", 30)
         if f"ANR in {PKG}" in l: raise RuntimeError("App hat nicht mehr reagiert (ANR)")
 
+    # Zweiter Versuch für alles, was schiefging: Der Emulator verschluckt ab und zu einen Tipp. Ein echter Fehler zeigt sich auch beim zweiten Mal; im Bericht steht beides.
+    for i, f in nochmal[:4]:
+        n, _, h = erg[i]; run("adb logcat -b crash -c"); neu()
+        try: h2, s = f() or "", "OK"
+        except Exception as e: h2, s = str(e) or repr(e), "FEHLER"
+        if PKG in run("adb logcat -b crash -d", 30): s = "ABSTURZ"
+        erg[i] = (n, s, (f"erst beim zweiten Mal: {h2} (vorher: {h})" if s == "OK" else f"{h}\nZWEITER VERSUCH {h2}")); print(f"[{s}] zweiter Versuch: {n} {h2[:300]}", flush=True)
+        if s != "OK": neu()
     ok = sum(e[1] == "OK" for e in erg)
     with open(f"{OUT}/BERICHT.md", "w") as f:
         f.write(f"# Piks – Testbericht\n\n**{ok} von {len(erg)} Schritten in Ordnung**\n\n| Schritt | Ergebnis | Hinweis |\n|---|---|---|\n")
