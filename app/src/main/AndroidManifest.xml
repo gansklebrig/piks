@@ -21,6 +21,8 @@
 
     <queries>
         <package android:name="de.goldformat.app" />
+        <!-- Lieder aus der eigenen Sammlung in der Musik-App, siehe MukkeBib.kt -->
+        <package android:name="de.gansklebrig.mukke" />
         <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="*/*" /></intent>
     </queries>
 

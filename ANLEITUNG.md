@@ -16,7 +16,8 @@ Ein Bild lange drücken und weiterziehen. Unten: Teilen, Album, Verschieben, Lö
 Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - Unten die Stücke: antippen wählt eines aus. Die goldenen Griffe kürzen ein Video, bei Fotos stellst du ein, wie lange sie stehen. „Früher“ und „Später“ ändern die Reihenfolge, das Plus fügt etwas hinzu.
 - **Musik:** ein Stück vom Handy wählen, festlegen, wo es beginnt, und Lautstärke von Musik und Originalton einstellen. „Fotos auf die Musik verteilen“ lässt den Film mit der Musik enden.
-- **Format:** quer, hoch oder Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
+- **Größe:** Beim Speichern wählst du HD, Full HD, 2K oder 4K (je nach Handy) und siehst, wie groß die Datei ungefähr wird. „Kleinere Datei“ nimmt H.265.
+- **Format:** Quer 16:9 oder 4:3, Hoch 9:16 oder 4:5, Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
 - **Umordnen:** ein Stück gedrückt halten und an die neue Stelle ziehen.
 - **Tempo und Text** gelten je Stück: Zeitlupe nur für den einen Moment, ein Titel über einem Stück oder als eigene Titelkarte davor.
 - **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf.
@@ -25,15 +26,29 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
   - **Mit Klick anhören** spielt die Musik mit Klicks: hoch auf der Eins, besonders hell bei jedem Schnitt.
   - Passt der Klick nicht: „Einstellen“. Drehregler für Tempo und Versatz, „Eins weiter“, halbes und doppeltes Tempo, 3/4-Takt oder den Takt selbst mitklopfen.
 - **Auf den Drop** (Reiter „Takt“): Tippe dein bestes Stück an, dann „Auf den Drop legen“. Piks sucht, wo die Musik richtig losgeht, und dein Stück beginnt genau dort. Der Filmanfang richtet sich danach. Ist es die falsche Stelle: „Ändern“, oder schlag- und taktweise nachrücken.
+- **Ränder:** Passt ein Stück nicht ins Format (Hochkant im Breitbild oder umgekehrt), wählst du unter „Format“: weicher Hintergrund, schwarz oder **Andere Aufnahmen**. Dann laufen in den freien Rändern weitere Videos und Bilder aus dem Film mit und wechseln im selben Takt.
+- **Mixer** (Reiter „Musik“): je ein Regler für Musik und Originalton, ein Tipp auf den Lautsprecher schaltet stumm. „Einzelne Videos“ stellt jedes Video für sich ein, unter „Schnitt“ gibt es „Ton dieses Stücks“ für ein einzelnes Stück. Bis 200 % geht es lauter als aufgenommen. Den Mixer gibt es auch beim Autoschnitt und je Feld in der Videocollage. Stücke in Zeitlupe bleiben ohne Originalton.
+- **Lieder von Bandcamp:** Bei „Musik wählen“ gibt es den Reiter „Bandcamp“ mit deiner Sammlung aus der Mukke-App. Antippen holt das Lied auf das Handy, danach wählst du die Stelle auf der Wellenform. Aufräumen kannst du geholte Lieder in den Einstellungen.
 - **Übergänge** (Reiter „Effekte“): Hart, Weich, Zoom, Wischen, Drehen, Blitz, Über Schwarz oder Glut. Für alle Stücke oder nur für eins.
 - **Effekte auf den Schlag:** Zoom-Stoß, Aufblitzen, Wackeln und Standbild, am Schnitt, auf jeden Takt oder jeden Schlag. „Passend zur Musik auswählen“ setzt sie sparsam und nur dort, wo die Musik etwas Neues bringt.
 - **Übergang ansehen** und **Film ansehen** rechnen die Vorschau genau so, wie der Film wird. Die schnelle Vorschau deutet Übergänge nur an.
 - **Feuer-Look** (Schalter, sonst aus): Flammen leuchten, der Hintergrund wird schwarz. Auf Wunsch ziehen sie Lichtspuren.
 - **Autoschnitt:** Videos auswählen → „Mehr“ → **Autoschnitt**, Lied wählen, Stil und Länge antippen, „Los“. Piks sucht bewegte, gut sichtbare Stellen und schneidet sie auf den Beat, die stärkste auf den Drop. „Andere Version“ mischt neu, ändern kannst du danach alles. Im Film steht er auch unter „Schnitt“.
+- **Beste Momente markieren:** im Autoschnitt unter „Beste Momente“ oder im Vollbild unter „Mehr“. Video laufen lassen und im richtigen Augenblick auf „Moment markieren“ tippen. Diese Stellen kommen sicher in den Film. Je Moment wählst du „Wie es passt“, „Normal“, „Zeitlupe“ oder „Kurz abbremsen“, und einen legst du „Auf den Drop“.
+- **Länge und Schnitte:** Zwei Regler im Autoschnitt sagen ungefähr, wie lang der Film wird und wie oft geschnitten wird. Alle Schnitte bleiben auf dem Beat.
 - **Vorlagen** (Reiter „Effekte“, ganz unten): Merkt sich Rhythmus, Tempo, Übergänge, Effekte und Look eines Films. Du kannst sie auf andere Filme anwenden oder im Autoschnitt auswählen.
 - **Tempo-Rampe:** Stück antippen, „Tempo“, dann „Schnell, langsam, schnell“, „In die Zeitlupe hinein“ oder „Aus der Zeitlupe heraus“. Im Takt liegt der Wechsel auf einem Schlag. Am schönsten mit Videos in 60 oder mehr Bildern pro Sekunde.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.
 - Tipp auf das Bild spielt die Vorschau. „Speichern“ rechnet den Film im Hintergrund; du kannst Piks solange verlassen. Er landet in „Movies/Piks“, die Originale bleiben unverändert.
+
+## Videocollage: mehrere Videos in einem Bild
+Zwei oder mehr Aufnahmen auswählen → „Mehr“ → **Videocollage**. Oder im Film unter „Format“ → **Kleines Fenster oder geteiltes Bild**, dann ist der Film schon das große Bild.
+- **Anordnung:** kleines Fenster, 2, 3 oder 4 Felder, dazu das Bildformat.
+- **Automatisch füllen:** Piks verteilt die besten Stellen auf die Felder und schneidet sie auf dein Lied. Du bestimmst Länge, Schnittzahl und Zeitlupe, ob jedes Feld sein eigenes Video bekommt und ob die Felder gleichzeitig oder versetzt wechseln.
+- **Von Hand:** ein Feld antippen und den goldenen Rahmen auf die gewünschte Stelle schieben. „Einzeln schneiden“ öffnet das Feld im Film-Editor, mit Tempo, Effekten und Text.
+- **Tauschen:** ein Feld halten und auf ein anderes ziehen.
+- **Kleines Fenster:** im Bild an den Platz schieben, zwei Finger ändern die Größe. Quadrat oder Kreis, und wann es erscheint und verschwindet.
+- **Ansehen** zeigt genau das Ergebnis. Beim Speichern gibt es auch **Jedes Feld als eigenes Video**.
 
 ## Rückblick
 Gibt es Bilder von heute aus früheren Jahren, steht über der Galerie eine Zeile, höchstens einmal am Tag. Alle Jahre stehen auf der dritten Seite. Unter Einstellungen lässt sich ein Rahmen auf den Startbildschirm legen, der jeden Tag ein altes Bild zeigt.
