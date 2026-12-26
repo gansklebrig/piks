@@ -330,8 +330,10 @@ def main():
         finally: adb(f"'dumpsys battery reset; settings put system screen_off_timeout {alt}; svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'"); time.sleep(1.5); neu()
     @schritt("Bildschirm und Sprung: doppelt tippen springt 10 Sekunden")
     def _():
-        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); v = [k for k in knoten() if re.match(r"Video \d+, ", k[1] or k[0]) and "4:00" in (k[1] or k[0])]
-        tippen(v[0][2]) if v else tipp("Video 1,"); time.sleep(1.5); W, H = groesse(); mitte(); run("adb logcat -c")
+        farbvideo("sprung", "0x907040", 90, 0); scan(); neu()
+        tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); v = [k for k in knoten() if re.match(r"Video \d+, ", k[1] or k[0]) and "1:30" in (k[1] or k[0])]
+        if not v: raise RuntimeError("langes Video fehlt: " + "; ".join((k[1] or k[0]) for k in knoten())[:400])
+        tippen(v[0][2]); time.sleep(1.5); W, H = groesse(); mitte(); run("adb logcat -c")
         def tippe(x, n): adb("'" + "; ".join([f"input tap {int(W*x)} {int(H*.55)}"] * n) + "'"); time.sleep(.35); foto(f"sprung_{'vor' if x > .5 else 'zurueck'}"); time.sleep(1.2)
         mitte(); time.sleep(2.5)
         def spruenge(): return [int(x) for x in re.findall(r"Sprung nach (\d+)", run("adb logcat -d -s piks:I", 30))]
@@ -486,7 +488,7 @@ def main():
         if "Länge 3,0" in t: raise RuntimeError("Kürzen wirkt nicht: " + t)
         tipp("Stück hinzufügen", True); time.sleep(1.5); bilder(1); tipp("Hinzufügen", True); time.sleep(1); tipp("Hinter Stück 1", True); time.sleep(2); braucht("von 3"); foto("film_foto"); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2.5); foto("musikwahl"); tipp("Testlied"); time.sleep(2); braucht("Musik beginnt bei"); foto("film_musik")
         tipp("Format", True); tipp("Hoch 9:16"); time.sleep(1); foto("film_hoch"); tipp("Quer 16:9"); time.sleep(1); tipp("Schnitt", True); tipp("Film-Vorschau"); time.sleep(3); foto("film_vorschau"); tipp("Film-Vorschau"); time.sleep(1)
-        tipp("Speichern", True); time.sleep(1); foto("film_groesse"); tipp("Full HD", True); tipp("Film speichern", True); time.sleep(1.5); erlauben(); foto("film_rechnet"); braucht("Film gespeichert", 300); foto("film_fertig"); f = adb("ls -t /sdcard/Movies/Piks/Film_*.mp4").split(); run(f"adb pull '{f[0]}' /tmp/film.mp4", 120)
+        tipp("Speichern", True); time.sleep(1); foto("film_groesse"); tipp("Full HD", True); run("adb logcat -c"); tipp("Film speichern", True); time.sleep(1.5); erlauben(); foto("film_rechnet"); gemeldet("Film gespeichert", 300); foto("film_fertig"); f = adb("ls -t /sdcard/Movies/Piks/Film_*.mp4").split(); run(f"adb pull '{f[0]}' /tmp/film.mp4", 120)
         p = run("ffprobe -v error -show_entries stream=codec_type,duration,width,height -of csv=p=0 /tmp/film.mp4").split(); d = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/film.mp4") or 0)
         for i, z in enumerate((.9, 3.2, d - 2)): run(f"ffmpeg -y -loglevel error -ss {z:.2f} -i /tmp/film.mp4 -frames:v 1 -vf scale=640:-1 '{OUT}/film{i+1}.jpg'")
         run("ffmpeg -y -loglevel error -i /tmp/dreh.mp4 -frames:v 1 /tmp/drehq.png"); laut = re.search(r"mean_volume: (-?[\d.]+)", subprocess.run("ffmpeg -i /tmp/film.mp4 -af volumedetect -f null - 2>&1", shell=True, capture_output=True, text=True).stdout)
@@ -979,7 +981,8 @@ def main():
         if adb("ls /sdcard/DCIM/Camera/").count("geheim.mp4"): raise RuntimeError("Original liegt noch da")
         # zweite Datei: der Tresor ist wieder zu und fragt; ein falsches Passwort kommt nicht hinein; die offene Kopie in OneDrive wird gemeldet
         los(); suche = adb("content query --uri content://media/external/images/media --projection _id:_display_name:datetaken --where \"_display_name=\\'geheim.jpg\\'\""); alle = [k for k in knoten() if k[1].startswith("Bild 1,")]; ziel = None
-        for k in range(1, 9):
+        for k in range(1, 16):
+            if not da(f"Bild {k},", 2): continue   # dazwischen stehen auch Videos
             tipp(f"Bild {k},"); time.sleep(1.2); mitte(); tipp("Details", True); time.sleep(1); g = da("geheim.jpg", 2); zurueck()
             if g: ziel = k; break
             zurueck(); time.sleep(.8)
