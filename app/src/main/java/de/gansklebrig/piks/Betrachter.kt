@@ -199,28 +199,28 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
         if (m.online != null && !(spieler != null && fuer == m.id) && adresse?.first != m.id) { Online.mitFunk(context.act, if (Online.schonDa(m)) 0 else maxOf(m.groesse, 1), "Das Video", 1) { stromHolen(m) }; return }
         spielKnopf.visibility = GONE; pause.setImageResource(R.drawable.ic_pause); pause.contentDescription = "Pause"
         val s = spieler
-        if (s != null && fuer == m.id) { Wach.halten(this, Wach.BILD, true); if (bereit) { tonDa(s); s.start() }; return }
+        if (s != null && fuer == m.id) { Wach.halten(this, Wach.BILD, true); zuEnde = false; if (bereit) { tonDa(s); s.start() }; return }
         stopp(); fuer = m.id; bereit = false; Wach.halten(this, Wach.BILD, true)   // erst nach stopp(), das nimmt es weg
         video.visibility = VISIBLE; flaeche.videoPlatz()
         spieler = MediaPlayer().apply {
             setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
             setOnPreparedListener { bereit = true; tonDa(it); if (sprungAb >= 0) { it.seekTo(sprungAb.toLong(), MediaPlayer.SEEK_CLOSEST); sprungAb = -1 }; it.start(); haupt.post(takt) }
-            setOnCompletionListener { anhalten(); it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
+            setOnCompletionListener { anhalten(); zuEnde = true; it.seekTo(0); regler.progress = 0; if (dia) flaeche.weiter() }
             setOnErrorListener { _, _, _ -> stopp(); if (dia) flaeche.weiter() else spielKnopf.visibility = VISIBLE; Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen."); true }
             if (schirm != null) setSurface(schirm) else if (video.isAvailable) { schirm = Surface(video.surfaceTexture); setSurface(schirm) }
             runCatching { val ad = adresse; adresse = null; if (m.online != null) ad!!.second.let { q -> if (q.schluessel == null) setDataSource(q.url) else setDataSource(context, android.net.Uri.parse(q.url), mapOf("Authorization" to "Bearer ${q.schluessel}")) } else if (m.datei != null) setDataSource(Tresor.quelle(m.datei)) else setDataSource(context, m.uri); prepareAsync() }.onFailure { stopp(); Meldung.zeigen(context.act, "Dieses Video lässt sich nicht abspielen.") }
         }
     }
     // ---------- Doppelt tippen springt ----------
-    private var sprungUm = 0L; private var sprungZu = 0; private var sprungVor = false; private var sprungAb = -1; private var sprungWeite = 0
+    private var sprungUm = 0L; private var sprungZu = 0; private var sprungVor = false; private var sprungAb = -1; private var sprungWeite = 0; /** lief gerade bis zum Schluss durch */ private var zuEnde = false
     private val sprungWeg = Runnable { sprungWort.animate().alpha(0f).setDuration(200).withEndAction { sprungWort.visibility = GONE } }
     /** gerade gesprungen: jeder weitere Tipp auf dieselbe Seite springt noch einmal */
     private fun springtNoch(vor: Boolean) = sprungVor == vor && android.os.SystemClock.uptimeMillis() - sprungUm < 700
     /** 10 Sekunden vor oder zurück. Läuft das Video noch nicht, fängt es dort an. */
     private fun springen(vor: Boolean) { val m = jetzt ?: return; val s = spieler?.takeIf { fuer == m.id }; val noch = springtNoch(vor); val ganz = (if (s != null && bereit) s.duration else m.dauer.toInt()).coerceAtLeast(1)
-        val von = if (android.os.SystemClock.uptimeMillis() - sprungUm < 700) sprungZu else if (s != null && bereit) s.currentPosition else maxOf(0, sprungAb)
+        val von = if (android.os.SystemClock.uptimeMillis() - sprungUm < 700) sprungZu else if (s != null && bereit) (if (zuEnde && !vor) ganz else s.currentPosition) else maxOf(0, sprungAb); val weiter = zuEnde && !vor; zuEnde = false
         sprungZu = (von + if (vor) 10_000 else -10_000).coerceIn(0, maxOf(0, ganz - 300)); val weit = Math.abs(sprungZu - von); sprungWeite = (if (noch) sprungWeite else 0) + weit; sprungVor = vor; sprungUm = android.os.SystemClock.uptimeMillis()
-        if (s != null && bereit) { s.seekTo(sprungZu.toLong(), MediaPlayer.SEEK_CLOSEST); regler.progress = (sprungZu * 1000L / ganz).toInt(); zeitL.text = dauer(sprungZu.toLong()) } else { sprungAb = sprungZu; if (s == null) abspielen() }
+        if (s != null && bereit) { s.seekTo(sprungZu.toLong(), MediaPlayer.SEEK_CLOSEST); regler.progress = (sprungZu * 1000L / ganz).toInt(); zeitL.text = dauer(sprungZu.toLong()); if (weiter) abspielen() } else { sprungAb = sprungZu; if (s == null) abspielen() }
         android.util.Log.i("piks", "Sprung nach $sprungZu"); sprungWort.text = if (weit == 0) (if (vor) "Ende" else "Anfang") else "${Math.round(sprungWeite / 1000f)} Sekunden ${if (vor) "vor" else "zurück"}"
         (sprungWort.layoutParams as LayoutParams).apply { gravity = Gravity.CENTER_VERTICAL or if (vor) Gravity.RIGHT else Gravity.LEFT; sprungWort.layoutParams = this }; sprungWort.animate().cancel(); sprungWort.alpha = 1f; sprungWort.visibility = VISIBLE; haupt.removeCallbacks(sprungWeg); haupt.postDelayed(sprungWeg, 700); flaeche.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
     /** Nur ein Video mit Ton hält fremde Musik an */

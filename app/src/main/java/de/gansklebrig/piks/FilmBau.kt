@@ -313,6 +313,12 @@ object FilmTon {
     fun mischen(orig: File?, musik: File?, n: Long, tonLaut: Float, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean) = mischen(if (orig == null) emptyList() else listOf(Stimme(orig, longArrayOf(n), floatArrayOf(tonLaut))), musik, n, musikLaut, ausblenden, hart, abbruch)
     /** Mischt die [stimmen] und die Musik (Rohdateien mit bis zu [n] Abtastpaaren) und liefert die fertige AAC-Spur. */
     fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null): Spur {
+        // Ist das Handy voll ausgelastet, bleibt der Kodierer manchmal stehen. Mit einem frischen geht es weiter; die Rohdateien sind ja noch da.
+        for (v in 0..1) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: MediaCodec.CodecException) { android.util.Log.w("piks", "Tonkodierer", e) }
+        return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz)
+    }
+    private class Steht : IllegalStateException("Ton: es geht nicht weiter")
+    private fun einmal(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, platz: FloatArray?): Spur {
         val je = (RATE * Vortritt.SCHRITT).toInt(); fun raum(q: Long): Float { if (platz == null || platz.isEmpty()) return 1f; val x = q / je.toFloat(); val i = x.toInt().coerceIn(0, platz.size - 1); val a = platz[i]; return a + (platz[minOf(i + 1, platz.size - 1)] - a) * (x - i).coerceIn(0f, 1f) }
         // Ganze Vorlauf-Pakete fallen weg, nur der Rest wird am Anfang übersprungen: so bleibt der erste Anschlag hörbar
         val f = format(); val weg = verzug / 1024; val vz = (verzug % 1024).toLong(); val rein0 = n + weg * 1024L
@@ -327,7 +333,7 @@ object FilmTon {
             val aus = if (ausblenden) minOf(n / 2f, RATE * 2.5f) else RATE * .3f; val ein = RATE * if (hart) .003f else .2f; val schluss = RATE * .15f
             fun wert(q: ByteArray, p: Int) = ((q[p].toInt() and 255) or (q[p + 1].toInt() shl 8)).toShort().toFloat()
             while (true) {
-                if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 20000) throw IllegalStateException("Ton: es geht nicht weiter")
+                if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 20000) throw Steht()
                 if (!rein) { val i = en.dequeueInputBuffer(2000); if (i >= 0) { val bb = en.getInputBuffer(i)!!; bb.clear(); bb.order(ByteOrder.LITTLE_ENDIAN)
                     val paare = minOf(rein0 - k, (minOf(bb.capacity(), 8192) / 4).toLong()).toInt()
                     if (paare <= 0) { en.queueInputBuffer(i, 0, 0, k * 1_000_000 / RATE, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true }

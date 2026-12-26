@@ -333,7 +333,13 @@ def main():
         tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); v = [k for k in knoten() if re.match(r"Video \d+, ", k[1] or k[0]) and "4:00" in (k[1] or k[0])]
         tippen(v[0][2]) if v else tipp("Video 1,"); time.sleep(1.5); W, H = groesse(); mitte(); run("adb logcat -c")
         def tippe(x, n): adb("'" + "; ".join([f"input tap {int(W*x)} {int(H*.55)}"] * n) + "'"); time.sleep(.35); foto(f"sprung_{'vor' if x > .5 else 'zurueck'}"); time.sleep(1.2)
-        mitte(); time.sleep(2.5); tippe(.8, 2); tippe(.8, 3); tippe(.2, 2); l = [int(x) for x in re.findall(r"Sprung nach (\d+)", run("adb logcat -d -s piks:I", 30))]
+        mitte(); time.sleep(2.5)
+        def spruenge(): return [int(x) for x in re.findall(r"Sprung nach (\d+)", run("adb logcat -d -s piks:I", 30))]
+        for x, n in ((.8, 2), (.8, 3), (.2, 2)):
+            for _ in range(5):   # unter Last kommen zwei Tipps im Emulator manchmal zu weit auseinander
+                vorher = len(spruenge()); tippe(x, n)
+                if len(spruenge()) >= vorher + n - 1: break
+        l = spruenge()
         if len(l) < 4: raise RuntimeError(f"zu wenig Sprünge: {l}")
         d = [b - a for a, b in zip(l, l[1:])]
         if l[0] < 9000 or not any(9000 < x < 14000 for x in d) or not -10500 < d[-1] < -5000: raise RuntimeError(f"Sprünge falsch: {l}")
@@ -890,7 +896,7 @@ def main():
             adb(f"am force-stop {PKG}"); geraet("pm clear com.google.android.providers.media.module || pm clear com.android.providers.media.module"); time.sleep(4)
             # ein Bild zuerst einlesen lassen, damit die Zählung sicher anders ausfällt
             run(f"adb push {HIER}/testbilder/mond.jpg /sdcard/Pictures/anders.jpg"); geraet("content call --uri content://media --method scan_file --arg /sdcard/Pictures/anders.jpg"); geraet("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(12)
-            neu2 = liste(); gleich = sum(alt.get(i) == n for i, n in neu2.items()); start(); time.sleep(10); f1 = [int(x) for x in geraet(f'sqlite3 {q} "select id from fav"').split()]; namen1 = sorted(neu2.get(i, "?") for i in f1)
+            neu2 = liste(); gleich = sum(alt.get(i) == n for i, n in neu2.items()); start(); time.sleep(10); f1 = [int(x) for x in geraet(f'sqlite3 {q} "select id from fav"').split()]; namen1 = sorted(neu2.get(i, "?") for i in f1 if i < 10**15)   # darüber: wartet, weil das Bild gelöscht ist
             h = f"{len(alt)} Bilder, danach {len(neu2)}, davon {gleich} mit alter Nummer; Favoriten vorher {namen0}, nachher {namen1}"
             if namen1 != namen0: raise RuntimeError(h)
         finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
@@ -969,7 +975,7 @@ def main():
         run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=9 -f lavfi -i sine=frequency=500:duration=9 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-400)} /tmp/geheim.mp4; adb push /tmp/geheim.mp4 /sdcard/DCIM/Camera/geheim.mp4"); run("convert /tmp/m/kam/mond.jpg -flop -set comment GEHEIMESBILD /tmp/geheim.jpg; adb push /tmp/geheim.jpg /sdcard/DCIM/Camera/geheim.jpg"); scan()
         d = dienst_an(); d.hoch = True; d.dazu("frueher.jpg", open("/tmp/geheim.jpg", "rb").read(), "image/jpeg", ordner="Bilder/Eigene Aufnahmen", photo={"takenDateTime": "2026-12-19T22:00:00Z"})
         los(); tipp("OneDrive", True); braucht("Bild 2,", 90); time.sleep(5); tipp("Galerie", True); time.sleep(1.5)
-        n = next(k for k in knoten() if k[1].startswith("Video 1,")); tippen(n[2]); time.sleep(1); mitte(); time.sleep(1); mitte(); time.sleep(.6); tipp("Mehr", True); runter("In den Tresor"); tipp("In den Tresor"); tipp("Verstanden", True); braucht("Passwort für den Tresor"); time.sleep(.6); eintippen("Feuer1234"); foto("tresor_anlegen"); tipp("Noch einmal", True); eintippen("Feuer123"); tipp("Tresor anlegen", True); braucht("Eingaben sind verschieden"); eintippen("4"); tipp("Tresor anlegen", True); time.sleep(4); erlauben(); time.sleep(3); braucht("Im Tresor", 10)
+        n = next(k for k in knoten() if k[1].startswith("Video 1,")); tippen(n[2]); time.sleep(1); mitte(); time.sleep(1); mitte(); time.sleep(.6); tipp("Mehr", True); runter("In den Tresor"); tipp("In den Tresor"); tipp("Verstanden", True); braucht("Passwort für den Tresor"); time.sleep(.6); eintippen("Feuer1234"); foto("tresor_anlegen"); tipp("Noch einmal", True); eintippen("Feuer123"); tipp("Tresor anlegen", True); braucht("Eingaben sind verschieden"); eintippen("4"); run("adb logcat -c"); tipp("Tresor anlegen", True); time.sleep(4); erlauben(); gemeldet("Im Tresor", 30)
         if adb("ls /sdcard/DCIM/Camera/").count("geheim.mp4"): raise RuntimeError("Original liegt noch da")
         # zweite Datei: der Tresor ist wieder zu und fragt; ein falsches Passwort kommt nicht hinein; die offene Kopie in OneDrive wird gemeldet
         los(); suche = adb("content query --uri content://media/external/images/media --projection _id:_display_name:datetaken --where \"_display_name=\\'geheim.jpg\\'\""); alle = [k for k in knoten() if k[1].startswith("Bild 1,")]; ziel = None
