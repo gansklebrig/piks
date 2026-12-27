@@ -34,6 +34,12 @@ object Bestand {
     const val KARTE = "karte"; private val karte = Ding(KARTE, BILD, File("Titelkarte"), 0, 0, 0, 0, 0, 0, false)
     fun ding(id: String): Ding? = nach[id] ?: if (id == KARTE) karte else if (id.startsWith("u:")) runCatching { Umkehr.ding(id) }.getOrNull() else null
     fun alle() = nach.values.filter { it.art != AUDIO }.sortedByDescending { it.datum }
+    /** Bleibt eine Aufnahme für sich (Einstellung `ohne`, siehe `galerie.js`)? Dann darf sie in keiner Übersicht auftauchen, auch nicht als Porträt */
+    fun fuerSich(): (Ding) -> Boolean {
+        val o = (Merk.hole<Map<String, Any?>>("einst", emptyMap())["ohne"] as? List<*>)?.filterIsInstance<String>() ?: emptyList(); if (o.isEmpty()) return { false }
+        val ordner = o.filter { it.startsWith("o:") }.map { it.substring(2) }; val a = Merk.alben(); val ids = o.filter { it.startsWith("a:") }.flatMapTo(HashSet()) { a[it.substring(2)] ?: emptyList() }
+        return { d -> d.id in ids || ordner.any { d.ordner == it || d.ordner.startsWith(it) && d.ordner[it.length] in "/\\" } }
+    }
     fun lieder() = nach.values.filter { it.art == AUDIO }.sortedBy { it.name.lowercase() }
     fun kennung(f: File) = java.security.MessageDigest.getInstance("SHA-1").digest(f.path.toByteArray()).take(9).joinToString("") { "%02x".format(it) }
     fun art(f: File): Int = when (f.extension.lowercase()) { in BILDER -> BILD; in VIDEOS -> VIDEO; in TOENE -> AUDIO; else -> -1 }
