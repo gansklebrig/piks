@@ -41,6 +41,7 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Dieses Stück:** welche Stelle der Aufnahme läuft, Tempo und Rampen, rückwärts und Bumerang, Ausschnitt und Kamerafahrt, Text, eigener Ton, Übergang und Effekte. Das Schloss hält ein Stück fest.
 - **Ganzer Film:** Autoschnitt, Musik und Takt, Lautstärke, Übergänge und Effekte, Farben, Format, Medien.
 - **Autoschnitt:** Lied, Stil, Länge und Zahl der Schnitte wählen, „Schneiden“. „Andere Version“ mischt neu, Gesperrtes bleibt.
+- **Länge der Stücke** (beim Autoschnitt): schneidet seltener oder öfter, Stücke halb bis zwölfmal so lang. „Jede Aufnahme zeigen“ geht vor. Von Hand geht es unter „Musik“ bis sechzehn Takte je Stück.
 - **Ruhig beginnen** und **Ruhig ausklingen** geben dem Film einen Einstieg und einen Schluss.
 - **Im Takt schneiden** legt jeden Schnitt auf einen Schlag. **Auf den Drop** lässt ein Stück genau dort beginnen, wo die Musik losgeht.
 - **Musik wählen:** links stehen die Quellen und deine Ordner mit Unterordnern, rechts die Lieder darin. Das Dreieck spielt ein Lied vor. Die Suche geht über alle Ordner.
