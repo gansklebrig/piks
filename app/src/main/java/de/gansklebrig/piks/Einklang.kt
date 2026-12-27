@@ -67,4 +67,6 @@ object Einklang {
             else { if (y.id in nb || gb || !eindeutig(k)) continue; nb[y.id] = x.name; fertigB += y.id; if (!ga) { n += Paar(x.id, y.id, x.name); fertigA += x.id } } }
         return Namen(n, na, nb, fragen)
     }
+    /** Einträge mit eigenem Zeitstempel (Profile): Der jüngere gewinnt. Ergebnis = was nach [a] und was nach [b] muss */
+    fun juenger(a: Map<String, Long>, b: Map<String, Long>): Pair<Set<String>, Set<String>> = b.filter { (k, z) -> z > (a[k] ?: Long.MIN_VALUE) }.keys to a.filter { (k, z) -> z > (b[k] ?: Long.MIN_VALUE) }.keys
 }

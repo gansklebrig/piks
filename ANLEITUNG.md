@@ -18,7 +18,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - Unten die Stücke: antippen wählt eines aus. Die goldenen Griffe kürzen ein Video, bei Fotos stellst du ein, wie lange sie stehen. „Früher“ und „Später“ ändern die Reihenfolge, das Plus fügt etwas hinzu.
 - **Musik:** ein Stück vom Handy wählen, festlegen, wo es beginnt, und Lautstärke von Musik und Originalton einstellen. „Fotos auf die Musik verteilen“ lässt den Film mit der Musik enden.
 - **Größe:** Beim Speichern wählst du HD, Full HD, 2K oder 4K (je nach Handy) und siehst, wie groß die Datei ungefähr wird. „Kleinere Datei“ nimmt H.265.
-- **Format:** Quer 16:9 oder 4:3, Hoch 9:16 oder 4:5, Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
+- **Format:** Quer 16:9, 4:3 oder Ultrabreit 21:9 (UWQHD, 3440 × 1440), Hoch 9:16 oder 4:5, Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
 - **Umordnen:** ein Stück gedrückt halten und an die neue Stelle ziehen.
 - **Tempo und Text** gelten je Stück: Zeitlupe nur für den einen Moment, ein Titel über einem Stück oder als eigene Titelkarte davor.
 - **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf. „Zufällig“ mischt kurze und lange Stücke, noch einmal tippen mischt neu; der Film bleibt gleich lang.
@@ -45,6 +45,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Anfang und Ende:** Im Autoschnitt beginnt der Film sofort, mit einem ruhigen Einstieg oder mit einem Einstieg samt Titel. Am Ende blendet er aus, klingt ruhig aus oder endet hart auf dem Schlag.
 - **Länge und Schnitte:** Der Regler „Länge“ sagt ungefähr, wie lang der Film wird. Schnittzahl, Zeitlupe, Drop und Vorlage stehen unter „Feiner einstellen“. Alle Schnitte bleiben auf dem Beat.
 - **Look für den ganzen Film** (Reiter „Effekte“): eigene Looks und alle Filter. Ab Android 13 siehst du die Farben gleich in der Vorschau.
+- **Profile** (Reiter „Schnitt“, unter „Ganzer Film“): Merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Autoschnitt, Übergänge, Farben, Lautstärke und die Größe beim Speichern. Aufnahmen, Musik und Schnitte gehören nicht dazu. Einmal speichern, danach mit zwei Tipps laden. „Immer nehmen“ lässt jeden neuen Film gleich damit beginnen. Unter „Profile verwalten“ kannst du umbenennen, löschen und die Voreinstellung ändern. Ist der PC verbunden, stehen dieselben Profile auch dort.
 - **Vorlagen** (Reiter „Effekte“, ganz unten): Merkt sich Rhythmus, Tempo, Übergänge, Effekte und Look eines Films. Du kannst sie auf andere Filme anwenden oder im Autoschnitt auswählen.
 - **Tempo-Rampe:** Stück antippen, „Tempo“, dann „Schnell, langsam, schnell“, „In die Zeitlupe hinein“ oder „Aus der Zeitlupe heraus“. Im Takt liegt der Wechsel auf einem Schlag. Am schönsten mit Videos in 60 oder mehr Bildern pro Sekunde.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.

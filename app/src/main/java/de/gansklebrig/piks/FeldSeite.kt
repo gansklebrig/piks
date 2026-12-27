@@ -163,7 +163,7 @@ class FeldSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, basis: Fi
     override fun zurueck(): Boolean { val a = context.act; if (p.json() == anfang) { weg = true; if (neuer && entwurfId > 0) { val i = entwurfId; Lager.io.execute { Entwuerfe.weg(i); Lager.neu() } }; a.schichtAb(this, true); return true }
         Blatt(context).titel("Videocollage behalten?", "Deine Bilder und Videos bleiben unverändert.").zeile(R.drawable.ic_haken, "Als Entwurf behalten", "Weiter geht es unter „Alben“, „Angefangene Filme“") { entwurfMerken(); weg = true; a.schichtAb(this, true); Lager.io.execute { Lager.neu() } }
             .zeile(R.drawable.ic_muell, if (neuer) "Verwerfen" else "Änderungen verwerfen", farbe = Stil.WARN) { weg = true; Lager.io.execute { val i = entwurfId; if (neuer) { if (i > 0) Entwuerfe.weg(i) } else Entwuerfe.merken(i, name, rohtext ?: anfang); Lager.neu() }; a.schichtAb(this, true) }.zeigen(); return true }
-    private companion object { val FORMATE = listOf(0 to "Quer 16:9", 1 to "Hoch 9:16", 3 to "Hoch 4:5", 2 to "Quadrat", 4 to "Quer 4:3") }
+    private companion object { val FORMATE = listOf(0 to "Quer 16:9", 1 to "Hoch 9:16", 3 to "Hoch 4:5", 2 to "Quadrat", 4 to "Quer 4:3", 5 to "Ultrabreit 21:9") }
 
     /** Die Felder mit ihrem ersten Bild */
     private inner class Buehne(c: Context) : View(c) {

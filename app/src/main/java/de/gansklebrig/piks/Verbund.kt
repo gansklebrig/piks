@@ -62,6 +62,8 @@ object Verbund {
     fun stellen() { if (!::app.isInitialized) return; Thread({ synchronized(this) { val s = stelle
         if (soll() && s == null) try { stelle = Draht.Stelle(tls(), Draht.PORT, ::antworten); fehler = "" } catch (e: Exception) { android.util.Log.w("piks", "Verbund", e); fehler = "Piks kann im WLAN gerade nicht zuhören. Schließe Piks und öffne es neu." }
         else if (!soll() && s != null) { s.zu(); stelle = null; kontakt = 0 } }; melden() }, "verbund").start() }
+    /** Etwas außerhalb des Bestands hat sich geändert (Profile): Der PC fragt gleich nach */
+    fun geaendert() { fassung++ }
     private val neues = { fassung++; Unit }.also { Lager.hoerer += it }
 
     private fun lade() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -122,7 +124,7 @@ object Verbund {
         val mo = JSONObject(); db.rawQuery("SELECT medium, zeit, art, aufdrop, wo FROM moment", null).use { while (it.moveToNext()) { val n = nr[it.getLong(0)] ?: continue; val f = mo.optJSONArray("$n") ?: JSONArray().also { x -> mo.put("$n", x) }; f.put("${it.getLong(1)},${it.getInt(2)},${it.getInt(3)},${it.getInt(4)}") } }
         val summe = HashMap<Long, FloatArray>(); val zahl = HashMap<Long, Int>(); db.rawQuery("SELECT person, vek FROM gesicht WHERE person IS NOT NULL", null).use { while (it.moveToNext()) { val q = it.getLong(0); val v = Naehe.floats(it.getBlob(1)); val s = summe[q]; if (s == null) summe[q] = v.copyOf() else if (s.size == v.size) for (i in v.indices) s[i] += v[i]; zahl.merge(q, 1, Int::plus) } }
         val pe = JSONArray(); db.rawQuery("SELECT id, name, weg FROM person", null).use { while (it.moveToNext()) { val id = it.getLong(0); val z = zahl[id] ?: continue; val n = it.getString(1) ?: ""; if (z >= 2 || n.isNotEmpty()) pe.put(JSONObject().put("id", id).put("name", n).put("weg", it.getInt(2) != 0).put("n", z).put("m", Base64.encodeToString(Naehe.bytes(summe[id]!!.let { v -> val f = 1f / z; FloatArray(v.size) { i -> v[i] * f } }), Base64.NO_WRAP))) } }
-        ja("k" to JSONArray(k.keys.toList()), "fav" to nrn(Lager.fav.toList()), "alben" to al, "momente" to mo, "personen" to pe)
+        ja("k" to JSONArray(k.keys.toList()), "fav" to nrn(Lager.fav.toList()), "alben" to al, "momente" to mo, "personen" to pe, "profile" to Profile.fuerPc(app))
     }
     private fun worte(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
     private fun setzen(j: JSONObject) {
@@ -132,7 +134,7 @@ object Verbund {
         j.optJSONObject("albenWeg")?.let { o -> for (n in o.keys()) Lager.alben.firstOrNull { it.regel == null && it.name.trim() == n }?.let { a -> Lager.ausAlbum(a.id, ids(o.getJSONArray(n))) } }
         val mo = j.optJSONObject("momente"); if (mo != null && mo.length() > 0) { val fertig = java.util.concurrent.CountDownLatch(1); haupt.post { runCatching { for (k in mo.keys()) for (id in nach[k] ?: continue) Momente.setzen(id, worte(mo.getJSONArray(k)).map { val t = it.split(','); AutoSchnitt.Moment(t[0].toLong(), t[1].toInt(), t[2] == "1", t[3].toInt()) }) }; fertig.countDown() }; fertig.await(20, java.util.concurrent.TimeUnit.SECONDS) }
         j.optJSONObject("namen")?.let { o -> for (k in o.keys()) nennen(k.toLong(), o.getString(k).trim().take(60)) }
-        fragen = j.optInt("fragen"); imLager { }; p(app).edit().putLong("abgleich", System.currentTimeMillis()).apply(); melden()
+        j.optJSONArray("profile")?.let { if (it.length() > 0) Profile.nimm(app, it) }; fragen = j.optInt("fragen"); imLager { }; p(app).edit().putLong("abgleich", System.currentTimeMillis()).apply(); melden()
     }
     /** Heißt schon jemand so, sind es dieselben: Die Gesichter kommen zusammen */
     private fun nennen(id: Long, n: String) { if (n.isEmpty()) return; val gleich = imLager { Lager.db.rawQuery("SELECT id FROM person WHERE id<>? AND weg=0 AND lower(name)=lower(?)", arrayOf("$id", n)).use { if (it.moveToFirst()) it.getLong(0) else null } }; if (gleich != null) Analyse.personZusammen(gleich, id) else Analyse.personName(id, n); imLager { } }

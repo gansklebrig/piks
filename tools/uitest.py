@@ -930,6 +930,26 @@ def main():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
         if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
+    def profil_speichern(name):
+        runter("Profil"); tipp("Profil"); time.sleep(1); foto("profil_blatt"); tipp("Jetzige Einstellungen speichern"); time.sleep(1); adb("input text " + name); time.sleep(.6); foto("profil_name"); tipp("Speichern", True); braucht(f"Profil „{name}“ gespeichert", 10)
+    @schritt("Autoschnitt mit Profil: speichern, für neue Filme, ganzes Lied, UWQHD")
+    def _():
+        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"prof{i}", f, 9, -150 - i)
+        lied("/tmp/Profillied.mp3", 124, .37, 230, 48); run("adb push /tmp/Profillied.mp3 /sdcard/Music/Profillied.mp3"); scan(); videos_waehlen(3); tipp("Format", True); time.sleep(1); runter("Ultrabreit 21:9"); tipp("Ultrabreit 21:9"); time.sleep(1.5); foto("uwqhd"); runter("Andere Aufnahmen"); tipp("Andere Aufnahmen"); time.sleep(.6); tipp("Schnitt", True); time.sleep(.6)
+        runter("Autoschnitt"); tipp("Autoschnitt"); time.sleep(1); erlauben(); time.sleep(1.5); tipp("Profillied"); braucht("Beginnt sofort", 40); tipp("Ruhiger Ausklang"); b = finde("Länge des Films")[2]; adb(f"input tap {b[2] - 6} {(b[1] + b[3]) // 2}"); time.sleep(.8); foto("profil_auto"); braucht("das ganze Lied"); tipp("Los", True); braucht("Andere Version", 400); foto("profil_geschnitten"); t = finde("Stücke, ") or finde("Originalton"); wort = (t[0] or t[1]) if t else "?"; time.sleep(12)
+        profil_speichern("Feuer"); tipp("Immer nehmen"); braucht("gilt ab jetzt", 6); time.sleep(4); runter("Profil „Feuer“"); braucht("Geladen"); foto("profil_da")
+        tipp("Format", True); time.sleep(.8); tipp("Quer 16:9"); time.sleep(.8); tipp("Schnitt", True); runter("Profil „Feuer“"); braucht("Danach geändert"); tipp("Profil „Feuer“"); time.sleep(1); braucht("auf jetzigen Stand bringen"); foto("profil_geaendert"); tipp("Feuer", True); braucht("ist geladen", 8); time.sleep(9); braucht("Geladen"); tipp("Schließen", True); time.sleep(1.5)
+        # Ein neuer Film beginnt mit dem Profil
+        videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("1080 Bildpunkte"); zurueck(); time.sleep(.6)
+        runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); tipp("Profil löschen"); braucht("Profil gelöscht", 6); time.sleep(2.5); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
+        videos_waehlen(2); runter("Profil"); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1); return f"{wort}; {j}"
+    def json_profil():
+        """So steht es gespeichert, zum Nachlesen im Bericht"""
+        import html, json
+        run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); t = subprocess.run(["adb", "shell", f"cat /data/data/{PKG}/shared_prefs/einstellungen.xml"], capture_output=True, text=True, timeout=60).stdout; run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        m = re.search(r'name="profile">(.*?)</string>', t, re.S); l = json.loads(html.unescape(m.group(1))) if m else []; f = next((p for p in l if p.get("name") == "Feuer"), None)
+        if not f or f["film"]["format"] != 5 or f["film"]["balken"] != 2 or not f["auto"]["ganz"] or not f["auto"]["ausklang"]: raise RuntimeError(f"Profil falsch gespeichert: {l}")
+        return json.dumps(f, ensure_ascii=False)[:600]
     @schritt("PC: koppeln, abgleichen, hin und her senden")
     def _():
         """Gegen das echte PC-Programm (Zweig pc), verbunden über „adb forward“ statt WLAN"""
@@ -966,7 +986,8 @@ def main():
         try:
             warte("PC liest seine Ordner", lambda: len(api("bestand")["l"]) >= 20 and not stand()["lesen"], 120); warte("PC hat Gesichter", lambda: api("erkannt")["personen"] and not stand()["erkannt"]["text"], 240); nr = lambda: {x[2]: x[0] for x in api("bestand")["l"]}
             ids = nr(); api("fav", ids=[ids["berge.jpg"], ids["see.jpg"]], an=True); api("album", name="Vom PC", ids=[ids["berge.jpg"], ids["vom-pc.mp4"]]); neu(); time.sleep(3)
-            tipp("Menü", True); foto("pc_menue"); tipp("Mein PC"); time.sleep(2); foto("pc_code"); code = next(k[1] for k in knoten() if k[1].startswith("Code "))[5:].replace(" ", ""); api("handy/koppeln", code=code, adresse=""); warte("gekoppelt", lambda: stand()["handy"]["da"]); braucht("Verbunden mit", 20); warte("erster Abgleich", lambda: stand()["handy"]["zuletzt"], 90); time.sleep(2); foto("pc_verbunden"); zurueck(); time.sleep(1)
+            api("profil", name="Vom PC", film={"format": 5, "balken": 2}, auto={"stil": 2, "ganz": True}); videos_waehlen(2); profil_speichern("VomHandy"); time.sleep(3); tipp("Schließen", True); time.sleep(1); neu(); time.sleep(2)
+            tipp("Menü", True); foto("pc_menue"); tipp("Mein PC"); time.sleep(2); foto("pc_code"); code = next(k[1] for k in knoten() if k[1].startswith("Code "))[5:].replace(" ", ""); api("handy/koppeln", code=code, adresse=""); warte("gekoppelt", lambda: stand()["handy"]["da"]); braucht("Verbunden mit", 20); warte("erster Abgleich", lambda: stand()["handy"]["zuletzt"], 90); time.sleep(2); foto("pc_verbunden"); warte("Profil vom Handy ist am PC", lambda: {"Vom PC", "VomHandy"} <= {x.get("name") for x in api("merk")["profile"]}, 40); zurueck(); time.sleep(1)
             # Handy → PC: das neueste Foto schicken
             bild(); time.sleep(.6); mitte(); tipp("Details", True); braucht("vom-handy.jpg"); zurueck(); time.sleep(.6)
             if not da("Mehr", 1): mitte()
@@ -983,6 +1004,7 @@ def main():
             api("momente", id=ids["vom-pc.mp4"], l=[{"zeit": 4000, "art": 0, "drop": True, "wo": 0}]); wer = next(x["id"] for x in api("erkannt")["personen"] if ids["p0.jpg"] in x["l"]); vorher = next(x["name"] for x in api("erkannt")["personen"] if x["id"] == wer); api("person/name", id=wer, name="Barack H"); a0 = stand()["handy"]["zuletzt"]; api("handy/jetzt"); warte("zweiter Abgleich", lambda: stand()["handy"]["zuletzt"] > a0 and not stand()["handy"]["text"], 60); time.sleep(3)
             namen = lambda: als_root("select name from person where weg=0 and name<>''").splitlines(); n = namen(); f = als_root("select count(*) from fav"); al = als_root("select a.name, count(*) from album a join albumbild b on a.id=b.album group by a.id"); m = als_root("select zeit, aufdrop from moment where zeit=4000")
             if "Vom PC|2" not in al or "4000|1" not in m or int(f) < 3 or "Barack H" not in n: raise RuntimeError(f"am Handy: Alben {al}, Momente {m}, Favoriten {f}, Personen {n}, am PC hieß sie {vorher!r}, Fragen {stand()['handy']['fragen']}")
+            videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); foto("pc_profile"); braucht("Vom PC"); tipp("Vom PC"); braucht("ist geladen", 8); time.sleep(4); tipp("Schließen", True); time.sleep(1)
             # wieder zurück, damit die anderen Schritte denselben Stand finden; dabei zeigt sich, dass Umbenennen und Wegnehmen wandern
             warte("wieder verbunden", lambda: stand()["handy"]["verbunden"], 60); api("person/name", id=wer, name="Barack"); api("fav", ids=[ids["berge.jpg"], ids["see.jpg"]], an=False); a0 = stand()["handy"]["zuletzt"]; api("handy/jetzt"); warte("dritter Abgleich", lambda: stand()["handy"]["zuletzt"] > a0 and not stand()["handy"]["text"], 60); time.sleep(3); f2 = als_root("select count(*) from fav"); n2 = namen()
             if int(f2) != int(f) - 2 or "Barack" not in n2: raise RuntimeError(f"Wegnehmen oder Umbenennen wandert nicht: Favoriten {f} → {f2}, Personen {n2}")
