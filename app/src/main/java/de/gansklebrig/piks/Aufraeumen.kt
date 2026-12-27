@@ -67,15 +67,15 @@ object Aufraeumen {
     fun geschuetzt(m: Medium) = m.id in Lager.fav || Lager.original.containsKey(m.id)
     /** Reihen fast gleicher Bilder, höchstens zehn Minuten auseinander; das beste steht vorn. */
     fun gruppen(): List<List<Medium>> {
-        lesen(); val l = Lager.alle.filter { it.art == BILD && !it.gif && werte[it.id] != null }; val o = ArrayList<List<Medium>>(); val weg = HashSet<Long>()
+        lesen(); val l = Sicht.sichtbar.filter { it.art == BILD && !it.gif && werte[it.id] != null }; val o = ArrayList<List<Medium>>(); val weg = HashSet<Long>()
         for (i in l.indices) { val a = l[i]; if (a.id in weg) continue; val r = arrayListOf(a); var letzte = a; val ga = werte[a.id]!!; val quer = a.breite > a.hoehe
             var j = i + 1; while (j < l.size && letzte.datum - l[j].datum <= 600_000) { val b = l[j]; if (b.id !in weg && (b.breite > b.hoehe) == quer && aehnlich(ga.klein, werte[b.id]!!.klein)) { r += b; letzte = b; weg += b.id }; j++ }
             if (r.size > 1) o += r.sortedWith(compareByDescending<Medium> { geschuetzt(it) }.thenByDescending { werte[it.id]!!.schaerfe }) }
         return o
     }
-    fun unscharfe() = Lager.alle.filter { it.art == BILD && !it.gif && !screenshot(it) && !geschuetzt(it) && (werte[it.id]?.schaerfe ?: 1f) < UNSCHARF }
-    fun grosse() = Lager.alle.filter { it.art == VIDEO && it.groesse > 100_000_000 && !geschuetzt(it) }
-    fun alteScreenshots() = (System.currentTimeMillis() - 90L * 86400000).let { g -> Lager.alle.filter { screenshot(it) && it.datum < g && !geschuetzt(it) } }
+    fun unscharfe() = Sicht.sichtbar.filter { it.art == BILD && !it.gif && !screenshot(it) && !geschuetzt(it) && (werte[it.id]?.schaerfe ?: 1f) < UNSCHARF }
+    fun grosse() = Sicht.sichtbar.filter { it.art == VIDEO && it.groesse > 100_000_000 && !geschuetzt(it) }
+    fun alteScreenshots() = (System.currentTimeMillis() - 90L * 86400000).let { g -> Sicht.sichtbar.filter { screenshot(it) && it.datum < g && !geschuetzt(it) } }
     fun screenshot(m: Medium) = m.pfad.contains("screenshot", true) || m.name.startsWith("Screenshot", true)
 }
 

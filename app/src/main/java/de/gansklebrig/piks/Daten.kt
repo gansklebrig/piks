@@ -180,7 +180,7 @@ object Lager {
         neu()
         io.execute { tat { ids.forEach { if (an) db.execSQL("INSERT OR IGNORE INTO fav VALUES(?)", arrayOf<Any>(it)) else db.execSQL("DELETE FROM fav WHERE id=?", arrayOf<Any>(it)) } } }
     }
-    fun favoriten() = alle.filter { it.id in fav }
+    fun favoriten() = Sicht.sichtbar.filter { it.id in fav }
 
     inline fun tat(f: () -> Unit) { db.beginTransaction(); try { f(); db.setTransactionSuccessful() } finally { db.endTransaction() } }
 
@@ -200,7 +200,7 @@ object Lager {
     fun ausAlbum(album: Long, ids: Collection<Long>) = io.execute { tat { ids.forEach { db.execSQL("DELETE FROM albumbild WHERE album=? AND medium=?", arrayOf<Any>(album, it)) } }; albenLesen(); neu() }
     fun albumName(id: Long, n: String) = io.execute { db.execSQL("UPDATE album SET name=? WHERE id=?", arrayOf<Any>(n, id)); albenLesen(); neu() }
     fun albumWeg(id: Long) = io.execute { tat { db.execSQL("DELETE FROM album WHERE id=?", arrayOf<Any>(id)); db.execSQL("DELETE FROM albumbild WHERE album=?", arrayOf<Any>(id)) }; Sicht.vergiss(ctx, id); albenLesen(); neu() }
-    fun albumBilder(a: Album): List<Medium> = if (a.regel != null) Suche.finde(a.regel) else {
+    fun albumBilder(a: Album): List<Medium> = if (a.regel != null) (if (Sicht.weg(ctx, Sicht.albumSchl(a.id))) Suche.finde(Suche.plan(a.regel), alle) else Suche.finde(a.regel)) else {
         val s = (albumInhalt[a.id] ?: emptyList()).toHashSet(); alle.filter { it.id in s }
     }
 

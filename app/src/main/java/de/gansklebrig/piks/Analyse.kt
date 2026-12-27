@@ -53,7 +53,7 @@ object Analyse {
     @Volatile private var stopp = false
     private var faden: Thread? = null
     val hoerer = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
-    @Volatile private var personenCache: List<Person>? = null
+    @Volatile private var cacheFuer: List<Medium>? = null; @Volatile private var personenCache: List<Person>? = null
 
     class Info(val worte: List<String>, val text: String, val lat: Double?, val lon: Double?, val ort: String, val personen: List<Person>)
 
@@ -74,7 +74,7 @@ object Analyse {
     private fun arbeite(c: Context) {
         val db = Lager.db; val da = HashMap<Long, Long>()
         db.rawQuery("SELECT id, geaendert FROM analyse WHERE stand>=$STAND", null).use { while (it.moveToNext()) da[it.getLong(0)] = it.getLong(1) }
-        val alle = Lager.alle; val offen = alle.filter { da[it.id] != it.geaendert }
+        val alle = Sicht.sichtbar; val offen = alle.filter { da[it.id] != it.geaendert }
         // Einträge zu Bildern, die es nicht mehr gibt, aufräumen – nur wenn der Bestand sicher vollständig ist
         if (alle.isNotEmpty() && c.act33Voll()) { val ids = Lager.nachId.keys; val weg = da.keys.filter { it !in ids && it < Spuren.WEIT }
             // Im Papierkorb oder auf einer herausgenommenen Speicherkarte ist ein Bild nur vorübergehend weg. Vergessen wird erst, was mehr als einen Monat fehlt.
@@ -161,15 +161,15 @@ object Analyse {
         return Info(worte, text, la, lo, ort, personen().filter { it.id in ids })
     }
     /** Personen, die mindestens dreimal vorkommen (oder einen Namen haben), häufigste zuerst */
-    fun personen(): List<Person> = personenCache ?: run {
+    fun personen(): List<Person> = personenCache?.takeIf { cacheFuer === Sicht.sichtbar } ?: run { val fuer = Sicht.sichtbar; val weg = Sicht.versteckt
         val g = HashMap<Long, Gesicht>(); val n = HashMap<Long, HashSet<Long>>(); val da = Lager.nachId; val gr = HashMap<Long, Float>()
-        Lager.db.rawQuery("SELECT id, medium, x, y, w, h, person FROM gesicht WHERE person IS NOT NULL", null).use { c -> while (c.moveToNext()) { val md = da[c.getLong(1)] ?: continue; val p = c.getLong(6); n.getOrPut(p) { HashSet() } += md.id
+        Lager.db.rawQuery("SELECT id, medium, x, y, w, h, person FROM gesicht WHERE person IS NOT NULL", null).use { c -> while (c.moveToNext()) { val md = da[c.getLong(1)] ?: continue; if (md.id in weg) continue; val p = c.getLong(6); n.getOrPut(p) { HashSet() } += md.id
             val f = c.getFloat(4) * c.getFloat(5) * if (md.art == BILD) 1f else .2f; if (f > (gr[p] ?: 0f)) { gr[p] = f; g[p] = Gesicht(c.getLong(0), md.id, c.getFloat(2), c.getFloat(3), c.getFloat(4), c.getFloat(5)) } } }
         val o = ArrayList<Person>()
         Lager.db.rawQuery("SELECT id, name FROM person WHERE weg=0", null).use { while (it.moveToNext()) { val id = it.getLong(0); val z = n[id]?.size ?: 0; val na = it.getString(1) ?: ""; if (z >= 3 || (na.isNotEmpty() && z > 0)) o += Person(id, na, z, g[id]) } }
-        o.sortWith(compareBy<Person> { it.name.isEmpty() }.thenByDescending { it.anzahl }); if (Lager.geladen) personenCache = o; o
+        o.sortWith(compareBy<Person> { it.name.isEmpty() }.thenByDescending { it.anzahl }); if (Lager.geladen) { cacheFuer = fuer; personenCache = o }; o
     }
-    fun mitPerson(id: Long): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT medium FROM gesicht WHERE person=?", arrayOf("$id")).use { while (it.moveToNext()) s += it.getLong(0) }; return Lager.alle.filter { it.id in s } }
+    fun mitPerson(id: Long): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT medium FROM gesicht WHERE person=?", arrayOf("$id")).use { while (it.moveToNext()) s += it.getLong(0) }; return Sicht.sichtbar.filter { it.id in s } }
     fun personName(id: Long, n: String) = aendern { Lager.db.execSQL("UPDATE person SET name=? WHERE id=?", arrayOf<Any>(n, id)) }
     fun personWeg(id: Long) = aendern { Lager.db.execSQL("UPDATE person SET weg=1 WHERE id=?", arrayOf<Any>(id)) }
     /** Zusammengelegt, während die Erkennung noch läuft: neue Gesichter kommen gleich zur richtigen Person */
@@ -182,22 +182,22 @@ object Analyse {
     /** Dinge mit Anzahl und Titelbild */
     class Ding(val name: String, val anzahl: Int, val bild: Medium)
     fun dinge(): List<Ding> {
-        val n = HashMap<String, Int>(); val b = HashMap<String, ArrayList<Pair<Int, Medium>>>(); val da = Lager.alle.associateBy { it.id }
+        val n = HashMap<String, Int>(); val b = HashMap<String, ArrayList<Pair<Int, Medium>>>(); val da = Sicht.sichtbar.associateBy { it.id }
         Lager.db.rawQuery("SELECT id, worte FROM analyse WHERE worte<>'' ORDER BY id DESC", null).use { while (it.moveToNext()) { val m = da[it.getLong(0)] ?: continue
             it.getString(1).split(';').forEachIndexed { i, w -> n[w] = (n[w] ?: 0) + 1; val l = b.getOrPut(w) { ArrayList() }; val rang = i + if (m.art == VIDEO) 5 else 0; if (l.size < 40 || rang == 0) l += rang to m } } }
         // jedes Ding bekommt möglichst ein eigenes, typisches Titelbild
         val schon = HashSet<Long>()
         return n.entries.sortedByDescending { it.value }.map { e -> val l = b[e.key]!!.sortedBy { it.first }; val m = (l.firstOrNull { it.second.id !in schon } ?: l[0]).second; schon += m.id; Ding(e.key, e.value, m) }
     }
-    fun mitDing(w: String): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT id FROM analyse WHERE ';'||worte||';' LIKE ?", arrayOf("%;$w;%")).use { while (it.moveToNext()) s += it.getLong(0) }; return Lager.alle.filter { it.id in s } }
+    fun mitDing(w: String): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT id FROM analyse WHERE ';'||worte||';' LIKE ?", arrayOf("%;$w;%")).use { while (it.moveToNext()) s += it.getLong(0) }; return Sicht.sichtbar.filter { it.id in s } }
     fun orte(): List<Ding> {
-        val n = LinkedHashMap<String, Int>(); val b = HashMap<String, Medium>(); val da = Lager.alle.associateBy { it.id }
+        val n = LinkedHashMap<String, Int>(); val b = HashMap<String, Medium>(); val da = Sicht.sichtbar.associateBy { it.id }
         Lager.db.rawQuery("SELECT id, ort FROM analyse WHERE ort<>''", null).use { while (it.moveToNext()) { val m = da[it.getLong(0)] ?: continue; val o = it.getString(1); n[o] = (n[o] ?: 0) + 1; if (o !in b || b[o]!!.datum < m.datum) b[o] = m } }
         return n.entries.sortedByDescending { it.value }.map { Ding(it.key, it.value, b[it.key]!!) }
     }
-    fun mitOrt(o: String): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT id FROM analyse WHERE ort=?", arrayOf(o)).use { while (it.moveToNext()) s += it.getLong(0) }; return Lager.alle.filter { it.id in s } }
+    fun mitOrt(o: String): List<Medium> { val s = HashSet<Long>(); Lager.db.rawQuery("SELECT id FROM analyse WHERE ort=?", arrayOf(o)).use { while (it.moveToNext()) s += it.getLong(0) }; return Sicht.sichtbar.filter { it.id in s } }
     class Punkt(val m: Medium, val lat: Double, val lon: Double)
-    fun punkte(): List<Punkt> { val o = ArrayList<Punkt>(); val da = Lager.alle.associateBy { it.id }; Lager.db.rawQuery("SELECT id, lat, lon FROM analyse WHERE lat IS NOT NULL", null).use { while (it.moveToNext()) da[it.getLong(0)]?.let { m -> o += Punkt(m, it.getDouble(1), it.getDouble(2)) } }; return o }
+    fun punkte(): List<Punkt> { val o = ArrayList<Punkt>(); val da = Sicht.sichtbar.associateBy { it.id }; Lager.db.rawQuery("SELECT id, lat, lon FROM analyse WHERE lat IS NOT NULL", null).use { while (it.moveToNext()) da[it.getLong(0)]?.let { m -> o += Punkt(m, it.getDouble(1), it.getDouble(2)) } }; return o }
 
     fun suchtexte(): Map<Long, String> {
         val name = HashMap<Long, String>(); Lager.db.rawQuery("SELECT id, name FROM person WHERE name<>''", null).use { while (it.moveToNext()) name[it.getLong(0)] = it.getString(1) }
