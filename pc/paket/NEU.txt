@@ -1,4 +1,4 @@
-Film aus einem ganzen Album
+Ordner und Alben aufgeräumt
 
-- Unter „Alben“ und „Ordner“ gibt es bei den drei Punkten „Autoschnitt aus allem“ und „Film aus allem schneiden“.
-- „Jede Aufnahme zeigen“ im Autoschnitt bringt alle Aufnahmen mindestens einmal in den Film, soweit die Länge des Lieds reicht.
+- Ordner mit Musik (dort liegen meist nur Plattenhüllen) stehen jetzt in einem eigenen Abschnitt, der zugeklappt ist.
+- Oben gibt es eine Suche und die Reihenfolge: Neueste, Name oder Anzahl. Das gilt auch für „Alben“.
