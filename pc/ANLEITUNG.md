@@ -43,6 +43,7 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Ruhig beginnen** und **Ruhig ausklingen** geben dem Film einen Einstieg und einen Schluss.
 - **Im Takt schneiden** legt jeden Schnitt auf einen Schlag. **Auf den Drop** lässt ein Stück genau dort beginnen, wo die Musik losgeht.
 - **Musik wählen:** links stehen die Quellen und deine Ordner mit Unterordnern, rechts die Lieder darin. Das Dreieck spielt ein Lied vor. Die Suche geht über alle Ordner.
+- **Film aus einem ganzen Album oder Ordner:** drei Punkte, dann „Autoschnitt aus allem“ oder „Film aus allem schneiden“. „Jede Aufnahme zeigen“ bringt alle mindestens einmal in den Film, wenn das Lied lang genug ist.
 - **Ton aus einem Video** (bei „Musik wählen“): Der Ton dieses Videos läuft durch den ganzen Film, alles andere wird auf seinen Takt geschnitten und ist stumm. Unter „Autoschnitt“ legst du fest, ob das Video selbst nicht, ab und zu oder oft zu sehen ist. Wo es zu sehen ist, passen Bild und Ton genau zusammen, auch wenn du das Stück verschiebst. Von Hand: Stück anklicken, dann „Hier das Tonvideo zeigen“.
 - **Musik macht Platz:** Sie wird leiser, wenn im Originalton jemand spricht.
 - **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.

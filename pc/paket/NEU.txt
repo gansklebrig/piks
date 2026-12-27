@@ -1,5 +1,4 @@
-Ton aus einem Video und eine aufgeräumte Musikauswahl
+Film aus einem ganzen Album
 
-- „Musik wählen“ zeigt links die Quellen: zuletzt benutzt, alle Lieder und deine Ordner mit Unterordnern. Rechts stehen die Lieder darin, sortiert nach Name, Neueste oder Länge. Die Suche geht über alles.
-- „Ton aus einem Video“: Der Ton eines Videos läuft durch den ganzen Film, die anderen Aufnahmen werden auf seinen Takt geschnitten.
-- Auf Wunsch ist dieses Video ab und zu oder oft dazwischen zu sehen, dann genau passend zum Ton. Das geht auch von Hand: Stück anklicken, „Hier das Tonvideo zeigen“.
+- Unter „Alben“ und „Ordner“ gibt es bei den drei Punkten „Autoschnitt aus allem“ und „Film aus allem schneiden“.
+- „Jede Aufnahme zeigen“ im Autoschnitt bringt alle Aufnahmen mindestens einmal in den Film, soweit die Länge des Lieds reicht.

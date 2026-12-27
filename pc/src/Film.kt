@@ -286,14 +286,14 @@ object Farbmittel {
 object Auto {
     private class Fest(val k: Stueck, val von: Double, val lang: Double, val schlag: Int)
     /** Baut den Film [p] neu aus [quellen]. Gesperrte Stücke bleiben an ihrem Platz. */
-    fun schneiden(p: Plan, alle: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mitDrop: Boolean, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean, ausklang: Boolean, melde: (String, Float) -> Unit, ab: () -> Boolean, /** Kommt der Ton aus einem Video: 0 = es ist nicht zu sehen, 1 = ab und zu, 2 = jedes zweite Stück */ selbst: Int = 0) {
+    fun schneiden(p: Plan, alle: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mitDrop: Boolean, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean, ausklang: Boolean, melde: (String, Float) -> Unit, ab: () -> Boolean, /** Kommt der Ton aus einem Video: 0 = es ist nicht zu sehen, 1 = ab und zu, 2 = jedes zweite Stück */ selbst: Int = 0, /** jede Aufnahme mindestens einmal */ jede: Boolean = false) {
         val mu = p.musik ?: throw Grund("Wähle zuerst ein Lied."); val quellen = alle.filter { it.id != mu.id }; if (quellen.isEmpty() && mu.art == VIDEO) throw Grund("Der Ton kommt schon aus diesem Video. Nimm noch andere Videos oder Bilder dazu, die Piks darüberlegen kann."); if (quellen.isEmpty()) throw Grund("Es sind keine Videos oder Bilder da.")
         melde("Piks hört sich das Lied an", -1f); val h = Lied.hoeren(mu); val q = Auge.quellen(quellen, momente, melde, ab); melde("Der Schnitt entsteht", -1f)
         // Was in gesperrten Stücken schon zu sehen ist, soll nicht noch einmal kommen
         val altG = p.grenzen(); val belegt = p.l.indices.filter { p.l[it].fest && p.l[it].video }.mapNotNull { i -> val n = quellen.indexOfFirst { it.id == p.l[i].d.id }; if (n < 0) null else p.quelle(i, altG).let { longArrayOf(n.toLong(), it.first, it.second) } }
         if (minOf(sek, mu.dauer / 1000.0) > 1800) melde("Der Schnitt entsteht. Bei langen Sets dauert das einige Minuten", -1f)
         // Ein sehr langes Set bekäme zu viele Stücke: dann ruhiger schneiden, statt den Film früher enden zu lassen
-        fun los(s: Int) = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, s, minOf(sek, mu.dauer / 1000.0), mitDrop, null, Plan.HOECHSTENS, saat, if (anzahl > 0) anzahl + 1 else 0, lupe, belegt, einstieg, ausklang)
+        fun los(s: Int) = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, s, minOf(sek, mu.dauer / 1000.0), mitDrop, null, Plan.HOECHSTENS, saat, if (anzahl > 0) anzahl + 1 else 0, lupe, belegt, einstieg, ausklang, jede && quellen.size > 2)
         var r = los(stil); var ruhiger = stil; while (r != null && r.teile.size >= Plan.HOECHSTENS && ruhiger > 0) { if (ab()) throw InterruptedException("abgebrochen"); r = los(--ruhiger) }; if (r == null) throw Grund("Der Autoschnitt hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen.")
         val laut = p.l.groupBy { it.d.id }.mapValues { it.value.first().laut }; val war = p.getaktet; val gAlt = p.grenzen()
         val fest = p.l.indices.filter { p.l[it].fest }.map { i -> Fest(p.l[i], gAlt[i] / 1e6, (gAlt[i + 1] - gAlt[i]) / 1e6, if (war) p.l.take(i).sumOf { maxOf(1, it.schlaege) } else -1) }
