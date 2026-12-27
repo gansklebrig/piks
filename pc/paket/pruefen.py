@@ -60,7 +60,7 @@ def protokoll():
 
 # ---------- Update-Quelle auf dem eigenen Rechner, mit einstellbaren Pannen ----------
 class Quelle(http.server.BaseHTTPRequestHandler):
-    art, bereiche = "gut", []
+    art, bereiche = "abbruch", []   # Piks sucht nach 20 s von selbst: Bis zum ersten Prüfschritt darf es nichts Fertiges bekommen
     protocol_version = "HTTP/1.0"
     def log_message(self, *a): pass
     def do_GET(self):
