@@ -32,7 +32,7 @@ class Blaetterer(c: Context) : ViewGroup(c) {
     var bewegt: ((Float) -> Unit)? = null; var gelandet: ((Int) -> Unit)? = null
     private val roller = OverScroller(c, sanft); private val slop = ViewConfiguration.get(c).scaledTouchSlop * 1.4f
     private var x0 = 0f; private var y0 = 0f; private var l0 = 0f; private var zieht = false; private var nie = false; private var vt: VelocityTracker? = null
-    override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, h); setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h)); measureChildren(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)) }
+    override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, h); setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h)); for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)) }
     override fun onLayout(g: Boolean, l: Int, t: Int, r: Int, b: Int) { for (i in 0 until childCount) getChildAt(i).layout(0, 0, r - l, b - t); setze(seite.toFloat()) }
     private fun setze(v: Float) { lage = v.coerceIn(0f, childCount - 1f); for (i in 0 until childCount) { val k = getChildAt(i); k.translationX = (i - lage) * width; k.visibility = if (Math.abs(i - lage) < 1f) VISIBLE else INVISIBLE }; bewegt?.invoke(lage) }
     fun gehe(s: Int, sofort: Boolean = false) { val n = s.coerceIn(0, childCount - 1); seite = n; gelandet?.invoke(n); if (sofort || width == 0) { setze(n.toFloat()); return }; val a = (lage * 1000).toInt(); roller.startScroll(a, 0, n * 1000 - a, 0, 300); postInvalidateOnAnimation() }
@@ -89,7 +89,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         kopf.apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(if (haupt1) (if (Stil.b) dp(4) else dp(20)) else dp(4), dp(4), dp(4), dp(4)); knoepfe() }
         kf.addView(kopf, rahmen(VOLL, INHALT))
         wahlKopf.apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), dp(4), dp(4), dp(4)); setBackgroundColor(Stil.grund); isClickable = true; visibility = GONE
-            addView(c.symbol(R.drawable.ic_zu, "Auswahl beenden") { if (sammelt) c.act.schichtAb(this, true) else raster.auswahlEnde() }); addView(wahlText, lin(0, INHALT, 1f).apply { marginStart = dp(8) }); addView(c.text("Alle", 16f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), 0, dp(16), 0); setOnClickListener { raster.alleWaehlen() } }) }
+            addView(c.symbol(R.drawable.ic_zu, "Auswahl beenden") { if (sammelt) c.act.schichtAb(this, true) else raster.auswahlEnde(true) }); addView(wahlText, lin(0, INHALT, 1f).apply { marginStart = dp(8) }); addView(c.text("Alle", 16f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), 0, dp(16), 0); setOnClickListener { raster.alleWaehlen() } }) }
         kf.addView(wahlKopf, rahmen(VOLL, VOLL))
         spalte.addView(zusatz, lin()); spalte.addView(raster, lin(VOLL, 0, 1f))
         wahlFuss.apply { setBackgroundColor(Stil.grund); setPadding(dp(4), dp(8), dp(4), dp(8) + Rand.unten); isClickable = true; visibility = GONE; wahlKnoepfe() }
@@ -201,7 +201,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
     }
     private fun onlineLeer() { val c = context; raster.leerText = when { !Wolke.angemeldet(c) -> ""; !Wolke.gelesen(c) -> if (Wolke.laeuft) "OneDrive wird zum ersten Mal gelesen.\nDas kann ein paar Minuten dauern." else "OneDrive wurde noch nicht gelesen."; Online.alle.isEmpty() -> "In OneDrive liegen keine Bilder."; else -> "Alle Bilder aus OneDrive\nliegen auch auf dem Handy." }; if (raster.liste.isEmpty()) { raster.invalidate(); leiste?.monat("") } }
     override fun datenNeu() = neuLesen()
-    override fun zurueck(): Boolean { if (raster.auswahlAn && !sammelt) { raster.auswahlEnde(); return true }; if (haupt1) return false; context.act.schichtAb(this, true); return true }
+    override fun zurueck(): Boolean { if (raster.auswahlAn && !sammelt) { raster.auswahlEnde(true); return true }; if (haupt1) return false; context.act.schichtAb(this, true); return true }
 }
 const val UNBENANNT = "Wer ist das?"
 
@@ -437,7 +437,7 @@ class SuchSeite(c: Context, vor: String) : FrameLayout(c), Schicht {
         haupt.post { val s = context.spalte(); s.setPadding(0, 0, 0, dp(30)); fun t(n: String, l: List<String>) { if (l.isEmpty()) return; s.addView(context.bereich(n)); s.addView(Wolkenzeile(context, l) { w -> feld.setText(w); feld.setSelection(w.length); tastatur(false); merken() }, lin().apply { setMargins(dp(20), 0, dp(20), 0) }) }
             t("Zuletzt gesucht", letzte); t("Personen", pe); t("Dinge", di); t("Orte", or); t("Zeit und Art", listOf("Gestern", "Letzte Woche", "Letzten Monat", "Letztes Jahr", "Sommer", "Videos", "Favoriten", "Beleg")); ideen.removeAllViews(); ideen.addView(s) }
     }
-    override fun zurueck(): Boolean { if (liste.raster.auswahlAn) { liste.raster.auswahlEnde(); return true }; tastatur(false); if (liste.raster.liste.isNotEmpty()) merken(); context.act.schichtAb(this, true); return true }
+    override fun zurueck(): Boolean { if (liste.raster.auswahlAn) { liste.raster.auswahlEnde(true); return true }; tastatur(false); if (liste.raster.liste.isNotEmpty()) merken(); context.act.schichtAb(this, true); return true }
     override fun datenNeu() = liste.neuLesen()
 }
 

@@ -850,8 +850,13 @@ def main():
             if any("Platte" in x or "Music" in x for x in oben): raise RuntimeError(f"Musikordner stehen noch zwischen den anderen: {oben}")
             tipp("zeigen"); time.sleep(1.5); foto("ordner_musik_auf"); braucht("Ordner Music"); tipp("Zuklappen", True); time.sleep(1); neu(); tipp("Alben", True); time.sleep(2); tipp("Größte zuerst", True); time.sleep(1); braucht("Neueste zuerst"); tipp("Neueste zuerst", True); time.sleep(1); braucht("Nach Name"); n = [k[1].split(", ")[0][7:].lower() for k in knoten() if k[1].startswith("Ordner ") and "," in k[1]]
             if len(n) < 3 or n != sorted(n): raise RuntimeError(f"nicht nach Name: {n}")
-            foto("ordner_name"); tipp("Nach Name", True); time.sleep(.8); braucht("Größte zuerst"); tipp("Album oder Ordner finden"); adb("input text platte2"); time.sleep(1.8); foto("ordner_suche"); braucht("Ordner Platte2"); return ", ".join(n)
+            foto("ordner_name"); tipp("Nach Name", True); time.sleep(.8); braucht("Größte zuerst"); tipp("Album oder Ordner finden"); adb("input text platte2"); time.sleep(1.8); foto("ordner_suche"); braucht("Ordner Platte2"); W, _h = groesse(); breit = finde("Album oder Ordner finden") or finde("platte2")
+            if breit[2][2] < W * .85: raise RuntimeError(f"Seite ist beim Suchen zu schmal: {breit}")
+            return ", ".join(n)
         finally: adb(f"'rm -rf {O}'"); scan(); neu()
+    @schritt("Auswahl aus Versehen aufgehoben: Rückgängig")
+    def _():
+        neu(); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Bild 2,"); tipp("Bild 3,"); braucht("3 ausgewählt"); zurueck(); foto("auswahl_weg"); tipp("Rückgängig", True); time.sleep(.8); braucht("3 ausgewählt"); foto("auswahl_da"); tipp("Auswahl beenden", True); tipp("Rückgängig", True); time.sleep(.8); braucht("3 ausgewählt"); zurueck(); time.sleep(1); return "Zurück-Geste und Kreuz"
     @schritt("Ganzes Album als Film: 110 Aufnahmen, jede kommt vor")
     def _():
         O = "/sdcard/Pictures/Jahr"

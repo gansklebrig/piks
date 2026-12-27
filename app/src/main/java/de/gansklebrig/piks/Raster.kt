@@ -330,9 +330,13 @@ class Raster(c: Context, private val merke: String) : View(c) {
         for (i in r) if (ziehAn) gewaehlt += liste[i] else gewaehlt -= liste[i]
         auswahlNeu?.invoke(); invalidate()
     }
-    fun auswahlEnde() { auswahlAn = false; gewaehlt.clear(); auswahlNeu?.invoke(); invalidate() }
+    /** [vonHand] = aufgehoben, ohne dass etwas mit den Bildern geschah: Das lässt sich zurückholen */
+    fun auswahlEnde(vonHand: Boolean = false) { if (vonHand) verloren(ArrayList(gewaehlt)); auswahlAn = false; gewaehlt.clear(); auswahlNeu?.invoke(); invalidate() }
+    /** Eine Auswahl von mehr als einem Bild ist weg: „Zurück“ holt sie wieder */
+    private fun verloren(l: List<Medium>) { if (l.size < 2) return; Meldung.zeigen(context.act, "Auswahl von ${zahl(l.size)} aufgehoben", "Rückgängig", 8000) { auswahlHolen(l) } }
+    private fun auswahlHolen(l: List<Medium>) { val ids = l.mapTo(HashSet()) { it.id }; val da = liste.filter { it.id in ids }; if (da.isEmpty()) return; auswahlAn = true; gewaehlt.clear(); gewaehlt += da; auswahlNeu?.invoke(); invalidate() }
     fun auswahlStart() { auswahlAn = true; auswahlNeu?.invoke(); invalidate() }
-    fun alleWaehlen() { auswahlAn = true; if (gewaehlt.size == liste.size) gewaehlt.clear() else gewaehlt += liste; auswahlNeu?.invoke(); invalidate() }
+    fun alleWaehlen() { auswahlAn = true; if (gewaehlt.size == liste.size) { verloren(ArrayList(gewaehlt)); gewaehlt.clear() } else gewaehlt += liste; auswahlNeu?.invoke(); invalidate() }
 
     /** beim Auswählen am Rand selbst weiterrollen */
     private val kante = object : Runnable {
