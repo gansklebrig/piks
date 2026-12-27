@@ -52,6 +52,8 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **„Zufällig“** (unter „Im Takt schneiden“) mischt kurze und lange Stücke. Die Schnitte bleiben auf dem Schlag, der Film bleibt gleich lang. „Noch mal“ mischt neu.
 - **Ränder als Collage:** Unter „Format“ auf „Andere Aufnahmen“, oder beim Autoschnitt der Schalter „Ränder als Collage füllen“. Passt eine Aufnahme nicht ins Format, laufen in den Rändern zufällige andere aus diesem Film mit. „Ränder neu mischen“ wählt andere.
 
+- **Ultrabreit (UWQHD):** Unter „Format“ auf „Ultrabreit 21:9“. Beim Speichern gibt es dann 3440 × 1440, dazu 2560 × 1080 und 3840 × 1608. Auch Collagen und der Zuschnitt von Fotos kennen 21:9.
+
 ## Videocollage
 Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
 - **Anordnung:** zwei, drei oder vier Felder oder ein kleines Fenster im großen Bild. Das Fenster ziehst du an seinen Platz, die Ecke ändert die Größe. Es kann rund sein und später erscheinen.

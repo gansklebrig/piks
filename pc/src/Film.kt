@@ -107,7 +107,7 @@ class Plan {
     fun kopie(): Plan { val o = lies(J(json())); o.feldB = feldB; o.feldH = feldH; if (imTakt) o.takt = takt; return o }
     val verhaeltnis get() = if (feldB > 0) feldB.toDouble() / feldH else VERHAELTNIS[format]
     /** [kante] = lange Seite bei 16:9; die anderen Formate haben etwa gleich viele Zeilen */
-    fun masse(kante: Int): Pair<Int, Int> { if (feldB > 0) return feldB to feldH; val kurz = kante * 9 / 16 / 2 * 2; return when (format) { 0 -> kante to kurz; 1 -> kurz to kante; 3 -> kurz to kurz * 5 / 8 * 2; 4 -> kurz * 2 / 3 * 2 to kurz; else -> kurz to kurz } }
+    fun masse(kante: Int): Pair<Int, Int> { if (feldB > 0) return feldB to feldH; val kurz = kante * 9 / 16 / 2 * 2; return when (format) { 0 -> kante to kurz; 1 -> kurz to kante; 3 -> kurz to kurz * 5 / 8 * 2; 4 -> kurz * 2 / 3 * 2 to kurz; 5 -> ultrabreit(kurz); else -> kurz to kurz } }
 
     // ---------- Größe und Ausschnitt eines Stücks ----------
     /** Breite und Höhe des Bilds im Film ohne Zoom, dazu ob es die Fläche füllt */
@@ -214,10 +214,12 @@ class Plan {
     companion object {
         const val VON_SELBST = 0; const val TEMPO = 1; const val WIEDERHOLEN = 2
         /** So viele Stücke darf ein Film haben */ const val HOECHSTENS = 6000
-        val VERHAELTNIS = doubleArrayOf(16 / 9.0, 9 / 16.0, 1.0, 4 / 5.0, 4 / 3.0)
+        val VERHAELTNIS = doubleArrayOf(16 / 9.0, 9 / 16.0, 1.0, 4 / 5.0, 4 / 3.0, 43 / 18.0)
+        /** 21:9 wie die Bildschirme: 2560 × 1080, 3440 × 1440 (UWQHD); breiter als 3840 spielen viele Geräte nicht ab */
+        private fun ultrabreit(kurz: Int) = when { kurz == 1080 -> 2560 to 1080; kurz > 1440 -> 3840 to 1608; else -> kurz * 43 / 18 / 2 * 2 to kurz }
         fun lies(j: J): Plan {
             val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(HOECHSTENS).forEach { p.l += it }
-            p.format = j.i("format").coerceIn(0, 4); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.weich = j.b("weich", true)
+            p.format = j.i("format").coerceIn(0, 5); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.weich = j.b("weich", true)
             p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices)
             p.musik = Bestand.nach[j.s("musik")]; p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
