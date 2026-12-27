@@ -278,17 +278,33 @@ abstract class Sammelseite(c: Context, private val ueber: String) : FrameLayout(
 }
 
 class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
-    init { kopf.addView(c.symbol(R.drawable.ic_plus, "Neues Album", Stil.GOLD) { neuesAlbum(c.act) }) }
+    private var wort = ""; private var sorte = Einst.p(c).getInt("ordner_sorte", 0).coerceIn(0, 2); private var musikAuf = Einst.an(c, "ordner_musik", false)
+    private val feld = Blatt.eingabefeld(c, "", "Album oder Ordner finden")
+    init { kopf.addView(c.symbol(R.drawable.ic_plus, "Neues Album", Stil.GOLD) { neuesAlbum(c.act) }); (kopf.parent as LinearLayout).addView(feld, 1, lin().apply { setMargins(dp(20), 0, dp(20), dp(6)) })
+        feld.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) { val w = e.toString().trim(); if (w != wort) { wort = w; neu() } }; override fun beforeTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {}; override fun onTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {} }) }
+    private fun passt(n: String) = wort.split(' ').filter { it.isNotEmpty() }.all { n.contains(it, true) }
+    /** Ordner, in denen vor allem Musik liegt: Ihre Bilder sind Plattenhüllen und stehen für sich */
+    private fun mitMusik(o: Ordner, lieder: Map<String, Int>): Boolean { val pf = o.pfad.trim('/'); if (pf.split('/').any { it.equals("Music", true) || it.equals("Musik", true) }) return true
+        val drin = lieder.entries.sumOf { (p, n) -> if (p == pf || p.startsWith("$pf/")) n else 0 }; return drin > 0 && drin >= o.anzahl || (lieder[pf.substringBeforeLast('/', "")] ?: 0) >= 3 && '/' in pf && o.anzahl <= 30 }
     override fun sammeln(): Pair<String, () -> Unit> {
         fun vorn(art: String, l: List<Medium>) = Titelbild.von(art, l.firstOrNull())?.let { t -> listOf(t) + l.filter { it.id != t.id } } ?: l   // das Titelbild steht vorn
-        val fav = vorn("fav", Lager.favoriten()); val al = Lager.alben.map { it to vorn("album:${it.id}", Lager.albumBilder(it)) }; val or = Ordner.baum(Lager.alle).onEach { it.bild = Titelbild.von("ordner:${it.pfad}", it.bild) }; val tr = Tresor.anzahl(); val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
-        val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$tr|$fi|" + Sicht.ohne(context).sorted()
-        return k to { bauen(fav, al, or, tr, fi) }
+        val fav = vorn("fav", Lager.favoriten()); val w = wort; val so = sorte; val alAlle = Lager.alben.filter { w.isEmpty() || passt(it.name) }.map { x -> val l = Lager.albumBilder(x); Triple(x, vorn("album:${x.id}", l), l.firstOrNull()?.datum ?: 0) }; val al = when (so) { 0 -> alAlle; 1 -> alAlle.sortedByDescending { it.third }; else -> alAlle.sortedBy { it.first.name.lowercase() } }.map { it.first to it.second }
+        // Beim Suchen zählen auch die Unterordner
+        val baum = Ordner.baum(Lager.alle).let { b -> if (w.isEmpty()) b else ArrayList<Ordner>().also { o -> fun g(x: Ordner) { if (passt(x.name) || passt(x.pfad.substringAfterLast('/'))) o += x; x.kinder.values.forEach { g(Ordner.stauchen(it, it.name)) } }; b.forEach(::g) } }.let { b -> when (so) { 1 -> b.sortedByDescending { it.bild?.datum ?: 0 }; 2 -> b.sortedBy { it.name.lowercase() }; else -> b } }
+        val lieder = Lager.audio.filter { it.datei == null }.groupingBy { it.pfad.trim('/') }.eachCount(); val (mu, or) = baum.onEach { it.bild = Titelbild.von("ordner:${it.pfad}", it.bild) }.partition { mitMusik(it, lieder) }; val tr = Tresor.anzahl(); val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
+        val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|" + mu.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$w|$so|$musikAuf|$tr|$fi|" + Sicht.ohne(context).sorted()
+        return k to { bauen(fav, al, or, mu, w, tr, fi) }
     }
-    private fun bauen(fav: List<Medium>, al: List<Pair<Album, List<Medium>>>, or: List<Ordner>, tr: Int, fi: Int) {
+    private fun bauen(fav: List<Medium>, al: List<Pair<Album, List<Medium>>>, or: List<Ordner>, mu: List<Ordner>, w: String, tr: Int, fi: Int) {
         val c = context; val a = c.act; fun n(i: Int) = if (Stil.b) (if (i == 1) "1 Bild" else "${zahl(i)} Bilder") else zahl(i)
         fun ohne(x: Album) = if (Sicht.weg(c, Sicht.albumSchl(x.id))) ", nicht in der Galerie" else ""
         val favTun = { a.schichtAuf(RasterSeite(c, "Favoriten", { Lager.favoriten() })) }
+        fun zeilen(l: List<Ordner>) = l.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { a.schichtAuf(OrdnerSeite(c, o)) }.halten { Halten.ordner(a, o) }) }
+        val sorten = listOf("Größte zuerst", "Neueste zuerst", "Nach Name"); val weiter: (View) -> Unit = { sorte = (sorte + 1) % sorten.size; Einst.p(c).edit().putInt("ordner_sorte", sorte).apply(); neu() }
+        if (w.isNotEmpty()) {
+            if (al.isNotEmpty()) { inhalt.addView(c.bereich("Alben")); inhalt.addView(gitter(2, al.map { (x, l) -> Kachel(c, l.firstOrNull(), x.name, n(l.size) + ohne(x)) { a.albumOeffnen(x) }.apply { verhaeltnis = 1.5f; halten { Halten.album(a, x) } } })) }
+            if (or.isNotEmpty()) { inhalt.addView(c.bereich("Ordner", sorten[sorte], weiter)); zeilen(or) }; if (mu.isNotEmpty()) { inhalt.addView(c.bereich("Ordner mit Musik")); zeilen(mu) }
+            if (al.isEmpty() && or.isEmpty() && mu.isEmpty()) inhalt.addView(c.text("Kein Album und kein Ordner heißt so. Bilder findest du über die Lupe in der Galerie.", 15f, Stil.MATT).apply { setPadding(dp(20), dp(16), dp(20), 0) }); return }
         if (Stil.b) inhalt.addView(Wand(c).apply { addView(Kachel(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }.halten { Halten.favoriten(a) }); al.forEach { (x, l) -> addView(Kachel(c, l.firstOrNull(), x.name, n(l.size) + ohne(x)) { a.albumOeffnen(x) }.halten { Halten.album(a, x) }) } })
         else {
             inhalt.addView(BreitesBild(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }.halten { Halten.favoriten(a) }, lin(VOLL, dp(150)).apply { setMargins(dp(20), dp(4), dp(20), dp(14)) })
@@ -296,8 +312,8 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
         }
         if (al.isEmpty()) inhalt.addView(c.zeile(R.drawable.ic_plus, "Erstes Album anlegen", "Bilder bleiben, wo sie sind; ein Album sammelt sie nur") { neuesAlbum(a) })
         if (fi > 0) inhalt.addView(c.zeile(R.drawable.ic_film, "Angefangene Filme", "Weiter schneiden, wo du aufgehört hast", zahl(fi)) { a.schichtAuf(EntwurfSeite(c)) })
-        inhalt.addView(c.bereich("Ordner"))
-        or.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { a.schichtAuf(OrdnerSeite(c, o)) }.halten { Halten.ordner(a, o) }) }
+        inhalt.addView(c.bereich("Ordner", sorten[sorte], weiter)); zeilen(or)
+        if (mu.isNotEmpty()) { inhalt.addView(c.bereich("Ordner mit Musik", if (musikAuf) "Zuklappen" else "${zahl(mu.size)} zeigen") { musikAuf = !musikAuf; Einst.setze(c, "ordner_musik", musikAuf); neu() }); if (musikAuf) zeilen(mu) }
         inhalt.addView(c.bereich("Platz schaffen"))
         inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
         inhalt.addView(c.bereich("Privat und Papierkorb"))

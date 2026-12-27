@@ -842,6 +842,16 @@ def main():
             zurueck(); braucht("Alles aus „Techno“"); zurueck(); braucht("Handpan"); zurueck(); braucht("Alle Lieder auf dem Handy"); tipp("Alles durchsuchen"); adb("input text handp"); time.sleep(1.2); foto("wahl_suche"); braucht("Handpan3"); braucht("4 Lieder"); tipp("Nach Name", True); time.sleep(.7); braucht("Neueste zuerst"); tipp("Neueste zuerst", True); time.sleep(.5); tipp("Kürzeste zuerst", True); time.sleep(.5); braucht("Nach Name"); tipp("Handpan2"); time.sleep(2); braucht("Musik beginnt bei")
             tipp("Antippen wählt"); time.sleep(1.5); braucht("Zuletzt benutzt"); foto("wahl_zuletzt"); tipp("Zuletzt benutzt"); time.sleep(1); braucht("Handpan2"); zurueck(2); time.sleep(1); braucht("Musik beginnt bei"); return "Quellen, Ordner, Unterordner, Suche, Reihenfolge, zuletzt benutzt"
         finally: adb(f"'rm -rf {O} /sdcard/Music/Einzeln.mp3'"); scan(); neu()
+    @schritt("Alben-Seite: Suche, Reihenfolge, Ordner mit Musik für sich")
+    def _():
+        O = "/sdcard/Music/Platten"
+        try:
+            run(f"ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=4 -c:a libmp3lame /tmp/mini.mp3; rm -rf /tmp/pl; for i in 1 2 3; do mkdir -p /tmp/pl/Platte$i; for k in 1 2 3; do cp /tmp/mini.mp3 /tmp/pl/Platte$i/t$i$k.mp3; done; convert -size 200x200 xc:#603020 /tmp/pl/Platte$i/cover.jpg; done; adb push /tmp/pl {O}", 90); scan(); neu(); tipp("Alben", True); time.sleep(2.5); foto("ordner_seite"); runter("Ordner mit Musik"); foto("ordner_musik_zu"); oben = [k[1] for k in knoten() if k[1].startswith("Ordner ")]
+            if any("Platte" in x or "Music" in x for x in oben): raise RuntimeError(f"Musikordner stehen noch zwischen den anderen: {oben}")
+            tipp("zeigen"); time.sleep(1.5); foto("ordner_musik_auf"); braucht("Ordner Music"); tipp("Zuklappen", True); time.sleep(1); neu(); tipp("Alben", True); time.sleep(2); tipp("Größte zuerst", True); time.sleep(1); braucht("Neueste zuerst"); tipp("Neueste zuerst", True); time.sleep(1); braucht("Nach Name"); n = [k[1].split(", ")[0][7:].lower() for k in knoten() if k[1].startswith("Ordner ") and "," in k[1]]
+            if len(n) < 3 or n != sorted(n): raise RuntimeError(f"nicht nach Name: {n}")
+            foto("ordner_name"); tipp("Nach Name", True); time.sleep(.8); braucht("Größte zuerst"); tipp("Album oder Ordner finden"); adb("input text platte2"); time.sleep(1.8); foto("ordner_suche"); braucht("Ordner Platte2"); return ", ".join(n)
+        finally: adb(f"'rm -rf {O}'"); scan(); neu()
     @schritt("Ganzes Album als Film: 110 Aufnahmen, jede kommt vor")
     def _():
         O = "/sdcard/Pictures/Jahr"
