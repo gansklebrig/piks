@@ -151,6 +151,9 @@ class FilmPlan {
     fun zuKurz(i: Int) = getaktet && clips[i].video && laenge(i) * clips[i].mittel(clips[i].schlaege) > clips[i].m.dauer + 60
     /** Alle Stücke gleich lang: [n] Schläge; zu kurze Videos bekommen die Hälfte, ein Viertel … */
     fun muster(n: Int) { val per = 60000 / (takt?.bpm ?: return); for (k in clips) { var s = n; if (k.video) while (s > 1 && s * per * k.mittel(s) > k.m.dauer) s /= 2; k.schlaege = maxOf(1, s) } }
+    /** Kurz und lang im Wechsel, jedes Mal anders. Filmlänge, Drop und gesperrte Stücke bleiben. */
+    fun zufall() { val per = 60000 / (takt?.bpm ?: return); val d = if (drop >= 0) clips.indexOfFirst { it.drop } else -1; for (teil in if (d > 0) listOf(0 until d, d until clips.size) else listOf(clips.indices)) { val l = teil.filter { !clips[it].fest }
+        Laengen.zufall(LongArray(l.size) { val k = clips[l[it]]; if (k.video) maxOf(1L, (k.m.dauer / k.mittel(0) / per).toLong()) else 256L }, l.sumOf { maxOf(1, clips[it].schlaege).toLong() }, java.util.Random()).forEachIndexed { i, s -> clips[l[i]].schlaege = s.toInt() } } }
     /** Länge wie von Hand geschnitten, auf ganze Schläge gerundet */
     fun geschnitten(k: Clip): Int { val per = 60000 / (takt?.bpm ?: return k.schlaege); return maxOf(1, Math.round(k.frei / per).toInt()) }
     fun wieGeschnitten() { for (k in clips) k.schlaege = geschnitten(k) }

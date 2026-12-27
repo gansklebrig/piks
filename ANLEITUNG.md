@@ -21,7 +21,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Format:** Quer 16:9 oder 4:3, Hoch 9:16 oder 4:5, Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
 - **Umordnen:** ein Stück gedrückt halten und an die neue Stelle ziehen.
 - **Tempo und Text** gelten je Stück: Zeitlupe nur für den einen Moment, ein Titel über einem Stück oder als eigene Titelkarte davor.
-- **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf.
+- **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf. „Zufällig“ mischt kurze und lange Stücke, noch einmal tippen mischt neu; der Film bleibt gleich lang.
   - „Alle Stücke schneiden nach“ gibt allen dieselbe Länge, etwa einen Takt.
   - **Takt aussetzen** lässt das gewählte Stück einen Takt länger laufen. „+ Schlag“ und „− Schlag“ gehen feiner. Auf der Zeitleiste kannst du die goldenen Schnitte auch mit dem Finger von Schlag zu Schlag ziehen.
   - **Mit Klick anhören** spielt die Musik mit Klicks: hoch auf der Eins, besonders hell bei jedem Schnitt.
@@ -144,6 +144,21 @@ Lief beim Filmen eine saubere Aufnahme mit (Mischpult, Rekorder)? Kopiere sie au
 
 ## Falsch herum?
 Im Vollbild „Mehr“ → **Drehen ohne Verlust**, auch für mehrere auf einmal. Geändert wird nur der Vermerk, wie herum das Bild gezeigt wird; die Qualität bleibt genau gleich. Geht bei JPEG-Fotos und MP4-Videos. Weil sich die Datei dabei ändert, gilt sie in OneDrive danach als noch nicht gesichert.
+
+## Handy und PC verbinden
+
+Mit Piks für Windows gleicht das Handy Favoriten, Alben, Momente und Namen von Personen ab. Bilder und Videos gehen in voller Qualität hin und her.
+
+1. In der Galerie oben rechts das Menü öffnen, dann „Mein PC“. Dort steht ein Code mit acht Zeichen.
+2. Am PC in Piks links auf „Handy“ und den Code eintippen. Beide müssen im selben WLAN sein, nicht im Gastnetz.
+
+Danach geht es von selbst, sobald Piks auf beiden Geräten offen ist.
+
+- **An den PC senden:** auswählen, „Mehr“, „An den PC senden“. Reißt das WLAN ab, geht es später an derselben Stelle weiter.
+- **Vom PC:** Was von dort kommt, liegt im Ordner „Piks“.
+- Abgeglichen wird nur, was als gleiche Datei auf beiden Geräten liegt. **Löschen wirkt nie auf das andere Gerät.**
+- Heißt dieselbe Person auf beiden Geräten verschieden, fragt Piks am PC nach.
+- Alles bleibt im WLAN und ist verschlüsselt, der Tresor bleibt außen vor. Geschickte Bilder behalten ihren Aufnahmeort.
 
 ## Tresor
 
