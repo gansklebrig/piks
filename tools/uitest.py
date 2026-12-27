@@ -69,6 +69,17 @@ def runter(s, n=6):
         wisch(.5, .62, .5, .85, 400)
         if finde(s, t=1): return
     raise RuntimeError(f"beim Rollen nicht gefunden: „{s}“")
+def chip(ziel, *reihe):
+    """Knopf in einer waagerechten Reihe: schiebt sie, bis er da ist. [reihe] = Knöpfe, an denen die Reihe zu erkennen ist"""
+    W, H = groesse()
+    for weg in (0, -1, -1, -1, 1, 1, 1, 1):
+        if weg:
+            k = next((k for k in (finde(r, t=1) for r in reihe) if k), None)
+            if not k: raise RuntimeError(f"Reihe nicht gefunden: {reihe}")
+            y = (k[2][1] + k[2][3]) // 2; adb(f"input swipe {W // 2} {y} {W // 2 + int(weg * W * .4)} {y} 400"); time.sleep(.9)
+        k = finde(ziel, t=1)
+        if k and k[2][0] > W * .02 and k[2][2] < W * .98: tippen(k[2]); time.sleep(1); return
+    raise RuntimeError(f"in der Reihe nicht gefunden: „{ziel}“")
 def lebt(): return adb(f"pidof {PKG}").strip() != ""
 def start(): adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
 def neu(): adb(f"am force-stop {PKG}"); start()
@@ -930,6 +941,52 @@ def main():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
         if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
+    @schritt("Nicht in der Galerie: Ordner und Album")
+    def _():
+        def halte(s, dann):
+            for _ in range(3):
+                time.sleep(2); b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1)
+                if da(dann, 2): return
+            raise RuntimeError("Gedrückt halten öffnet nichts: " + s)
+        def erstes(): neu(); k = finde("Bild 1,"); return (k[1] or k[0]) if k else ""
+        def soll(da_, wann):
+            e = erstes()
+            if (marke in e) != da_: raise RuntimeError(f"{wann}: erstes Bild ist „{e}“")
+        while True:   # eigene Minute, damit die drei Bilder am Datum zu erkennen sind
+            jetzt = adb("'date \"+%Y:%m:%d %H:%M\"'").strip(); marke = jetzt[-5:]
+            if marke not in erstes(): break
+            time.sleep(20)
+        adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal={jetzt}:0'$n /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
+        try:
+            soll(True, "vorher"); foto("sicht_vorher")
+            tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); halte("Ordner Ausblick", "Titelbild wählen"); foto("sicht_halten"); run("adb logcat -c"); tipp("Nicht in der Galerie zeigen"); gemeldet("„Ausblick“ erscheint nicht mehr"); time.sleep(1); braucht("Ordner Ausblick"); foto("sicht_ordner")
+            soll(False, "Ordner herausgenommen"); foto("sicht_galerie")
+            tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); tipp("Ordner Ausblick"); time.sleep(1.5); braucht("Bild 3,"); zurueck()   # nicht versteckt
+            neu(); tipp("Menü", True); time.sleep(.8); foto("sicht_menue"); tipp("Was hier erscheint"); time.sleep(1); foto("sicht_wahl"); runter("Ausblick"); tipp("Ausblick", True); time.sleep(1.5); foto("sicht_wahl_an"); soll(True, "über die Übersicht zurückgeholt")
+            b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Bild 2,"); tipp("Bild 3,"); tipp("Album", True); tipp("Neues Album"); time.sleep(1); adb("input text Leise"); tipp("Anlegen", True); time.sleep(2)
+            neu(); tipp("Alben", True); time.sleep(2); tipp("Leise"); time.sleep(1.5); tipp("Menü", True); time.sleep(.6); tipp("Nicht in der Galerie zeigen"); time.sleep(1); braucht("Bild 3,"); zurueck(); time.sleep(1.5); foto("sicht_album"); soll(False, "Album herausgenommen")
+            tipp("Alben", True); time.sleep(2); halte("Leise", "Album auflösen"); tipp("Album auflösen"); time.sleep(.8); tipp("Auflösen", True); time.sleep(2); soll(True, "Album aufgelöst"); return "Ordner, Übersicht, Album und Auflösen"
+        finally: adb("rm -r /sdcard/Pictures/Ausblick"); scan(); neu()
+    def json_profil():
+        """So steht es gespeichert, zum Nachlesen im Bericht"""
+        import html, json
+        run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); t = subprocess.run(["adb", "shell", f"cat /data/data/{PKG}/shared_prefs/einstellungen.xml"], capture_output=True, text=True, timeout=60).stdout; run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        m = re.search(r'name="profile">(.*?)</string>', t, re.S); l = json.loads(html.unescape(m.group(1))) if m else []; f = next((p for p in l if p.get("name") == "Feuer"), None)
+        if not f or f["film"]["format"] != 5 or f["film"]["balken"] != 2 or not f["auto"]["ganz"] or not f["auto"]["ausklang"]: raise RuntimeError(f"Profil falsch gespeichert: {l}")
+        return json.dumps(f, ensure_ascii=False)[:600]
+    def profil_speichern(name):
+        runter("Profil"); tipp("Profil"); time.sleep(1); foto("profil_blatt"); tipp("Jetzige Einstellungen speichern"); time.sleep(1); adb("input text " + name); time.sleep(.6); foto("profil_name"); tipp("Speichern", True); braucht(f"Profil „{name}“ gespeichert", 10)
+    @schritt("Autoschnitt mit Profil: speichern, für neue Filme, ganzes Lied, UWQHD")
+    def _():
+        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"prof{i}", f, 9, -150 - i)
+        lied("/tmp/Profillied.mp3", 124, .37, 230, 48); run("adb push /tmp/Profillied.mp3 /sdcard/Music/Profillied.mp3"); scan(); videos_waehlen(3); tipp("Format", True); time.sleep(1); chip("Ultrabreit 21:9", "Hoch 9:16", "Quadrat", "Quer 4:3"); time.sleep(1.5); foto("uwqhd"); runter("Andere Aufnahmen"); tipp("Andere Aufnahmen"); time.sleep(.6); tipp("Schnitt", True); time.sleep(.6)
+        runter("Autoschnitt"); tipp("Autoschnitt"); time.sleep(1); erlauben(); time.sleep(1.5); tipp("Profillied"); braucht("Beginnt sofort", 40); tipp("Ruhiger Ausklang"); b = finde("Länge des Films")[2]; adb(f"input tap {b[2] - 6} {(b[1] + b[3]) // 2}"); time.sleep(.8); foto("profil_auto"); braucht("das ganze Lied"); tipp("Los", True); braucht("Andere Version", 400); foto("profil_geschnitten"); t = finde("Stücke, ") or finde("Originalton"); wort = (t[0] or t[1]) if t else "?"; time.sleep(12)
+        profil_speichern("Feuer"); tipp("Immer nehmen"); braucht("gilt ab jetzt", 6); time.sleep(4); runter("Profil „Feuer“"); braucht("Geladen"); foto("profil_da")
+        tipp("Format", True); time.sleep(.8); chip("Quer 16:9", "Hoch 9:16", "Quadrat", "Ultrabreit"); time.sleep(.8); tipp("Schnitt", True); runter("Profil „Feuer“"); braucht("Danach geändert"); tipp("Profil „Feuer“"); time.sleep(1); braucht("auf jetzigen Stand bringen"); foto("profil_geaendert"); tipp("Feuer", True); braucht("ist geladen", 8); time.sleep(9); braucht("Geladen"); tipp("Schließen", True); time.sleep(1.5)
+        # Ein neuer Film beginnt mit dem Profil
+        videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("1080 Bildpunkte"); zurueck(); time.sleep(.6)
+        runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); run("adb logcat -c"); tipp("Profil löschen"); gemeldet("Profil gelöscht"); time.sleep(3); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
+        videos_waehlen(2); runter("Profil"); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1); return f"{wort}; {j}"
     @schritt("PC: koppeln, abgleichen, hin und her senden")
     def _():
         """Gegen das echte PC-Programm (Zweig pc), verbunden über „adb forward“ statt WLAN"""
@@ -966,7 +1023,8 @@ def main():
         try:
             warte("PC liest seine Ordner", lambda: len(api("bestand")["l"]) >= 20 and not stand()["lesen"], 120); warte("PC hat Gesichter", lambda: api("erkannt")["personen"] and not stand()["erkannt"]["text"], 240); nr = lambda: {x[2]: x[0] for x in api("bestand")["l"]}
             ids = nr(); api("fav", ids=[ids["berge.jpg"], ids["see.jpg"]], an=True); api("album", name="Vom PC", ids=[ids["berge.jpg"], ids["vom-pc.mp4"]]); neu(); time.sleep(3)
-            tipp("Menü", True); foto("pc_menue"); tipp("Mein PC"); time.sleep(2); foto("pc_code"); code = next(k[1] for k in knoten() if k[1].startswith("Code "))[5:].replace(" ", ""); api("handy/koppeln", code=code, adresse=""); warte("gekoppelt", lambda: stand()["handy"]["da"]); braucht("Verbunden mit", 20); warte("erster Abgleich", lambda: stand()["handy"]["zuletzt"], 90); time.sleep(2); foto("pc_verbunden"); zurueck(); time.sleep(1)
+            api("profil", name="Vom PC", film={"format": 5, "balken": 2}, auto={"stil": 2, "ganz": True}); videos_waehlen(2); profil_speichern("VomHandy"); time.sleep(3); tipp("Schließen", True); time.sleep(1); neu(); time.sleep(2)
+            tipp("Menü", True); foto("pc_menue"); tipp("Mein PC"); time.sleep(2); foto("pc_code"); code = next(k[1] for k in knoten() if k[1].startswith("Code "))[5:].replace(" ", ""); api("handy/koppeln", code=code, adresse=""); warte("gekoppelt", lambda: stand()["handy"]["da"]); braucht("Verbunden mit", 20); warte("erster Abgleich", lambda: stand()["handy"]["zuletzt"], 90); time.sleep(2); foto("pc_verbunden"); warte("Profil vom Handy ist am PC", lambda: {"Vom PC", "VomHandy"} <= {x.get("name") for x in api("merk")["profile"]}, 40); zurueck(); time.sleep(1)
             # Handy → PC: das neueste Foto schicken
             bild(); time.sleep(.6); mitte(); tipp("Details", True); braucht("vom-handy.jpg"); zurueck(); time.sleep(.6)
             if not da("Mehr", 1): mitte()
@@ -983,6 +1041,7 @@ def main():
             api("momente", id=ids["vom-pc.mp4"], l=[{"zeit": 4000, "art": 0, "drop": True, "wo": 0}]); wer = next(x["id"] for x in api("erkannt")["personen"] if ids["p0.jpg"] in x["l"]); vorher = next(x["name"] for x in api("erkannt")["personen"] if x["id"] == wer); api("person/name", id=wer, name="Barack H"); a0 = stand()["handy"]["zuletzt"]; api("handy/jetzt"); warte("zweiter Abgleich", lambda: stand()["handy"]["zuletzt"] > a0 and not stand()["handy"]["text"], 60); time.sleep(3)
             namen = lambda: als_root("select name from person where weg=0 and name<>''").splitlines(); n = namen(); f = als_root("select count(*) from fav"); al = als_root("select a.name, count(*) from album a join albumbild b on a.id=b.album group by a.id"); m = als_root("select zeit, aufdrop from moment where zeit=4000")
             if "Vom PC|2" not in al or "4000|1" not in m or int(f) < 3 or "Barack H" not in n: raise RuntimeError(f"am Handy: Alben {al}, Momente {m}, Favoriten {f}, Personen {n}, am PC hieß sie {vorher!r}, Fragen {stand()['handy']['fragen']}")
+            videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); foto("pc_profile"); braucht("Vom PC"); tipp("Vom PC"); braucht("ist geladen", 8); time.sleep(4); tipp("Schließen", True); time.sleep(1)
             # wieder zurück, damit die anderen Schritte denselben Stand finden; dabei zeigt sich, dass Umbenennen und Wegnehmen wandern
             warte("wieder verbunden", lambda: stand()["handy"]["verbunden"], 60); api("person/name", id=wer, name="Barack"); api("fav", ids=[ids["berge.jpg"], ids["see.jpg"]], an=False); a0 = stand()["handy"]["zuletzt"]; api("handy/jetzt"); warte("dritter Abgleich", lambda: stand()["handy"]["zuletzt"] > a0 and not stand()["handy"]["text"], 60); time.sleep(3); f2 = als_root("select count(*) from fav"); n2 = namen()
             if int(f2) != int(f) - 2 or "Barack" not in n2: raise RuntimeError(f"Wegnehmen oder Umbenennen wandert nicht: Favoriten {f} → {f2}, Personen {n2}")

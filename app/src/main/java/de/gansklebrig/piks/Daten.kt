@@ -199,7 +199,7 @@ object Lager {
     fun insAlbum(album: Long, ids: Collection<Long>) = io.execute { rein(album, ids); albenLesen(); neu() }
     fun ausAlbum(album: Long, ids: Collection<Long>) = io.execute { tat { ids.forEach { db.execSQL("DELETE FROM albumbild WHERE album=? AND medium=?", arrayOf<Any>(album, it)) } }; albenLesen(); neu() }
     fun albumName(id: Long, n: String) = io.execute { db.execSQL("UPDATE album SET name=? WHERE id=?", arrayOf<Any>(n, id)); albenLesen(); neu() }
-    fun albumWeg(id: Long) = io.execute { tat { db.execSQL("DELETE FROM album WHERE id=?", arrayOf<Any>(id)); db.execSQL("DELETE FROM albumbild WHERE album=?", arrayOf<Any>(id)) }; albenLesen(); neu() }
+    fun albumWeg(id: Long) = io.execute { tat { db.execSQL("DELETE FROM album WHERE id=?", arrayOf<Any>(id)); db.execSQL("DELETE FROM albumbild WHERE album=?", arrayOf<Any>(id)) }; Sicht.vergiss(ctx, id); albenLesen(); neu() }
     fun albumBilder(a: Album): List<Medium> = if (a.regel != null) Suche.finde(a.regel) else {
         val s = (albumInhalt[a.id] ?: emptyList()).toHashSet(); alle.filter { it.id in s }
     }
