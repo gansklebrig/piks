@@ -288,6 +288,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
             zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }
             if (m.id > 0 && m.datei == null) zeile(R.drawable.ic_pc, "An den PC senden", if (Verbund.gekoppelt(context)) "In voller Qualität über dein WLAN" else "Dafür Handy und PC einmal verbinden") { stopp(); Verbund.senden(a, listOf(m)) }
+            Frei.zeile(b, a, listOf(m))
             zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, listOf(m)) }
         }
         b.zeigen()
@@ -565,6 +566,7 @@ object Einzelheiten {
             a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Text", i.text)); Meldung.zeigen(a, "Text kopiert") }
         val w = Wolke.stand(m)
         if (w != null) b.dazu(a.zeile(R.drawable.ic_wolke, if (w) "In OneDrive gesichert" else "Noch nicht in OneDrive"))
+        if (m.id > 0 && m.datei == null && !Frei.an(m)) b.dazu(a.zeile(R.drawable.ic_schloss, "Ohne Online-Freigabe", "Piks lädt es nicht nach OneDrive hoch"))
         b.zeigen()
     }
 }

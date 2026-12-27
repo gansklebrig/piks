@@ -1034,10 +1034,16 @@ def main():
             if marke not in erstes(): break
             time.sleep(20)
         adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal={jetzt}:0'$n /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
+        def videos():
+            neu(); tipp("Personen", True); time.sleep(2); runter("Videos"); k = finde("Videos", True); tippen(k[2]); time.sleep(2); foto("sicht_videos"); return {re.sub(r"^Video \d+, ", "", x[1]) for x in knoten() if x[1].startswith("Video ")}
+        run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=3 -c:v libx264 -pix_fmt yuv420p -metadata creation_time={vor(2)} /tmp/ausfilm.mp4; adb push /tmp/ausfilm.mp4 /sdcard/Pictures/Ausblick/ausfilm.mp4"); scan()
         try:
-            soll(True, "vorher"); foto("sicht_vorher")
+            soll(True, "vorher"); foto("sicht_vorher"); filme = videos(); neu()
             tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); halte("Ordner Ausblick", "Titelbild wählen"); foto("sicht_halten"); run("adb logcat -c"); tipp("Nicht in der Galerie zeigen"); gemeldet("„Ausblick“ bleibt jetzt für sich"); time.sleep(1); braucht("Ordner Ausblick"); foto("sicht_ordner")
             soll(False, "Ordner herausgenommen"); foto("sicht_galerie")
+            danach = videos()
+            if not filme - danach: raise RuntimeError(f"Der Film aus dem Ordner steht noch unter „Videos“: {filme} / {danach}")
+            adb("rm /sdcard/Pictures/Ausblick/ausfilm.mp4"); scan(); neu()
             tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); tipp("Ordner Ausblick"); time.sleep(1.5); braucht("Bild 3,"); zurueck()   # nicht versteckt
             def suche():
                 neu(); tipp("Suchen", True); time.sleep(1); adb("input text ausblick"); time.sleep(2.5); return [k[1] for k in knoten() if marke in k[1]]
@@ -1136,11 +1142,14 @@ def main():
             p.kill(); log.close(); run(f"cat {O}/daten/*.log {O}/daten/protokoll* >> {OUT}/pc.txt"); run("adb forward --remove tcp:47817"); adb("rm -f /sdcard/Movies/Piks/vom-pc.mp4 /sdcard/DCIM/Camera/vom-handy.jpg"); scan()
     @schritt("OneDrive: Anzeige mit erfundenem Stand (nur im Testbau)")
     def _():
-        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); tipp("Menü", True); time.sleep(1); foto("menue"); tipp("in OneDrive gesichert"); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
+        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); b = next(k for k in knoten() if k[1].endswith("nicht in OneDrive"))[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Mehr", True); runter("Online-Freigabe ausschalten"); foto("freigabe_aus"); tipp("Online-Freigabe ausschalten"); time.sleep(8); tipp("Menü", True); time.sleep(1); foto("menue"); tipp("in OneDrive gesichert"); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
         tipp("Noch nicht gesichert", True); time.sleep(1.5); foto("wolke_offen"); braucht("Bild "); zurueck(); tipp("In OneDrive gesichert", True); time.sleep(1.5); foto("wolke_sicher"); braucht("Bild "); zurueck(); tipp("Im Raster markieren"); zurueck(); time.sleep(1); foto("wolke_ohne_marke")
         if da("nicht in OneDrive", 1): raise RuntimeError("Marke lässt sich nicht abschalten")
         tipp("Menü", True); time.sleep(1); tipp("in OneDrive gesichert"); time.sleep(1); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
-        tipp("Schon in OneDrive"); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); time.sleep(1.5); braucht("Ziel in OneDrive"); foto("hochladen_frage"); tipp("Alles Fehlende"); braucht("Es fehlt nichts", 120); foto("hochgeladen"); braucht("Alles ist in OneDrive")
+        tipp("Schon in OneDrive"); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); time.sleep(1.5); braucht("Ziel in OneDrive"); foto("hochladen_frage"); tipp("Alles Fehlende"); braucht("Es fehlt nichts", 120); foto("hochgeladen"); braucht("Ohne Online-Freigabe")   # das gesperrte Bild blieb hier
+        tipp("Ohne Online-Freigabe", True); time.sleep(1.5); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
+        if da("Bild 2,", 1): raise RuntimeError("mehr gesperrt als gewählt")
+        adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Mehr", True); runter("Online-Freigabe einschalten"); foto("freigabe_ein"); tipp("Online-Freigabe einschalten"); time.sleep(1.5); zurueck(); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); braucht("Alles Fehlende"); zurueck()
         runter("Von OneDrive abmelden"); tipp("Von OneDrive abmelden"); time.sleep(1); foto("wolke_abgemeldet"); braucht("Mit OneDrive verbinden"); neu()
         if da("nicht in OneDrive", 1): raise RuntimeError("Probe-Stand überlebt den Neustart")
     offen = []
@@ -1230,6 +1239,7 @@ def main():
         if len(k) != 3 or "alt.jpg" in l: raise RuntimeError(f"Alte Tresordatei nicht verschlüsselt: {l}")
         los(); oeffnen(); time.sleep(3); tipp("Bild 2,"); time.sleep(1.5); mitte(); tipp("Herausholen", True); time.sleep(5); run("rm -f /tmp/zurueck.jpg; adb pull /sdcard/DCIM/Camera/geheim.jpg /tmp/zurueck.jpg")
         if not os.path.exists("/tmp/zurueck.jpg") or open("/tmp/zurueck.jpg", "rb").read() != open("/tmp/geheim.jpg", "rb").read(): raise RuntimeError("Herausgeholtes Bild ist nicht Byte für Byte gleich")
+        time.sleep(1); foto("freigabe_tresor"); los(); tipp("OneDrive", True); time.sleep(8); tipp("Menü", True); tipp("Stand, Hochladen und Konto"); time.sleep(1.5); foto("freigabe_stand"); braucht("Ohne Online-Freigabe")
         if d.fehler: raise RuntimeError("OneDrive-Dienst beanstandet: " + "; ".join(sorted(set(d.fehler)))[:400])
         adb(f"am force-stop {PKG}"); adb("rm -f /sdcard/DCIM/Camera/geheim*"); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d); return f"verschlüsselt: {len(k)} Dateien, in OneDrive {[x for x, _ in oben]}"
     @schritt("OneDrive-Reiter: Video, Bearbeiten, mehrere holen, ohne Netz")

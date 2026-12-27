@@ -16,7 +16,7 @@ object Spuren {
     const val WEIT = 1_000_000_000_000_000L; private const val MERKER = "medien_zaehlung"
     /** Tabelle und Spalte, in der eine Bildnummer steht */
     private val WO = listOf("fav" to "id", "albumbild" to "medium", "bearb" to "kopie", "bearb" to "orig", "titel" to "medium", "moment" to "medium",
-        "analyse" to "id", "gesicht" to "medium", "wolke" to "id", "datum" to "id", "guete" to "id")
+        "analyse" to "id", "gesicht" to "medium", "wolke" to "id", "datum" to "id", "guete" to "id", "frei" to "id")
     private var da: HashMap<Long, String>? = null
     private fun spur(m: Medium) = "${m.pfad}/${m.name}|${m.groesse}"
     private fun alles(c: Context) = (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO) else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)).all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -52,18 +52,18 @@ object Spuren {
             val nummer = { id: Long -> if (id >= WEIT) zu[id - WEIT] ?: id else if (alle && id > 0) zu[id] ?: (id + WEIT) else id }
             for (e in Entwuerfe.alle()) runCatching { val j = JSONObject(e.plan); plan(j, nummer); db.execSQL("UPDATE film SET plan=? WHERE id=?", arrayOf<Any>(j.toString(), e.id)) }.onFailure { android.util.Log.w("piks", "Entwurf beim Umzug", it) }
         }
-        alt.clear(); for ((a, w) in wartet) if (a !in zu) alt[a + WEIT] = w; if (!alle) da = null
+        Frei.vergessen(); alt.clear(); for ((a, w) in wartet) if (a !in zu) alt[a + WEIT] = w; if (!alle) da = null
     }
     /** Bildnummern in einem angefangenen Film ([FilmPlan.json], [FeldPlan.json]) austauschen */
     /** Im Tresor soll auch hier nichts mehr an das Bild erinnern */
-    fun vergessen(ids: List<Long>) { Lager.tat { for (i in ids) { da?.remove(i); for ((t, s) in WO + ("spur" to "id")) Lager.db.execSQL("DELETE FROM $t WHERE $s=?", arrayOf<Any>(i)) } }; Titelbild.vergessen() }
+    fun vergessen(ids: List<Long>) { Lager.tat { for (i in ids) { da?.remove(i); for ((t, s) in WO + ("spur" to "id")) Lager.db.execSQL("DELETE FROM $t WHERE $s=?", arrayOf<Any>(i)) } }; Titelbild.vergessen(); Frei.vergessen() }
     /** Ein einzelnes Bild hat eine neue Nummer bekommen (verschoben oder neu bearbeitet): Titelbild, Momente und angefangene Filme ziehen mit */
     fun eins(alt: Long, neu: Long) {
         Lager.tat {
-            for ((t, s) in listOf("titel" to "medium", "moment" to "medium")) Lager.db.execSQL("UPDATE OR IGNORE $t SET $s=? WHERE $s=?", arrayOf<Any>(neu, alt))
+            for ((t, s) in listOf("titel" to "medium", "moment" to "medium", "frei" to "id")) Lager.db.execSQL("UPDATE OR IGNORE $t SET $s=? WHERE $s=?", arrayOf<Any>(neu, alt))
             for (e in Entwuerfe.alle()) if (e.plan.contains(alt.toString())) runCatching { val j = JSONObject(e.plan); plan(j) { if (it == alt) neu else it }; Lager.db.execSQL("UPDATE film SET plan=? WHERE id=?", arrayOf<Any>(j.toString(), e.id)) }.onFailure { android.util.Log.w("piks", "Entwurf nachziehen", it) }
         }
-        Momente.vergessen(); Titelbild.vergessen()
+        Momente.vergessen(); Titelbild.vergessen(); Frei.vergessen()
     }
     internal fun plan(j: JSONObject, zu: (Long) -> Long) {
         fun um(o: JSONObject, k: String) { if (o.has(k)) { val a = o.optLong(k); val n = zu(a); if (n != a) o.put(k, n) } }

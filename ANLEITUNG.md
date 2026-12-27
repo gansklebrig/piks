@@ -178,6 +178,7 @@ Unter „Alben“. Bilder und Videos hineinlegen: im Bild „Mehr“, „In den 
 - **Dateimanager und andere Apps** sehen den Tresor nicht. Verlässt du Piks, geht er von selbst zu.
 - **OneDrive** (im Tresor unter „Menü“): „Nie hochladen“ ist die Voreinstellung. Mit „In einen eigenen Ordner sichern“ kommt alles verschlüsselt in den Ordner „Tresor“ bei Piks. Auf der OneDrive-Seite sind die Bilder nicht zu sehen, öffnen kann sie nur Piks mit deinem Passwort.
 - **Neues Handy:** Piks installieren, mit OneDrive verbinden, „Hochladen erlauben“, dann im Tresor „Früheren Tresor zurückholen“.
+- **Online-Freigabe:** Was du aus dem Tresor herausholst, lädt Piks nie nach OneDrive hoch. Für jedes Bild umstellbar: im Bild oder nach dem Auswählen „Mehr“, dann „Online-Freigabe einschalten“ oder „ausschalten“. Auch Ordner und Alben, die nicht in der Galerie erscheinen, sind von selbst gesperrt. Das gilt nur für Piks: Sichert die OneDrive-App deine Kamera-Ordner selbst, lädt sie auch Herausgeholtes hoch.
 - **Kopien, die schon vorher in OneDrive lagen,** bleiben dort offen. Piks sagt dir nach dem Hineinlegen, wo sie liegen; löschen musst du sie dort selbst.
 - **Ohne Sicherung** sind die Bilder weg, wenn du Piks löschst oder das Handy verlierst.
 

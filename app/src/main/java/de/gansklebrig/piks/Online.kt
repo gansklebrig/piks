@@ -58,7 +58,8 @@ object Online {
     private fun handy(): Map<String, Long> { val n = Lager.nachId; val r = HashMap<String, Long>()
         Lager.db.rawQuery("SELECT id, groesse, geaendert, hash FROM wolke", null).use { while (it.moveToNext()) { val m = n[it.getLong(0)] ?: continue; if (m.groesse == it.getLong(1) && m.geaendert == it.getLong(2)) r[it.getString(3) + "|" + m.groesse] = m.id } }; return r }
     /** Hintergrund-Thread */
-    fun zeigen(nur: Boolean): List<Medium> { if (!geladen) einlesen(); val a = alle; if (!nur || a.isEmpty()) return a; val h = handy(); return a.filter { it.online!!.hash + "|" + it.groesse !in h } }
+    fun zeigen(nur: Boolean): List<Medium> { if (!geladen) einlesen(); var a = alle; if (a.isEmpty()) return a; val h = handy(); val weg = Sicht.versteckt; if (weg.isNotEmpty()) { val aus = h.filterValues { it in weg }.keys; if (aus.isNotEmpty()) a = a.filter { it.online!!.hash + "|" + it.groesse !in aus } }   // was am Handy für sich bleibt, taucht auch hier nicht auf
+        if (!nur) return a; return a.filter { it.online!!.hash + "|" + it.groesse !in h } }
     /** dieselbe Datei auf dem Handy. Hintergrund-Thread */
     fun aufHandy(m: Medium): Medium? = handy()[m.online!!.hash + "|" + m.groesse]?.let { Lager.nachId[it] }
     fun vergessen(c: Context) { alle = emptyList(); geladen = true; val app = c.applicationContext; Lager.io.execute { runCatching { Lager.db.execSQL("DELETE FROM online") }; File(app.cacheDir, "online").deleteRecursively(); alle = emptyList(); Lager.neu() } }

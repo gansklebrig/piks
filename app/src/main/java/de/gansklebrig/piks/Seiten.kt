@@ -178,7 +178,8 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
                     }
                     b.gruppe("Ordnen und sichern") {
                         zeile(R.drawable.ic_stift, "Umbenennen", if (l.size > 1) "Gemeinsamer Name mit Nummer" else "") { Aktionen.umbenennen(a, l, ende) }
-                        if (Wolke.darfHochladen(c) && l.any { Wolke.stand(it) != true }) zeile(R.drawable.ic_hoch, "Nach OneDrive hochladen") { Wolke.hochladenStart(a, l.filter { Wolke.stand(it) != true }, Einst.an(c, "hoch_wlan", true)); ende() }
+                        if (Wolke.darfHochladen(c) && l.any { Wolke.stand(it) != true && Frei.an(it) }) zeile(R.drawable.ic_hoch, "Nach OneDrive hochladen") { Wolke.hochladenStart(a, l.filter { Wolke.stand(it) != true && Frei.an(it) }, Einst.an(c, "hoch_wlan", true)); ende() }
+                        Frei.zeile(b, a, l, ende)
                         zeile(R.drawable.ic_pc, "An den PC senden", if (Verbund.gekoppelt(c)) "In voller Qualität über dein WLAN" else "Dafür Handy und PC einmal verbinden") { Verbund.senden(a, l); ende() }
                         zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, l, ende) }
                     }

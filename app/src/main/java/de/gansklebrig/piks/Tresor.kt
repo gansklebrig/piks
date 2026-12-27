@@ -165,8 +165,8 @@ object Tresor {
             val cr = a.contentResolver; val pf = m.pfad.takeIf { it.substringBefore('/') in setOf("DCIM", "Pictures") || (it.substringBefore('/') == "Movies" && m.art == VIDEO) } ?: "Pictures/Piks"
             val u = cr.insert(if (m.art == VIDEO) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, m.name); put(MediaStore.MediaColumns.MIME_TYPE, m.mime); put(MediaStore.MediaColumns.RELATIVE_PATH, pf); put(MediaStore.MediaColumns.DATE_TAKEN, m.datum); put(MediaStore.MediaColumns.IS_PENDING, 1) })!!
             try { val k = strom(m.datei!!).use { i -> cr.openOutputStream(u)!!.use { i.copyTo(it) } }; if (k != m.groesse) throw IllegalStateException("unvollständig"); cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } catch (e: Exception) { cr.delete(u, null, null); throw e }
-            Lager.datumMerken(ContentUris.parseId(u), m.datum); entfernen(m); n++ }.onFailure { android.util.Log.w("piks", "Tresor heraus", it) } }
-        Lager.laden { danach() }; imHaupt(a) { Meldung.zeigen(a, if (n == l.size) "Zurück in der Galerie" else "$n von ${l.size} zurückgeholt, der Rest bleibt im Tresor") } }.start()
+            Lager.datumMerken(ContentUris.parseId(u), m.datum); Frei.setze(listOf(ContentUris.parseId(u)), false); entfernen(m); n++ }.onFailure { android.util.Log.w("piks", "Tresor heraus", it) } }
+        Lager.laden { danach() }; imHaupt(a) { Meldung.zeigen(a, if (n == l.size) "Zurück in der Galerie, ohne Online-Freigabe" else "$n von ${l.size} zurückgeholt, der Rest bleibt im Tresor") } }.start()
     }
     /** Zum Teilen entsteht kurz eine offene Kopie; [Aktionen.teilen] räumt sie wie alle anderen wieder weg */
     fun teilen(a: MainActivity, l: List<Medium>) { Thread { val e = runCatching { Rechnet.mit("Wird zum Teilen vorbereitet") { val z = File(File(a.cacheDir, "teilen"), System.currentTimeMillis().toString(36) + "t").apply { mkdirs() }

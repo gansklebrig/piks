@@ -174,8 +174,10 @@ object Wolke {
     fun bereit(c: Context) { marke = Einst.an(c, "wolke_marke", true); if (gesichert == null && angemeldet(c)) { val s = p(c).getStringSet("gut", null); if (s != null) { gesichert = s.mapTo(HashSet()) { it.toLong() }; geprueft = Lager.alle.filter { it.geaendert < zuletzt(c) }.mapTo(HashSet()) { it.id }; status = p(c).getString("status", "") ?: "" } } }
     /** null = unbekannt (nicht angemeldet oder noch nicht geprüft) */
     fun stand(m: Medium): Boolean? { val g = gesichert ?: return null; return if (m.id in g) true else if (m.id in geprueft) false else null }
-    fun sichere(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) == true }
-    fun offene(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) != true }
+    fun sichere(): List<Medium> = if (gesichert == null) emptyList() else Sicht.sichtbar.filter { stand(it) == true }
+    fun offene(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) != true && Frei.an(it) }.let { l -> val weg = Sicht.versteckt; if (weg.isEmpty()) l else l.filter { it.id !in weg } }
+    /** Fehlt dort und bleibt es auch: ohne Online-Freigabe ([Frei]) */
+    fun gesperrte(): List<Medium> = if (gesichert == null) emptyList() else Lager.alle.filter { stand(it) != true && !Frei.an(it) }
 
     // ---------- Hochladen ----------
     private fun wort(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
@@ -210,6 +212,7 @@ object Wolke {
                 if (abbruch()) break
                 var gewartet = 0; while (nurWlan && gemessen(c) && !abbruch()) { melde("Wartet auf WLAN", vorbei.toFloat() / gesamt); Thread.sleep(5000); if (++gewartet > 720) { grund = "Kein WLAN gefunden."; break } }
                 if (grund != null || abbruch()) break
+                if (!Frei.an(m)) { vorbei += m.groesse; continue }   // inzwischen gesperrt
                 val kopf = "${i + 1} von ${l.size}: ${m.name}"; melde(kopf, vorbei.toFloat() / gesamt)
                 val e = runCatching { eine(c, m, bekannt, abbruch) { b -> melde(kopf, (vorbei + b).toFloat() / gesamt) } }
                 val x = e.exceptionOrNull()
@@ -294,7 +297,7 @@ object Wolke {
         if (hash != null) Lager.db.rawQuery("SELECT ordner, name FROM online WHERE hash=? AND groesse=?", arrayOf(hash, "${m.groesse}")).use { while (it.moveToNext()) o += pfad(it) }; o.toList() }.getOrDefault(emptyList())
 
     /** Startet das Hochladen als Arbeit im Hintergrund. */
-    fun hochladenStart(a: MainActivity, l: List<Medium>, nurWlan: Boolean) {
+    fun hochladenStart(a: MainActivity, l0: List<Medium>, nurWlan: Boolean) { val l = l0.filter { Frei.an(it) }
         if (l.isEmpty()) { Meldung.zeigen(a, "Es fehlt nichts in OneDrive."); return }
         a.notizRecht(); val app = a.applicationContext
         if (!Arbeit.start(a, "Hochladen nach OneDrive", Arbeit.DATEN) { melde, ab -> hochladen(app, l, nurWlan, melde, ab) }) Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten.")
@@ -338,7 +341,8 @@ class WolkeSeite(c: Context) : android.widget.FrameLayout(c), Schicht {
         val of = Wolke.offene(); val si = Wolke.sichere(); val nie = Wolke.zuletzt(c) == 0L
         standText = c.text(if (Wolke.laeuft) Wolke.status.ifEmpty { "Der Abgleich läuft …" } else if (nie) "Noch nicht abgeglichen" else Wolke.status, 16f, Stil.GOLD, 500).apply { setPadding(dp(20), dp(6), dp(20), dp(2)) }; s.addView(standText)
         s.addView(c.text(if (nie) "Der erste Abgleich kann ein paar Minuten dauern." else "Stand: ${Tag.voll(Wolke.zuletzt(c))}", 13.5f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(10)) })
-        s.addView(c.zeile(R.drawable.ic_wolke, "Noch nicht gesichert", if (of.isEmpty()) "Alles ist in OneDrive" else bytes(of.sumOf { it.groesse }), zahl(of.size)) { if (of.isNotEmpty()) a.schichtAuf(RasterSeite(c, "Nicht in OneDrive", { Wolke.offene() })) })
+        s.addView(c.zeile(R.drawable.ic_wolke, "Noch nicht gesichert", if (of.isEmpty()) "Es fehlt nichts" else bytes(of.sumOf { it.groesse }), zahl(of.size)) { if (of.isNotEmpty()) a.schichtAuf(RasterSeite(c, "Nicht in OneDrive", { Wolke.offene() })) })
+        val ge = Wolke.gesperrte(); if (ge.isNotEmpty()) { val weg = Sicht.versteckt; val zu = ge.filter { it.id !in weg }; s.addView(c.zeile(R.drawable.ic_schloss, "Ohne Online-Freigabe", "Lädt Piks nicht hoch: aus dem Tresor geholt, nicht in der Galerie oder von Hand gesperrt", zahl(ge.size)) { if (zu.isNotEmpty()) a.schichtAuf(RasterSeite(c, "Ohne Online-Freigabe", { Wolke.gesperrte().let { l -> val w = Sicht.versteckt; l.filter { it.id !in w } } })) else Meldung.zeigen(a, "Diese Bilder bleiben für sich. Zu finden sind sie in ihrem Ordner oder Album.") }) }
         s.addView(c.zeile(R.drawable.ic_haken, "In OneDrive gesichert", if (si.isEmpty()) "" else bytes(si.sumOf { it.groesse }) + " belegen sie am Handy", zahl(si.size)) { if (si.isNotEmpty()) gesichertOeffnen() })
         s.addView(c.zeile(R.drawable.ic_drehen, "Neu abgleichen", "Piks gleicht auch von selbst einmal am Tag ab") { abgleich() })
         s.addView(c.bereich("Hochladen"))
