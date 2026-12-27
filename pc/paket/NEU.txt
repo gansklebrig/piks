@@ -1,5 +1,7 @@
-Fenster „Was in der Galerie erscheint“ repariert
+Ordner im Tresor
 
+- Ganze Ordner und Alben lassen sich mit einem Klick in den Tresor legen und wieder an ihren alten Platz zurückholen, samt Unterordnern.
+- Im Tresor gibt es eigene Ordner: anlegen, umbenennen, Dateien hineinlegen.
 - Das Fenster war bei vielen Ordnern oben abgeschnitten. Jetzt bleiben Überschrift und „Fertig“ stehen, dazu gibt es eine Suche, und Ausgeblendetes steht ganz oben.
 - Holst du etwas aus dem Tresor in einen Ordner, der in OneDrive liegt, warnt Piks vorher: Windows würde es dort hochladen.
 - „Nicht in der Galerie zeigen“ wirkt jetzt überall: Diese Bilder sind nur noch in ihrem Album oder Ordner zu finden, nicht bei Personen, Dingen, Videos, Favoriten oder in der Suche.

@@ -1,5 +1,6 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.Faecher
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import de.gansklebrig.piks.AutoSchnitt
@@ -198,12 +199,14 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "tresor/zu" -> { TresorPc.zu(); return TresorPc.stand() }
             "tresor/wach" -> { TresorPc.genutzt(); return null }
             "tresor/passwort" -> { val p = passwort(j, "alt"); val n = passwort(j, "neu"); try { TresorPc.neuesPasswort(p, n) } finally { p.fill('0'); n.fill('0') }; return null }
-            "tresor/liste" -> return TresorPc.liste().map { mapOf("id" to it.id, "a" to it.art, "n" to it.name, "d" to it.datum, "b" to it.breite, "h" to it.hoehe, "l" to it.dauer, "g" to it.groesse) }
+            "tresor/liste" -> { val f = TresorPc.faecher(); return mapOf("faecher" to f.ordner.toList(), "l" to TresorPc.liste().map { mapOf("o" to f.lage(it.id), "id" to it.id, "a" to it.art, "n" to it.name, "d" to it.datum, "b" to it.breite, "h" to it.hoehe, "l" to it.dauer, "g" to it.groesse) }) }
+            "tresor/fach" -> { val p = Faecher.sauberPfad(j.s("fach")); return mapOf("fach" to when (j.s("tun")) { "neu" -> TresorPc.fachNeu(p, j.s("name")); "name" -> TresorPc.fachName(p, j.s("name")); "legen" -> { val i = ids(j).toList(); i.forEach { TresorPc.inhalt(it) }; TresorPc.ordnen { it.legen(i, p) }; p }; "aufloesen" -> { TresorPc.ordnen { it.aufloesen(p) }; Faecher.drueber(p) }; else -> throw Grund("Unbekannt") }) }
+            "tresor/platz" -> { val z = TresorPc.alterPlatz(j.s("fach")) ?: return mapOf("ziel" to null); tresorZiel = z.parentFile; return mapOf("ziel" to z.parentFile.path, "ort" to z.path, "online" to TresorPc.inOneDrive(z)) }
             "tresor/sicherungen" -> return (TresorPc.sicherungen() + listOfNotNull(gewaehlt)).distinct().map { TresorPc.beschreiben(it) }
             "tresor/waehlen" -> { val f = Fenster.ordnerWahl("Wo liegt die Sicherung des Tresors?") ?: return mapOf("ok" to false); val z = if (TresorPc.istSicherung(f)) f else f.listFiles { x -> x.isDirectory }?.firstOrNull { TresorPc.istSicherung(it) } ?: throw Grund("In diesem Ordner liegt keine Sicherung des Tresors."); gewaehlt = z; return TresorPc.beschreiben(z) }
-            "tresor/hinein" -> { val l = dinge(j); if (!TresorPc.offen) throw Grund("Der Tresor ist zu."); return arbeit("In den Tresor legen") { m, ab -> TresorPc.hinein(l, m, ab) } }
+            "tresor/hinein" -> { val l = dinge(j); if (!TresorPc.offen) throw Grund("Der Tresor ist zu."); return arbeit("In den Tresor legen") { m, ab -> val b = j.s("basis"); val na = Faecher.sauber(j.s("name").ifEmpty { b.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\') }); TresorPc.hinein(l, m, ab) { d -> if (b.isNotEmpty() && d.ordner.startsWith(b)) Faecher.sauberPfad(na + "/" + d.ordner.substring(b.length)) else na } } }
             "tresor/ziel" -> { val z = Fenster.ordnerWahl("Wohin sollen die Dateien?") ?: return mapOf("ziel" to null); tresorZiel = z; return mapOf("ziel" to z.path, "online" to TresorPc.inOneDrive(z)) }
-            "tresor/heraus" -> { val l = ids(j); val z = tresorZiel?.takeIf { it.path == j.s("ziel") } ?: throw Grund("Wähle zuerst einen Ordner."); return arbeit("Aus dem Tresor holen") { m, ab -> val n = TresorPc.heraus(l, z, m, ab); Arbeit.neu = n.map { it.id }; "${n.size} von ${l.size} Dateien liegen jetzt in „${z.name}“." } }
+            "tresor/heraus" -> { val l = ids(j); val z = tresorZiel?.takeIf { it.path == j.s("ziel") } ?: throw Grund("Wähle zuerst einen Ordner."); return arbeit("Aus dem Tresor holen") { m, ab -> val fa = j.s("fach").takeIf { it.isNotEmpty() }; val n = TresorPc.heraus(l, z, m, ab, fa); Arbeit.neu = n.map { it.id }; if (fa != null) "„${fa.substringAfterLast('/')}“ ist wieder da, ${n.size} Dateien in „${File(z, fa.substringAfterLast('/')).path}“." else "${n.size} von ${l.size} Dateien liegen jetzt in „${z.name}“." } }
             "tresor/loeschen" -> { TresorPc.loeschen(ids(j)); return null }
 
             // ---------- Update ----------

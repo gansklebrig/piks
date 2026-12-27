@@ -1,5 +1,6 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.Faecher
 import de.gansklebrig.piks.Safe
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -10,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Entschlüsselt wird nur im Arbeitsspeicher; das Passwort wird nie gespeichert und nie protokolliert.
  */
 object TresorPc {
-    class Inhalt(val id: String, val datei: File, val art: Int, val name: String, val mime: String, val datum: Long, val breite: Int, val hoehe: Int, val dauer: Long, val groesse: Long)
+    class Inhalt(val id: String, val datei: File, val art: Int, val name: String, val mime: String, val datum: Long, val breite: Int, val hoehe: Int, val dauer: Long, val groesse: Long, val pfad: String)
     private val eigen get() = Orte.tresor; private val schluessel get() = File(eigen, "schluessel.txt"); private val NAME = Regex("[0-9a-f-]{36}\\.piks")
     @Volatile private var haupt: ByteArray? = null; @Volatile private var ordner: File = eigen; @Volatile private var zuletzt = 0L
     private val angaben = ConcurrentHashMap<String, Inhalt>(); private val bilder = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, ByteArray>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, ByteArray>?) = size > 400 })
@@ -18,7 +19,7 @@ object TresorPc {
     fun eingerichtet() = schluessel.exists()
     private fun dateien(o: File = ordner) = o.listFiles { f -> NAME.matches(f.name) }?.toList() ?: emptyList()
     fun stand(): Map<String, Any?> = mapOf("offen" to offen, "da" to eingerichtet(), "fremd" to fremd, "anzahl" to dateien(eigen).size)
-    @Synchronized fun zu() { haupt?.fill(0); haupt = null; ordner = eigen; angaben.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear() }
+    @Synchronized fun zu() { haupt?.fill(0); haupt = null; faecher = null; ordner = eigen; angaben.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear() }
     fun genutzt() { zuletzt = System.currentTimeMillis() }
     fun ruhe() { if (offen && !Arbeit.laeuft && System.currentTimeMillis() - zuletzt > 5 * 60_000) zu() }
     private fun k(): ByteArray { genutzt(); return haupt ?: throw Grund("Der Tresor ist zu.") }
@@ -49,31 +50,47 @@ object TresorPc {
     fun beschreiben(o: File): Map<String, Any?> { val l = dateien(o); val f = l.filter { Bestand.fern(it) }; return mapOf("ort" to o.path, "name" to o.name, "anzahl" to l.size, "groesse" to l.sumOf { it.length() }, "fern" to f.size, "fernGroesse" to f.sumOf { it.length() }) }
 
     // ---------- Lesen ----------
-    private fun lies(f: File, o: Safe.Offen): Inhalt { val j = J(Js.lies(o.angaben)); return Inhalt(f.name.removeSuffix(Safe.ENDUNG), f, j.i("a"), j.s("n"), j.s("m"), j.l("d"), j.i("b"), j.i("h"), j.l("l"), o.laenge) }
+    private fun lies(f: File, o: Safe.Offen): Inhalt { val j = J(Js.lies(o.angaben)); return Inhalt(f.name.removeSuffix(Safe.ENDUNG), f, j.i("a"), j.s("n"), j.s("m"), j.l("d"), j.i("b"), j.i("h"), j.l("l"), o.laenge, j.s("p")) }
     fun liste(): List<Inhalt> { val s = k(); return dateien().parallelStream().map { f -> angaben[f.name] ?: runCatching { Safe.Offen(s, f).use { lies(f, it) } }.onSuccess { angaben[f.name] = it }.onFailure { protokoll("Eine Tresordatei ist nicht lesbar: ${it.message}") }.getOrNull() }.toList().filterNotNull().sortedByDescending { it.datum } }
     fun inhalt(id: String): Inhalt { if (!NAME.matches(id + Safe.ENDUNG)) throw Grund("Diese Datei gibt es nicht."); val s = k(); return angaben["$id.piks"] ?: File(ordner, "$id.piks").let { f -> Safe.Offen(s, f).use { lies(f, it) } } }
     fun offenFuer(id: String): Safe.Offen { val i = inhalt(id); return Safe.Offen(k(), i.datei) }
     /** Als JPEG, höchstens [kante] groß; [adresse] = eigene Adresse, von der ffmpeg das Entschlüsselte liest, ohne dass etwas auf die Platte kommt */
     fun bild(id: String, kante: Int, adresse: String): ByteArray = bilder.getOrPut("$id/$kante") { val i = inhalt(id); val b = if (i.art == VIDEO) Bilder.ausQuelle(adresse, minOf(1000L, i.dauer / 3), kante) else { val roh = Safe.Offen(k(), i.datei).strom().use { it.readBytes() }; try { Bilder.ausSpeicher(roh, i.name, kante) ?: Bilder.ausQuelle(adresse, 0, kante) } finally { roh.fill(0) } }; ByteArrayOutputStream().also { Bilder.jpeg(b, .88f, it) }.toByteArray() }
 
+    // ---------- Ordner ----------
+    @Volatile private var faecher: Faecher? = null
+    /** Die Sicherung des Handys führt die Ordnung unter einem Namen je Stand; der neueste gilt */
+    private fun ordnungDatei(): File = if (!fremd) File(eigen, Faecher.DATEI) else ordner.listFiles { f -> f.name.startsWith("ordnung-") && f.name.endsWith(".dat") && !Bestand.fern(f) }?.maxByOrNull { it.lastModified() } ?: File(ordner, Faecher.DATEI)
+    @Synchronized fun faecher(): Faecher = faecher ?: (Faecher.laden(k(), ordnungDatei()) ?: Faecher()).also { faecher = it }
+    @Synchronized fun ordnen(s: ByteArray = k(), tun: (Faecher) -> Unit) { frei(); val f = Faecher.laden(s, ordnungDatei()) ?: Faecher(); val vor = f.text(); tun(f); if (f.text() != vor) Faecher.sichern(s, ordnungDatei(), f); if (offen) faecher = f }
+    private fun name(n: String) = Faecher.sauber(n).ifEmpty { throw Grund("Dieser Name geht nicht.") }
+    fun fachNeu(oben: String, n: String): String { val p = Faecher.dazu(oben, name(n)); ordnen { it.anlegen(p) }; return p }
+    fun fachName(p: String, n: String): String { val s = name(n); var z = p; ordnen { z = it.umbenennen(p, s) }; return z }
+    /** Kam der ganze Ordner von diesem PC, der Platz, an dem er lag; sonst null */
+    fun alterPlatz(fach: String): File? { if (fremd) return null; val f = faecher(); val l = f.ids(fach, true).mapNotNull { runCatching { inhalt(it) }.getOrNull() }; if (l.isEmpty()) return null; val wurzeln = l.map { i -> wurzel(i, f.lage(i.id), fach) ?: return null }.distinct(); return wurzeln.singleOrNull()?.takeIf { it.parentFile?.isDirectory == true } }
+    private fun wurzel(i: Inhalt, lage: String, fach: String): File? { var d = File(i.pfad); if (i.pfad.isEmpty() || !d.isAbsolute) return null; var p = lage; while (true) { if (Faecher.sauber(d.name) != p.substringAfterLast('/')) return null; if (p == fach) return d; d = d.parentFile ?: return null; p = Faecher.drueber(p) } }
+
     // ---------- Hinein und heraus ----------
     private fun frei() { if (fremd) throw Grund("Die Sicherung vom Handy lässt sich hier nur ansehen und herausholen.") }
     /** Erst liegt die geprüfte Kopie im Tresor, dann geht das Original in den Papierkorb */
-    fun hinein(l: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean): String { val s = k().clone(); frei(); val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; val neu = ArrayList<Pair<Ding, File>>()
+    fun hinein(l: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean, ziel: (Ding) -> String = { "" }): String { val s = k().clone(); frei(); val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; val neu = ArrayList<Pair<Ding, File>>()
         try { for (d in l) { if (d.fern) throw Grund("„${d.name}“ liegt nur in OneDrive. Hol die Datei zuerst auf den PC."); val f = File(eigen, java.util.UUID.randomUUID().toString() + Safe.ENDUNG); val t = File(eigen, f.name + ".teil")
             try { val (m, sha) = d.datei.inputStream().buffered(1 shl 16).use { i -> Safe.schreiben(s, i, t, ab, { melde("„${d.name}“ wird verschlüsselt", (n + it * .8f) / gesamt) }) { Js.text(mapOf("n" to d.name.take(200), "p" to d.ordner.take(300), "d" to d.datum, "m" to mime(d), "a" to d.art, "b" to d.breite, "h" to d.hoehe, "l" to d.dauer)) } }
                 if (m == 0L || m != d.datei.length() || !Safe.stimmt(s, t, m, sha)) throw Grund("„${d.name}“ ließ sich nicht sicher kopieren. Es wurde nichts verändert."); if (!t.renameTo(f)) throw Grund("Die Festplatte ist voll."); neu += d to f; n += d.groesse } finally { t.delete() } } }
-        catch (e: Throwable) { neu.forEach { it.second.delete() }; throw e } finally { s.fill(0) }
-        melde("Die Originale kommen in den Papierkorb", 1f); val weg = ArrayList<String>(); var fehler = ""
-        for ((d, f) in neu) try { Fenster.papierkorb(d.datei); weg += d.id } catch (e: Grund) { f.delete(); fehler = e.message ?: "" }
+        catch (e: Throwable) { neu.forEach { it.second.delete() }; s.fill(0); throw e }
+        melde("Die Originale kommen in den Papierkorb", 1f); val weg = ArrayList<String>(); val wo = LinkedHashMap<String, ArrayList<String>>(); var fehler = ""
+        for ((d, f) in neu) try { Fenster.papierkorb(d.datei); weg += d.id; ziel(d).let { p -> if (p.isNotEmpty()) wo.getOrPut(p) { ArrayList() } += f.name.removeSuffix(Safe.ENDUNG) } } catch (e: Grund) { f.delete(); fehler = e.message ?: "" }
+        try { if (wo.isNotEmpty()) ordnen(s) { x -> wo.forEach { (p, i) -> x.legen(i, p) } } } finally { s.fill(0) }
         Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; if (fehler.isNotEmpty()) throw Grund(fehler + if (weg.isNotEmpty()) " ${weg.size} andere liegen jetzt im Tresor." else "")
         return if (weg.size == 1) "Eine Datei liegt jetzt im Tresor." else "${weg.size} Dateien liegen jetzt im Tresor." }
     private fun mime(d: Ding): String = when (val e = d.datei.extension.lowercase()) { "jpg", "jpeg" -> "image/jpeg"; "mov" -> "video/quicktime"; "mkv" -> "video/x-matroska"; "3gp" -> "video/3gpp"; "tif" -> "image/tiff"; else -> (if (d.art == VIDEO) "video/" else "image/") + e }
     /** Schreibt die Dateien offen nach [ziel]; beim eigenen Tresor wandert die verschlüsselte danach in den Papierkorb */
-    fun heraus(ids: List<String>, ziel: File, melde: (String, Float) -> Unit, ab: () -> Boolean): List<Ding> { val s = k().clone(); ziel.mkdirs(); val l = ids.map { inhalt(it) }; val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; val war = fremd; val aus = ArrayList<Ding>()
-        for (i in l) { if (ab()) break; val name = i.name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trimEnd('.', ' ').ifEmpty { "Bild" }; val z = Foto.frei(ziel, name.substringBeforeLast('.', name), name.substringAfterLast('.', "jpg")); val t = File(ziel, z.name + ".teil")
+    /** [fach]: ein ganzer Ordner, er entsteht samt Unterordnern in [ziel0] neu */
+    fun heraus(ids0: List<String>, ziel0: File, melde: (String, Float) -> Unit, ab: () -> Boolean, fach: String? = null): List<Ding> { var ziel = ziel0; val fa = faecher(); val da = dateien().mapTo(HashSet()) { it.name.removeSuffix(Safe.ENDUNG) }; val ids = if (fach == null) ids0 else fa.ids(fach, true).filter { it in da }; val weg = ArrayList<String>()
+        val s = k().clone(); ziel.mkdirs(); val l = ids.map { inhalt(it) }; val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; val war = fremd; val aus = ArrayList<Ding>()
+        for (i in l) { if (ab()) break; if (fach != null) { ziel = File(ziel0, fach.substringAfterLast('/') + fa.lage(i.id).substring(fach.length)); ziel.mkdirs() }; val name = i.name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trimEnd('.', ' ').ifEmpty { "Bild" }; val z = Foto.frei(ziel, name.substringBeforeLast('.', name), name.substringAfterLast('.', "jpg")); val t = File(ziel, z.name + ".teil")
             try { var m = 0L; Safe.Offen(s, i.datei).strom().use { e -> t.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val x = e.read(b); if (x < 0) break; o.write(b, 0, x); m += x; melde("„${i.name}“ wird herausgeholt", (n + m).toFloat() / gesamt); if (ab()) throw InterruptedException("abgebrochen") }; o.fd.sync() } }; if (m != i.groesse || !t.renameTo(z)) throw Grund("„${i.name}“ ließ sich nicht herausholen.") } finally { t.delete() }
-            if (i.datum > 0) z.setLastModified(i.datum); aus += Bestand.dazu(z); if (!war) { runCatching { Fenster.papierkorb(i.datei) }.onFailure { i.datei.delete() }; angaben.remove(i.datei.name) }; n += i.groesse }
-        return aus }
-    fun loeschen(ids: List<String>) { frei(); for (id in ids) { val i = inhalt(id); Fenster.papierkorb(i.datei); angaben.remove(i.datei.name) } }
+            if (i.datum > 0) z.setLastModified(i.datum); aus += Bestand.dazu(z); if (!war) { runCatching { Fenster.papierkorb(i.datei) }.onFailure { i.datei.delete() }; angaben.remove(i.datei.name); weg += i.id }; n += i.groesse }
+        if (!war && (weg.isNotEmpty() || fach != null)) ordnen(s) { x -> x.legen(weg, ""); if (fach != null && weg.size == l.size) x.weg(fach) }; s.fill(0); return aus }
+    fun loeschen(ids: List<String>) { frei(); for (id in ids) { val i = inhalt(id); Fenster.papierkorb(i.datei); angaben.remove(i.datei.name) }; ordnen { it.legen(ids, "") } }
 }

@@ -28,7 +28,7 @@ h1 { font-size: 25px } h2 { font-size: 20px } h3 { font-size: 16.5px; color: var
 /* Hauptbereich */
 #haupt { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative }
 .kopf { display: flex; align-items: center; gap: 12px; padding: 13px 20px 11px; min-height: 62px; flex: none }
-.kopf h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.kopf h1 { flex-shrink: 0; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .feld { background: var(--hoch); border: 1px solid var(--linie); border-radius: 9px; padding: 8px 12px; min-width: 0; user-select: text; cursor: text } .feld:focus { border-color: var(--gold); outline: none } .feld::placeholder { color: var(--leise) }
 .suche { position: relative; width: min(330px, 34vw) } .suche .feld { width: 100%; padding-left: 36px } .suche svg { position: absolute; left: 10px; top: 9px; color: var(--leise) }
 .k { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 14px; min-height: 38px; background: var(--hoch); border: 1px solid var(--linie); color: var(--text); white-space: nowrap } .k:hover:not(:disabled) { border-color: #57492a; background: #231f18 } .k.gold { background: var(--gold); border-color: var(--gold); color: #14100a; font-weight: 600 } .k.gold:hover:not(:disabled) { background: var(--hell) } .k.an { border-color: var(--gold); color: var(--hell); background: #221d12 } .k.schmal { padding: 6px 10px; min-height: 32px; font-size: 14px }
@@ -92,3 +92,5 @@ kbd { font: 13px Instrument; border: 1px solid #4a3f26; background: var(--hoch);
 .quellen { overflow-y: auto; border-right: 1px solid var(--linie); padding-right: 10px } .quellen h3 { margin: 14px 10px 6px } .quelle { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; min-height: 36px } .quelle:hover { background: var(--hoch) } .quelle.an { background: var(--hoch); color: var(--hell) } .quelle span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .quelle em { font-style: normal; color: var(--matt); font-size: 12px }
 @media (max-width: 760px) { .musikwahl { grid-template-columns: 1fr; grid-template-rows: 170px 1fr; height: 74vh } .quellen { border-right: 0 } }
 .karten.abschnitte { display: block } .kartengitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; padding-bottom: 18px } .karten.abschnitte > details { margin-top: 10px }
+.faecher { display: flex; gap: 14px; overflow-x: auto; padding: 4px 20px 12px; flex: none } .faecher > div { width: 150px; flex: none } .faecher .karte:not(span) { width: 100% }
+.kopf > .suche { flex-shrink: 1; min-width: 130px }

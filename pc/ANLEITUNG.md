@@ -99,6 +99,7 @@ Handy und PC gleichen Favoriten, Alben, Momente und Namen von Personen ab. Bilde
 ## Tresor
 - Dateien im Tresor sind verschlüsselt und nur mit deinem Passwort zu sehen. **Schreib es dir auf.** Ohne Passwort sind sie verloren.
 - Beim Hineinlegen prüft Piks die verschlüsselte Kopie und legt das Original in den Papierkorb. **Leere danach den Papierkorb**, sonst ist es dort noch zu sehen.
+- **Ordner im Tresor:** Unter „Ordner“ oder „Alben“ auf die drei Punkte, dann „Ganzen Ordner in den Tresor“, Unterordner kommen mit. Im Tresor holst du ihn über die drei Punkte mit „Ganzen Ordner herausholen“ zurück, auf Wunsch an den alten Platz. Eigene Ordner: „Neuer Ordner“, oder Dateien auswählen und „In einen Ordner“.
 - **Herausholen:** Liegt der Zielordner in OneDrive, fragt Piks vorher nach, denn Windows lädt dort alles von selbst hoch.
 - Der Tresor schließt sich, wenn du ihn verlässt, das Fenster kleinmachst oder einige Minuten nichts tust.
 - **Sicherung vom Handy:** Hast du am Handy die Sicherung in OneDrive eingeschaltet, öffnet Piks sie hier mit dem Passwort vom Handy. Du kannst alles ansehen und herausholen. Die beiden Tresore gleichen sich nicht von selbst ab.
