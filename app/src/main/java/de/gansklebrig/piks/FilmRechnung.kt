@@ -70,3 +70,28 @@ object Wuerfel {
             var s = gleich * .2 + (if (gleich == frei.size) 1000.0 else 0.0); for (i in 0 until n) { if (i > 0 && quelle[p[i]] == quelle[p[i - 1]]) s += 1.0; if (p[i] != i) s += strafe(p[i], i) }; if (s < wert) { wert = s; best = p } }
         return best }
 }
+
+/** Verteilt eine feste Zahl von Schlägen (oder Millisekunden) auf Stücke. Die Summe bleibt genau, jedes bekommt mindestens 1 und höchstens [hoechst]. */
+object Laengen {
+    /** Reicht die Obergrenze aller Stücke nicht, kommt weniger als [summe] heraus */
+    fun verteilen(gewicht: DoubleArray, hoechst: LongArray, summe: Long): LongArray {
+        val n = gewicht.size; val o = LongArray(n); if (n == 0) return o; val x = DoubleArray(n); val voll = BooleanArray(n); val soll = summe.coerceIn(n.toLong(), hoechst.fold(0L) { s, h -> s + maxOf(1L, h) })
+        while (true) { var rest = soll.toDouble(); var g = 0.0; for (i in 0 until n) if (voll[i]) rest -= maxOf(1L, hoechst[i]) else g += maxOf(1e-9, gewicht[i]); if (g <= 0) break; var neu = false
+            for (i in 0 until n) if (!voll[i]) { x[i] = rest * maxOf(1e-9, gewicht[i]) / g; if (x[i] >= maxOf(1L, hoechst[i])) { voll[i] = true; neu = true } }; if (!neu) break }
+        for (i in 0 until n) o[i] = if (voll[i]) maxOf(1L, hoechst[i]) else maxOf(1L, x[i].toLong())
+        var fehlt = soll - o.sum(); val folge = (0 until n).sortedByDescending { x[it] - Math.floor(x[it]) }
+        while (fehlt > 0) { var tat = false; for (i in folge) { if (fehlt == 0L) break; if (o[i] < maxOf(1L, hoechst[i])) { o[i]++; fehlt--; tat = true } }; if (!tat) break }
+        while (fehlt < 0) { val i = o.indices.maxByOrNull { o[it] }!!; if (o[i] <= 1) break; val w = minOf(-fehlt, maxOf(1L, (o[i] - 1) / 2)); o[i] -= w; fehlt += w }
+        return o
+    }
+    /** Lebendiger Wechsel von kurzen und langen Stücken bei gleicher Gesamtlänge; mehr als zwei gleiche hintereinander kommen möglichst nicht vor */
+    fun zufall(hoechst: LongArray, summe: Long, z: java.util.Random): LongArray {
+        val n = hoechst.size; if (n < 2) return verteilen(DoubleArray(n) { 1.0 }, hoechst, summe); val arten = doubleArrayOf(.5, .5, 1.0, 1.0, 1.0, 2.0, 2.0, 3.0, 4.0); var best = LongArray(0); var wert = Int.MAX_VALUE
+        // Bei langen Stücken bleiben die Schnitte auf jedem zweiten Schlag, das klingt ruhiger
+        val u = if (summe >= 4L * n && hoechst.all { it >= 2 }) 2L else 1L
+        repeat(40) { val o = verteilen(DoubleArray(n) { arten[z.nextInt(arten.size)] }, LongArray(n) { hoechst[it] / u }, summe / u); for (i in o.indices) o[i] *= u
+            var rest = summe - o.sum(); if (rest > 0) for (i in o.indices.shuffled(z)) if (rest > 0) { val p = minOf(rest, hoechst[i] - o[i]); if (p > 0) { o[i] += p; rest -= p } }
+            var s = (Math.abs(rest) * 1000).toInt() + (if (o.toSet().size < 2) 500 else 0); for (i in 2 until n) if (o[i] == o[i - 1] && o[i] == o[i - 2]) s++; if (s < wert) { wert = s; best = o } }
+        return best
+    }
+}

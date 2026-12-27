@@ -45,6 +45,13 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.
 - Piks merkt sich jeden Schnitt von selbst unter **Angefangene Filme**.
 
+### Lange Filme und die Länge der Musik
+
+- **Autoschnitt** schneidet bis zur vollen Länge des Lieds, auch ein Set von einer Stunde: Regler ganz nach rechts oder „Das ganze Lied“. Lieder bis drei Stunden gehen im Takt.
+- **„Film auf die Länge der Musik“** (unter „Musik“) bringt jeden Film genau auf die Länge des Lieds. „Von selbst“ zeigt erst mehr von jeder Aufnahme, läuft dann langsamer und beginnt zuletzt von vorn. „Nur Tempo“ macht alles gleichmäßig langsamer oder schneller. „Wiederholen“ beginnt von vorn, bis das Lied zu Ende ist.
+- **„Zufällig“** (unter „Im Takt schneiden“) mischt kurze und lange Stücke. Die Schnitte bleiben auf dem Schlag, der Film bleibt gleich lang. „Noch mal“ mischt neu.
+- **Ränder als Collage:** Unter „Format“ auf „Andere Aufnahmen“, oder beim Autoschnitt der Schalter „Ränder als Collage füllen“. Passt eine Aufnahme nicht ins Format, laufen in den Rändern zufällige andere aus diesem Film mit. „Ränder neu mischen“ wählt andere.
+
 ## Videocollage
 Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
 - **Anordnung:** zwei, drei oder vier Felder oder ein kleines Fenster im großen Bild. Das Fenster ziehst du an seinen Platz, die Ecke ändert die Größe. Es kann rund sein und später erscheinen.

@@ -40,7 +40,7 @@ class Collage {
             while (da < soll) { val n = s[k++ % s.size].kopie(); n.drop = false; n.schlaege = min(max(1, n.schlaege), soll - da); p.l += n; da += n.schlaege }
             while (da > soll) { val l = p.l.last(); val weg = min(da - soll, max(1, l.schlaege)); if (weg >= l.schlaege && p.l.size > 1) p.l.removeAt(p.l.size - 1) else l.schlaege -= weg; da -= weg } }
         else { p.l.singleOrNull()?.let { if (it.video) it.bis = min(it.d.dauer, it.von + max(500, (ziel * it.mittel(0)).toLong())) }   // ein einzelnes Video läuft einfach weiter, solange es reicht
-            val s = p.l.map { it.kopie() }; var da = p.l.sumOf { it.frei }; var k = 0; while (da < ziel && p.l.size < 400) { val n = s[k++ % s.size].kopie(); if (n.frei <= 0) break; p.l += n; da += n.frei }
+            val s = p.l.map { it.kopie() }; var da = p.l.sumOf { it.frei }; var k = 0; while (da < ziel && p.l.size < Plan.HOECHSTENS) { val n = s[k++ % s.size].kopie(); if (n.frei <= 0) break; p.l += n; da += n.frei }
             while (da > ziel) { val l = p.l.last(); if (da - l.frei >= ziel && p.l.size > 1) { da -= l.frei; p.l.removeAt(p.l.size - 1); continue }; val rest = ziel - (da - l.frei); if (l.video) l.bis = l.von + max(40L, (rest * l.mittel(0)).toLong()) else l.bis = max(40L, rest); break } }
         return p
     }
@@ -48,7 +48,7 @@ class Collage {
     companion object {
         fun ist(j: J) = j.i("collage") == 1
         fun lies(j: J): Collage { val c = Collage(); c.art = j.i("art", 5).coerceIn(Felder.ARTEN.indices); c.format = j.i("format").coerceIn(0, 4); c.rand = j.i("rand", 1).coerceIn(0, 2); c.rund = j.b("rund"); c.weich = j.b("weich", true); c.musik = Bestand.nach[j.s("musik")]; c.musikAb = j.l("musikAb").coerceAtLeast(0); c.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f)
-            j.a("laut").forEachIndexed { i, v -> if (i < 4) c.laut[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(0f, 2f) }; c.lang = j.l("lang", 15000).coerceIn(1000, 1_200_000); c.px = j.f("px", .78f).coerceIn(0f, 1f); c.py = j.f("py", .76f).coerceIn(0f, 1f); c.pb = j.f("pb", .32f).coerceIn(.12f, .7f); c.form = j.i("form").coerceIn(0, 2); c.pAb = j.l("pAb").coerceAtLeast(0); c.pBis = j.l("pBis").coerceAtLeast(0)
+            j.a("laut").forEachIndexed { i, v -> if (i < 4) c.laut[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(0f, 2f) }; c.lang = j.l("lang", 15000).coerceIn(1000, 21_600_000); c.px = j.f("px", .78f).coerceIn(0f, 1f); c.py = j.f("py", .76f).coerceIn(0f, 1f); c.pb = j.f("pb", .32f).coerceIn(.12f, .7f); c.form = j.i("form").coerceIn(0, 2); c.pAb = j.l("pAb").coerceAtLeast(0); c.pBis = j.l("pBis").coerceAtLeast(0)
             j.a("felder").forEachIndexed { i, v -> if (i < 4 && v != null) c.felder[i] = Plan.lies(J(v)).takeIf { it.l.isNotEmpty() } }; return c }
     }
 
@@ -61,7 +61,7 @@ class Collage {
             val nr = quellen.indices.filter { mischen || it % zahl == i }.ifEmpty { listOf(i % quellen.size) }; var zaehler = 0
             val eigen = nr.map { n -> val x = q[n]; if (!mischen) x else AutoSchnitt.Quelle(x.video, x.von, x.bis, x.zeiten, x.wert, x.momente.filter { m -> if (m.drop) i == 0 else zaehler++ % zahl == i }, x.ruhig, x.spitzen, x.staerke) }
             val soll = if (anzahl > 0) anzahl + 1 else if (i > 0 && versetzt) grund else 0; val versatz = if (versetzt && i > 0) intArrayOf(0, 2, -1, 4)[i] else 0
-            val r = AutoSchnitt.machen(h.h, t, h.drops, eigen, stil, min(sek, mu.dauer / 1000.0), true, null, 80, saat, if (soll == 0) 0 else max(2, soll + versatz), lupe, belegt.mapNotNull { b -> nr.indexOf(b[0].toInt()).takeIf { it >= 0 }?.let { longArrayOf(it.toLong(), b[1], b[2], b[3], b[4]) } }) ?: throw Grund("Das hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen."); if (i == 0) grund = r.teile.size
+            val r = AutoSchnitt.machen(h.h, t, h.drops, eigen, stil, min(sek, mu.dauer / 1000.0), true, null, Plan.HOECHSTENS, saat, if (soll == 0) 0 else max(2, soll + versatz), lupe, belegt.mapNotNull { b -> nr.indexOf(b[0].toInt()).takeIf { it >= 0 }?.let { longArrayOf(it.toLong(), b[1], b[2], b[3], b[4]) } }) ?: throw Grund("Das hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen."); if (i == 0) grund = r.teile.size
             for (s in r.teile) belegt += longArrayOf(nr[s.quelle].toLong(), s.von, s.bis, (s.platz.von * 1000).toLong(), (s.platz.bis * 1000).toLong())
             Plan().also { f -> f.fuellen = true; f.weich = false; f.fxWo = Wirkung.JE_TAKT; f.kraft = if (stil == AutoSchnitt.WILD) .6f else .4f; f.musik = mu; f.takt = t.kopie(); f.imTakt = true; f.quellen = nr.map { quellen[it].id }; f.musikAb = Math.round(r.start * 1000); f.drop = if (r.drop >= 0) r.drop * 1000 else -1.0
                 for (s in r.teile) f.l += Stueck(quellen[nr[s.quelle]]).also { k -> k.von = s.von; k.bis = if (k.video) max(s.bis, s.von + 100) else max(200, s.bis); k.schlaege = max(1, s.platz.schlaege); k.ueber = s.platz.ueber; k.fx = s.platz.fx; if (k.video) { k.rampe = s.platz.rampe; k.tempo = s.platz.tempo }; k.drop = s.platz.drop } } }

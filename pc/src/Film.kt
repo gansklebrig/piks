@@ -4,6 +4,7 @@ import de.gansklebrig.piks.Angleich
 import de.gansklebrig.piks.Ausschnitt
 import de.gansklebrig.piks.AutoSchnitt
 import de.gansklebrig.piks.Farbe
+import de.gansklebrig.piks.Laengen
 import de.gansklebrig.piks.Lage
 import de.gansklebrig.piks.Rampe
 import de.gansklebrig.piks.Sperre
@@ -52,10 +53,13 @@ class Stueck(val d: Ding) {
     }
 }
 
+/** Was in einer freien Fläche neben oder über einem Stück läuft: von [ab] bis [bis] (µs im Film) die Aufnahme [d] ab [von] ms. [ort] = links, oben, Breite, Höhe als Anteil. */
+class Rand(val i: Int, val seite: Int, val ab: Long, val bis: Long, val d: Ding, val von: Long, val tempo: Float, val ort: DoubleArray)
+
 /** Ein Film: dieselbe Rechnung wie `FilmPlan` am Handy. [grenzen] ist die eine Quelle aller Schnittzeiten, direkt aus dem Raster und nie aufsummiert. */
 class Plan {
     val l = ArrayList<Stueck>()
-    var format = 0; var fuellen = false; var balken = 0; var weich = true
+    var format = 0; var fuellen = false; /** Ränder: 0 weich, 1 schwarz, 2 mit anderen Aufnahmen */ var balken = 0; /** andere Zahl, andere Mischung */ var balkenSaat = 1L; var weich = true
     var ueber = Wirkung.HART; var fx = 0; var fxWo = Wirkung.JE_TAKT; var kraft = .6f; var filter = 0
     var musik: Ding? = null; var musikAb = 0L; var musikLaut = .8f; var tonLaut = 1f; var ausblenden = true
     /** Musik wird leiser, sobald im Originalton jemand spricht */
@@ -111,6 +115,22 @@ class Plan {
         val v = if (k.d.breite > 0 && k.d.hoehe > 0) k.d.breite.toDouble() / k.d.hoehe else w.toDouble() / h; val vf = w.toDouble() / h
         val deckt = fuellen || k.d.id == Bestand.KARTE || Math.abs(Math.log(v / vf)) < .13; val hh = if (deckt) maxOf(w / v, h.toDouble()) else minOf(w / v, h.toDouble()); return Triple(hh * v, hh, deckt)
     }
+    /** Die zwei freien Flächen neben oder über und unter dem Stück, mit einem schmalen schwarzen Strich zum Bild; null = es passt */
+    private fun flaechen(k: Stueck, w: Int, h: Int): List<DoubleArray>? { if (k.d.id == Bestand.KARTE || k.d.breite <= 0) return null; val (bw, bh, deckt) = lage(k, w, h); if (deckt) return null; val g = maxOf(2.0, minOf(w, h) / 180.0)
+        return if (bw < w - 4) { val b = (w - bw) / 2 - g; if (b < w / 20.0) null else listOf(doubleArrayOf(0.0, 0.0, b / w, 1.0), doubleArrayOf(1 - b / w, 0.0, b / w, 1.0)) } else { val b = (h - bh) / 2 - g; if (b < h / 20.0) null else listOf(doubleArrayOf(0.0, 0.0, 1.0, b / h), doubleArrayOf(0.0, 1 - b / h, 1.0, b / h)) } }
+    /** Füllt freie Ränder mit zufälligen anderen Aufnahmen des Films. Lange Stücke wechseln dort alle paar Sekunden, im Takt auf dem Schlag. Dieselbe Rechnung für Vorschau und Film. */
+    fun raender(g: LongArray): List<Rand> {
+        if (balken != 2 || fuellen || l.isEmpty()) return emptyList(); val (w, h) = masse(1920); val alle = (quellen.mapNotNull { Bestand.nach[it] } + l.mapNotNull { Bestand.nach[it.herkunft] }).filter { it.art != AUDIO && !it.fern && it.breite > 0 }.distinctBy { it.id }; if (alle.isEmpty()) return emptyList()
+        val o = ArrayList<Rand>(); val zuletzt = ArrayDeque<String>(); val t = takt; var beat = if (getaktet) erster else 0; val z0 = if (getaktet) t!!.zeit(beat) else 0.0
+        for ((i, k) in l.withIndex()) { val s = if (getaktet) maxOf(1, k.schlaege) else 0; val f = flaechen(k, w, h); if (f == null) { beat += s; continue }; val lang = (g[i + 1] - g[i]) / 1e6
+            val n = if (lang <= 8) 1 else Math.ceil(lang / 6).toInt(); val g1 = (0..n).map { j -> if (j == 0) g[i] else if (j == n) g[i + 1] else if (getaktet) Math.round((t!!.zeit(beat + s * j / n) - z0) * 1e6) else g[i] + (g[i + 1] - g[i]) * j / n }; beat += s
+            for (j in 0 until n) { val r = java.util.Random(balkenSaat * 1_000_003 + i * 8191L + j * 131); repeat(3) { r.nextInt() }; val ms = (g1[j + 1] - g1[j]) / 1000; if (ms < 20) continue
+                for (seite in 0..1) { val v = f[seite]; val form = v[2] * w / (v[3] * h); val andere = alle.filter { it.id != k.herkunft }.ifEmpty { alle }; val merk = minOf(zuletzt.size, if (andere.size < 2) 0 else (andere.size - 2).coerceIn(1, 6)); val frisch = andere.filter { it.id !in zuletzt.takeLast(merk) }.ifEmpty { andere }
+                    // Was ungefähr dieselbe Richtung hat, passt besser in die Fläche; zu kurze Videos blieben stehen
+                    val d = frisch.maxByOrNull { x -> r.nextDouble() + (if ((x.breite > x.hoehe) == (form > 1)) .7 else 0.0) - (if (x.art == VIDEO && x.dauer < ms) .6 else 0.0) - (if (x.art == BILD && ms > 5000) .2 else 0.0) }!!
+                    zuletzt.addLast(d.id); while (zuletzt.size > 8) zuletzt.removeFirst(); val frei = d.dauer - ms; o += Rand(i, seite, g1[j], g1[j + 1], d, if (d.art == VIDEO && frei > 0) (frei * r.nextDouble()).toLong() else 0, if (d.art == VIDEO && frei < 0) (d.dauer / ms.toFloat()).coerceIn(.25f, 1f) else 1f, v) } } }
+        return o
+    }
     /** Zoom und Mitte (Anteil der Filmbreite/-höhe, unten positiv) des Ausschnitts */
     fun ort(k: Stueck, p: Double, w: Int, h: Int): DoubleArray { val (bw, bh) = lage(k, w, h); val o = Ausschnitt.bei(k.zoom, k.zx, k.zy, k.fahrt, p, bw, bh, w.toDouble(), h.toDouble()); return doubleArrayOf(o[0], o[1] / 2, -o[2] / 2) }
 
@@ -121,7 +141,48 @@ class Plan {
         l.clear(); p.forEachIndexed { i, q -> l += alt[q].kopie().also { n -> if (takt) { val s = alt[i]; n.schlaege = s.schlaege; n.ueber = s.ueber; n.fx = s.fx; n.drop = s.drop } } }
     }
 
-    fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "weich" to weich, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter,
+    // ---------- Längen ----------
+    private fun schlagMs() = 60000 / takt!!.bpm
+    /** Kurz und lang im Wechsel, jedes Mal anders. Filmlänge, Drop und gesperrte Stücke bleiben. */
+    fun zufall(z: java.util.Random = java.util.Random()) { if (!getaktet) throw Grund("Schalte zuerst „Im Takt schneiden“ ein."); val per = schlagMs(); val d = dropStueck
+        for (teil in if (d > 0) listOf(0 until d, d until l.size) else listOf(l.indices)) { val m = teil.filter { !l[it].fest }
+            Laengen.zufall(LongArray(m.size) { val k = l[m[it]]; if (k.video) maxOf(1L, (k.d.dauer / k.mittel(0) / per).toLong()) else 256L }, m.sumOf { maxOf(1, l[it].schlaege).toLong() }, z).forEachIndexed { i, s -> l[m[i]].schlaege = s.toInt() } } }
+
+    /** Bringt den Film auf die Länge der Musik. [ganz] = ab dem Anfang des Lieds, sonst ab der gewählten Stelle. Gesperrte Stücke behalten ihre Länge. */
+    fun strecken(art: Int, ganz: Boolean) {
+        val mu = musik ?: throw Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Grund("Im Film ist noch nichts.")
+        // Was gerade zu sehen ist, wird zur Grundlage; Rampen werden gleichmäßig, sobald sich das Tempo ändern muss
+        val g0 = grenzen(); val alt = l.indices.map { i -> l[i].kopie().also { k -> val q = quelle(i, g0); if (k.video) { k.von = q.first; k.bis = q.second } else k.bis = (g0[i + 1] - g0[i]) / 1000 } }; val lang0 = LongArray(l.size) { (g0[it + 1] - g0[it]) / 1000 }
+        if (!getaktet) { if (ganz) musikAb = 0; l.clear(); l += strecke(alt, lang0, mu.dauer - musikAb, art, 1.0) { k, n -> if (!k.video) k.bis = n }; return }
+        val t = takt!!; val per = schlagMs(); val e0 = if (ganz) t.naechster(0.0).let { x -> var i = x; while (t.zeit(i) < -1e-6) i++; i } else erster; var ende = e0 + 1; while (t.zeit(ende + 1) <= mu.dauer / 1000.0 + .02) ende++
+        val tun = { k: Stueck, n: Long -> k.schlaege = n.toInt() }; val d = dropStueck; val db = if (d > 0) t.naechster(drop / 1000) else -1
+        if (d > 0 && db > e0 && db < ende && art != WIEDERHOLEN) { val vorn = strecke(alt.subList(0, d), lang0.copyOfRange(0, d), (db - e0).toLong(), art, per, tun); val hinten = strecke(alt.subList(d, alt.size), lang0.copyOfRange(d, alt.size), (ende - db).toLong(), art, per, tun); l.clear(); l += vorn; l += hinten; l.forEachIndexed { i, k -> k.drop = i == vorn.size } }
+        else { l.clear(); l += strecke(alt, lang0, (ende - e0).toLong(), art, per, tun); l.forEach { it.drop = false }; drop = -1.0; musikAb = Math.round(t.zeit(e0) * 1000) }
+    }
+    /** [ziel] in Einheiten zu je [per] ms. [setz] trägt die neue Länge ein. */
+    private fun strecke(alt: List<Stueck>, lang: LongArray, ziel: Long, art: Int, per: Double, setz: (Stueck, Long) -> Unit): List<Stueck> {
+        if (ziel < 1) throw Grund("Dahinter ist keine Musik mehr."); val n = alt.size; val zielMs = ziel * per; val langsamst = if (art == VON_SELBST) .5 else .25
+        // Bis wohin darf ein Stück wachsen? Höchstens bis dorthin, wo ein anderes Stück derselben Aufnahme anfängt, sonst sähe man dasselbe doppelt
+        val von = LongArray(n); val bis = LongArray(n); for (i in 0 until n) { val k = alt[i]; von[i] = k.von; bis[i] = k.bis; if (k.video && art == VON_SELBST && !k.fest) { val andere = alt.filter { it !== k && it.d.id == k.d.id }; if (andere.none { it.von < k.bis && it.bis > k.von }) { von[i] = andere.filter { it.bis <= k.von }.maxOfOrNull { a -> (a.bis + k.von) / 2 } ?: 0; bis[i] = andere.filter { it.von >= k.bis }.minOfOrNull { a -> (a.von + k.bis) / 2 } ?: k.d.dauer } } }
+        fun hoechst(i: Int, tempo: Double): Double = if (alt[i].fest) lang[i].toDouble() else if (!alt[i].video) maxOf(lang[i].toDouble(), if (art == TEMPO) lang[i] * 4.0 else 10_000.0) else (bis[i] - von[i]) / tempo
+        val fassung = alt.indices.sumOf { hoechst(it, langsamst) }
+        val runden = if (art == WIEDERHOLEN) Math.ceil(zielMs / maxOf(1L, lang.sum())).toInt() else Math.ceil(zielMs / fassung - 1e-6).toInt(); val mal = runden.coerceIn(1, maxOf(1, HOECHSTENS / n)); if (runden > mal) throw Grund("So viele Wiederholungen gehen nicht. Nimm mehr oder längere Aufnahmen dazu.")
+        val m = minOf(n.toLong() * mal, ziel).toInt(); val o = (0 until m).map { alt[it % n].kopie().also { k -> if (it >= n) { k.fest = false; k.text = "" } } }
+        if (art == WIEDERHOLEN) { val roh = LongArray(m) { maxOf(1L, Math.round(lang[it % n] / per)) }; var da = 0L; val r = ArrayList<Stueck>(); for (i in 0 until m) { if (da >= ziel) break; val s = minOf(roh[i], ziel - da); da += s; r += o[i].also { k -> setz(k, s); if (k.video && s < roh[i]) k.bis = maxOf(k.von + 100, k.von + ((k.bis - k.von) * s / roh[i])) } }
+            var i = 0; while (da < ziel && r.size < HOECHSTENS) { val s = minOf(roh[i % m], ziel - da); da += s; r += o[i % m].kopie().also { k -> setz(k, s); if (k.video && s < roh[i % m]) k.bis = maxOf(k.von + 100, k.von + ((k.bis - k.von) * s / roh[i % m])) }; i++ }; return r }
+        val fest = (0 until m).filter { it < n && alt[it].fest }; val frei = (0 until m) - fest.toSet(); val festSumme = fest.sumOf { maxOf(1L, Math.round(lang[it] / per)) }; val neu = LongArray(m) { maxOf(1L, Math.round(lang[it % n] / per)) }
+        if (frei.isEmpty() || ziel - festSumme < frei.size) throw Grund("Mit den gesperrten Stücken geht das nicht auf. Entsperre welche und versuch es noch einmal.")
+        // Erst mehr von jeder Aufnahme zeigen; reicht das nicht, laufen alle entsprechend langsamer
+        val normal = LongArray(frei.size) { val i = frei[it] % n; maxOf(1L, Math.ceil(hoechst(i, if (art == TEMPO) .25 else alt[i].mittel(0)) / per - 1e-6).toLong().coerceAtLeast(1)) }; val gew = DoubleArray(frei.size) { lang[frei[it] % n].toDouble() }; var v = Laengen.verteilen(gew, normal, ziel - festSumme)
+        if (v.sum() < ziel - festSumme) v = Laengen.verteilen(DoubleArray(frei.size) { normal[it].toDouble() }, LongArray(frei.size) { val i = frei[it] % n; maxOf(1L, Math.ceil(hoechst(i, .25) / per).toLong()) }, ziel - festSumme)
+        frei.forEachIndexed { j, i -> neu[i] = v[j] }
+        for (i in 0 until m) { val k = o[i]; val ms = neu[i] * per; setz(k, neu[i]); if (!k.video || (i < n && k.fest)) continue; val a = von[i % n]; val b = bis[i % n]
+            if (art == TEMPO) { k.tempo = ((b - a) / ms).toFloat().coerceIn(.25f, 4f); k.rampe = 0 }
+            val brauch = ms * k.mittel(if (per == 1.0) 0 else k.schlaege); if (brauch <= b - a + 1) { k.von = k.von.coerceIn(a, maxOf(a, b - brauch.toLong())); k.bis = k.von + brauch.toLong() } else { k.von = a; k.bis = b; k.rampe = 0; k.tempo = ((b - a) / ms).toFloat().coerceIn(.25f, 4f) } }
+        return o
+    }
+
+    fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "weich" to weich, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter,
         "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
 
     /** Was die Oberfläche zum Zeichnen braucht. Übergänge, Rampen und Fahrten kommen fertig gerechnet, damit die Vorschau nichts nachbauen muss. */
@@ -129,7 +190,8 @@ class Plan {
         val g = grenzen(); fun r(x: Double): Double { return Math.round(x * 10000) / 10000.0 }
         val (w, h) = masse(960); val a = Lage(); val b = Lage()
         val gewinn = if (angleich) Farbmittel.rechnen(this) { _, _ -> } else emptyMap()
-        return mapOf("grenzen" to g.map { it / 1000.0 }, "musikAbMs" to musikAbUs / 1000.0, "bpm" to takt?.bpm, "takt" to getaktet, "dropPasst" to dropPasst, "schlaege" to raster(g), "b" to w, "h" to h,
+        val ra = raender(g)
+        return mapOf("raender" to ra.map { mapOf("i" to it.i, "s" to it.seite, "ab" to it.ab / 1000.0, "bis" to it.bis / 1000.0, "id" to it.d.id, "von" to it.von, "tempo" to it.tempo, "ort" to it.ort) }, "grenzen" to g.map { it / 1000.0 }, "musikAbMs" to musikAbUs / 1000.0, "bpm" to takt?.bpm, "takt" to getaktet, "dropPasst" to dropPasst, "schlaege" to raster(g), "b" to w, "h" to h,
             "stuecke" to l.indices.map { i ->
                 val k = l[i]; val lang = (g[i + 1] - g[i]) / 1e6; val q = quelle(i, g); val wi = wirkung(i, g); val n = Math.ceil(lang * 60).toInt()
                 val laeufe = ArrayList<Any>(); var lauf: ArrayList<Any>? = null; var ab = 0
@@ -145,19 +207,21 @@ class Plan {
     /** Schlagzeiten im Film (ms); die Eins ist negativ */
     private fun raster(g: LongArray): List<Double>? {
         if (!getaktet) return null; val t = takt!!; val e = erster; val z0 = t.zeit(e); val o = ArrayList<Double>(); var i = e
-        while (o.size < 4000) { val z = Math.round((t.zeit(i) - z0) * 10000) / 10.0; if (z > g.last() / 1000.0 + 1) break; o += if (t.istEins(i)) -z - .001 else z; i++ }
+        while (o.size < 60_000) { val z = Math.round((t.zeit(i) - z0) * 10000) / 10.0; if (z > g.last() / 1000.0 + 1) break; o += if (t.istEins(i)) -z - .001 else z; i++ }
         return o
     }
 
     companion object {
+        const val VON_SELBST = 0; const val TEMPO = 1; const val WIEDERHOLEN = 2
+        /** So viele Stücke darf ein Film haben */ const val HOECHSTENS = 6000
         val VERHAELTNIS = doubleArrayOf(16 / 9.0, 9 / 16.0, 1.0, 4 / 5.0, 4 / 3.0)
         fun lies(j: J): Plan {
-            val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(300).forEach { p.l += it }
-            p.format = j.i("format").coerceIn(0, 4); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 1); p.weich = j.b("weich", true)
+            val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(HOECHSTENS).forEach { p.l += it }
+            p.format = j.i("format").coerceIn(0, 4); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.weich = j.b("weich", true)
             p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices)
             p.musik = Bestand.nach[j.s("musik")]; p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
-            p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(500); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
+            p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(2000); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
             val m = p.musik
             if (m != null && p.imTakt) p.takt = Lied.hoeren(m).takt?.let { r -> r.kopie().also { if (p.dBpm != 0f) it.tempo(r.bpm + p.dBpm, if (p.drop >= 0) p.drop / 1000 else p.musikAb / 1000.0); it.schub = p.dMs / 1000.0 } }
             return p
@@ -176,10 +240,11 @@ object Lied {
     }
     private fun neu(d: Ding): Gehoert {
         if (d.fern) throw Grund("„${d.name}“ liegt nur in OneDrive. Hol das Lied zuerst auf den PC.")
-        if (d.dauer > 1_800_000) throw Grund("Für den Takt ist dieses Lied zu lang (höchstens 30 Minuten).")
+        if (d.dauer > 3 * 3_600_000L) throw Grund("Für den Takt ist dieses Lied zu lang (höchstens drei Stunden).")
         val p = Ff.start("-i", d.datei.path, "-vn", "-sn", "-map", "0:a:0", "-ac", "1", "-ar", Takt.RATE.toString(), "-f", "f32le", "-"); p.outputStream.close()
-        val b = p.inputStream.use { it.readBytes() }; if (b.size < 8000) throw Grund("Dieses Lied lässt sich nicht lesen.")
-        val f = FloatArray(b.size / 4); ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(f)
+        // Gleich in Zahlen umwandeln: Ein langes Set stünde sonst doppelt im Speicher
+        var f = FloatArray((d.dauer / 1000 + 3).toInt() * Takt.RATE); var n = 0; val b = ByteArray(1 shl 16); val z = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+        p.inputStream.use { e -> while (true) { val m = e.readNBytes(b, 0, b.size) / 4; if (m == 0) break; if (n + m > f.size) f = f.copyOf(n + m + f.size / 4); z.asFloatBuffer().get(f, n, m); n += m } }; if (n < 2000) throw Grund("Dieses Lied lässt sich nicht lesen."); if (n != f.size) f = f.copyOf(n)
         val h = Takt.huelle(f); val t = Takt.finden(h); return Gehoert(h, t, if (t != null) Takt.drops(h, t) else emptyList())
     }
     /** Wellenform für die Anzeige, 0..1 */
@@ -217,7 +282,10 @@ object Auto {
         melde("Piks hört sich das Lied an", -1f); val h = Lied.hoeren(mu); val q = Auge.quellen(quellen, momente, melde, ab); melde("Der Schnitt entsteht", -1f)
         // Was in gesperrten Stücken schon zu sehen ist, soll nicht noch einmal kommen
         val altG = p.grenzen(); val belegt = p.l.indices.filter { p.l[it].fest && p.l[it].video }.mapNotNull { i -> val n = quellen.indexOfFirst { it.id == p.l[i].d.id }; if (n < 0) null else p.quelle(i, altG).let { longArrayOf(n.toLong(), it.first, it.second) } }
-        val r = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, stil, minOf(sek, mu.dauer / 1000.0), mitDrop, null, 120, saat, if (anzahl > 0) anzahl + 1 else 0, lupe, belegt, einstieg, ausklang) ?: throw Grund("Der Autoschnitt hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen.")
+        if (minOf(sek, mu.dauer / 1000.0) > 1800) melde("Der Schnitt entsteht. Bei langen Sets dauert das einige Minuten", -1f)
+        // Ein sehr langes Set bekäme zu viele Stücke: dann ruhiger schneiden, statt den Film früher enden zu lassen
+        fun los(s: Int) = AutoSchnitt.machen(h.h, h.takt, if (mitDrop) h.drops else emptyList(), q, s, minOf(sek, mu.dauer / 1000.0), mitDrop, null, Plan.HOECHSTENS, saat, if (anzahl > 0) anzahl + 1 else 0, lupe, belegt, einstieg, ausklang)
+        var r = los(stil); var ruhiger = stil; while (r != null && r.teile.size >= Plan.HOECHSTENS && ruhiger > 0) { if (ab()) throw InterruptedException("abgebrochen"); r = los(--ruhiger) }; if (r == null) throw Grund("Der Autoschnitt hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen.")
         val laut = p.l.groupBy { it.d.id }.mapValues { it.value.first().laut }; val war = p.getaktet; val gAlt = p.grenzen()
         val fest = p.l.indices.filter { p.l[it].fest }.map { i -> Fest(p.l[i], gAlt[i] / 1e6, (gAlt[i + 1] - gAlt[i]) / 1e6, if (war) p.l.take(i).sumOf { maxOf(1, it.schlaege) } else -1) }
         val neu = r.teile.map { s -> Stueck(quellen[s.quelle]).also { k ->

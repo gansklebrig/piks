@@ -1,7 +1,7 @@
-Handy und PC verbinden
+Lange Filme, Musiklänge, Ränder als Collage und Verbindung zum Handy
 
-- Links gibt es jetzt „Handy“: einmal den Code vom Handy eintippen, danach finden sich beide im WLAN von selbst.
-- Favoriten, Alben, markierte Momente und Namen von Personen gelten auf beiden Geräten.
-- Bilder und Videos gehen in voller Qualität hin und her. Bricht das WLAN ab, geht es an derselben Stelle weiter.
-- Alles bleibt in deinem WLAN und ist verschlüsselt. Kein Gerät löscht Bilder auf dem anderen, der Tresor bleibt außen vor.
-- Dafür braucht auch das Handy die neueste Fassung von Piks.
+- Filme dürfen jetzt viel länger sein: Der Autoschnitt geht über das ganze Lied, auch über ein Set von mehr als einer Stunde.
+- „Film auf die Länge der Musik“ bringt jeden Film genau auf die Länge des Lieds.
+- „Zufällig“ mischt beim Schneiden im Takt kurze und lange Stücke.
+- Ränder als Collage: Passt eine Aufnahme nicht ins Format, laufen daneben zufällige andere mit.
+- Links gibt es jetzt „Handy“: einmal koppeln, danach gleichen sich Favoriten, Alben, Momente und Namen ab, und Bilder gehen in voller Qualität hin und her. Dafür braucht auch das Handy die neueste Fassung von Piks.
