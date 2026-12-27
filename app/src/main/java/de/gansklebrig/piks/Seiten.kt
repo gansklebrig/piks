@@ -71,7 +71,7 @@ class Fussleiste(c: Context, private val worte: List<String>, private val tun: (
 }
 
 /** Bilderliste mit Kopfzeile, Raster und Auswahl – für Galerie, Alben, Ordner, Personen, Suche, Papierkorb und Tresor. */
-class RasterSeite(c: Context, private var name: String, private val quelle: () -> List<Medium>, val art: Int = LISTE, private val album: Album? = null, private val person: Person? = null, merke: String = "liste") : FrameLayout(c), Schicht {
+class RasterSeite(c: Context, private var name: String, private val quelle: () -> List<Medium>, val art: Int = LISTE, private val album: Album? = null, private val person: Person? = null, merke: String = "liste", private var fach: String = "") : FrameLayout(c), Schicht {
     companion object { const val LISTE = 0; const val GALERIE = 1; const val PAPIERKORB = 2; const val TRESOR = 3; const val WAHL = 4; const val ONLINE = 5 }
     override val leisten get() = true
     /** eine der Hauptseiten: großer Titel, keine Zurück-Taste */
@@ -130,14 +130,16 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         b.zeile(R.drawable.ic_haken, "Auswählen", "Oder ein Bild lange drücken und weiterziehen") { raster.auswahlStart() }
         b.zeile(R.drawable.ic_raster, "Größe der Bilder ändern", "Oder mit zwei Fingern im Raster ziehen") { raster.spaltenWechsel() }
         if (raster.liste.isNotEmpty() && art != TRESOR) b.zeile(R.drawable.ic_dia, "Diashow") { val s = Betrachter(c, { raster.liste }, raster.liste[0], null); a.schichtAuf(s); s.auf(null); s.diashow() }
-        if (art == TRESOR) Tresor.menue(a, b) { neuLesen() }
+        if (art == TRESOR) { b.zeile(R.drawable.ic_plus, "Neuer Ordner", if (fach.isEmpty()) "Auch ganze Ordner gehen: in „Alben“ gedrückt halten" else "Hier in „$name“") { Tresor.neuesFach(a, fach) }
+            if (fach.isEmpty()) Tresor.menue(a, b) { neuLesen() } else Tresor.fachMenue(a, b, fach) { p -> if (p.isEmpty()) a.schichtAb(this, true) else { fach = p; name = Ordner.schoen(p.substringAfterLast('/')); titel.text = name; neuLesen() } } }
         if (art == LISTE && raster.liste.isNotEmpty()) {
             b.zeile(R.drawable.ic_film, "Film daraus machen", "Aus allen ${zahl(raster.liste.size)} Aufnahmen, auf Wunsch von selbst geschnitten") { Aktionen.filmAus(a, name, raster.liste) }
             b.zeile(R.drawable.ic_teilen, "Alle weitergeben", "Einzeln oder als ein Paket") { Aktionen.weitergeben(a, name, raster.liste) }
         }
-        ordner?.let { Sicht.zeile(b, a, Sicht.ordnerSchl(it), name) }
+        ordner?.let { Sicht.zeile(b, a, Sicht.ordnerSchl(it), name); if (raster.liste.isNotEmpty()) b.zeile(R.drawable.ic_schloss, "Ganzen Ordner in den Tresor legen", "Mit seinen Unterordnern, jederzeit zurückzuholen") { Tresor.ordnerHinein(a, it, raster.liste) { a.schichtAb(this, true) } } }
         if (album != null) {
             Sicht.zeile(b, a, Sicht.albumSchl(album.id), name)
+            if (raster.liste.isNotEmpty()) b.zeile(R.drawable.ic_schloss, "Ganzes Album in den Tresor legen", "Dort wird daraus ein Ordner") { Tresor.albumHinein(a, name, raster.liste) }
             b.zeile(R.drawable.ic_stift, "Album umbenennen") { Blatt.eingabe(c, "Album umbenennen", name, "Name", "Umbenennen") { Lager.albumName(album.id, it); name = it; titel.text = it } }
             b.zeile(R.drawable.ic_muell, "Album auflösen", "Die Bilder bleiben erhalten", farbe = Stil.WARN) { Blatt.frage(c, "Album „$name“ auflösen?", "Nur das Album verschwindet, die Bilder bleiben.", "Auflösen") { Lager.albumWeg(album.id); a.schichtAb(this, true) } }
         }
@@ -158,7 +160,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         when (art) {
             ONLINE -> { k(R.drawable.ic_teilen, "Teilen") { Online.teilen(a, it) }; k(R.drawable.ic_holen, "Aufs Handy") { Online.holen(a, it); ende() }; k(R.drawable.ic_info, "Größe") { l -> Meldung.zeigen(a, "${zahl(l.size)} ausgewählt, zusammen " + bytes(l.sumOf { it.groesse })) } }
             PAPIERKORB -> { k(R.drawable.ic_undo, "Wiederherstellen") { l -> Aktionen.zurueckholen(a, l.map { it.uri }) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Endgültig löschen") { l -> Aktionen.endgueltig(a, l) { ende(); neuLesen() } } }
-            TRESOR -> { k(R.drawable.ic_teilen, "Teilen") { Tresor.teilen(a, it) }; k(R.drawable.ic_schloss, "Herausholen") { Tresor.heraus(a, it) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Löschen") { Tresor.loeschen(a, it) { ende(); neuLesen() } } }
+            TRESOR -> { k(R.drawable.ic_teilen, "Teilen") { Tresor.teilen(a, it) }; k(R.drawable.ic_schloss, "Herausholen") { Tresor.heraus(a, it) { ende(); neuLesen() } }; k(R.drawable.ic_ordner, "Ordner") { Tresor.verschieben(a, it) { ende() } }; k(R.drawable.ic_muell, "Löschen") { Tresor.loeschen(a, it) { ende(); neuLesen() } } }
             else -> {
                 k(R.drawable.ic_teilen, "Teilen") { Aktionen.teilen(a, it) }; k(R.drawable.ic_album, "Album") { Aktionen.insAlbum(a, it, ende) }; k(R.drawable.ic_ordner, "Verschieben") { Aktionen.verschieben(a, it, ende) }; k(R.drawable.ic_muell, "Löschen") { Aktionen.loeschen(a, it, ende) }
                 k(R.drawable.ic_mehr, "Mehr") { l -> val b = Blatt(c).titel("${zahl(l.size)} ausgewählt"); val alleFav = l.all { it.id in Lager.fav }
@@ -198,8 +200,14 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         if (art == GALERIE) { raster.setze(quelle()); Rueckblick.leiste(context, zusatz); return }
         if (art == ONLINE) leiste?.stand()
         if (laeuft) { nochmal = true; return }; laeuft = true
+        if (art == TRESOR) { val f = fach; Lager.io.execute { val l = runCatching { Tresor.liste(f) }.getOrDefault(emptyList()); val k = runCatching { Tresor.faecherIn(f) }.getOrDefault(emptyList()); haupt.post { laeuft = false; if (Tresor.offen) faecher(k); raster.setze(l, true); if (nochmal) { nochmal = false; neuLesen() } } }; return }
         Lager.io.execute { val l = runCatching(quelle).getOrDefault(emptyList()); haupt.post { laeuft = false; raster.setze(l, art != PAPIERKORB); if (art == ONLINE) onlineLeer(); if (nochmal) { nochmal = false; neuLesen() } } }
     }
+    private var fachSchl = ""
+    /** Die Ordner im Tresor als Reihe über den Bildern; sie springt nach einer Aktion nicht an den Anfang */
+    private fun faecher(l: List<Tresor.Fach>) { val c = context; raster.leerText = if (l.isNotEmpty()) (if (fach.isEmpty()) "Alles liegt in Ordnern." else "") else if (fach.isEmpty()) "Der Tresor ist leer.\nLege Bilder über „Mehr“ hinein." else "Noch nichts in diesem Ordner.\nWähle im Tresor Bilder aus\nund tippe auf „Ordner“."; raster.invalidate()
+        val k = l.joinToString("|") { "${it.pfad}/${it.anzahl}/${it.bild?.id}" }; if (k == fachSchl) return; fachSchl = k; val x = (zusatz.getChildAt(0) as? HorizontalScrollView)?.scrollX ?: 0; zusatz.removeAllViews(); if (l.isEmpty()) return
+        zusatz.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(c).apply { setPadding(dp(16), dp(4), dp(4), dp(10)); l.forEach { f -> addView(Kachel(c, f.bild, f.name, if (f.anzahl == 0) "Leer" else zahl(f.anzahl)) { c.act.fachOeffnen(f) }.apply { setOnLongClickListener { Tresor.fachHalten(c.act, f); true } }, LinearLayout.LayoutParams(dp(112), INHALT).apply { marginEnd = dp(12) }) } }); post { scrollTo(x, 0) } }) }
     private fun onlineLeer() { val c = context; raster.leerText = when { !Wolke.angemeldet(c) -> ""; !Wolke.gelesen(c) -> if (Wolke.laeuft) "OneDrive wird zum ersten Mal gelesen.\nDas kann ein paar Minuten dauern." else "OneDrive wurde noch nicht gelesen."; Online.alle.isEmpty() -> "In OneDrive liegen keine Bilder."; else -> "Alle Bilder aus OneDrive\nliegen auch auf dem Handy." }; if (raster.liste.isEmpty()) { raster.invalidate(); leiste?.monat("") } }
     override fun datenNeu() = neuLesen()
     override fun zurueck(): Boolean { if (raster.auswahlAn && !sammelt) { raster.auswahlEnde(true); return true }; if (haupt1) return false; context.act.schichtAb(this, true); return true }

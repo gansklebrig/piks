@@ -149,7 +149,7 @@ class MainActivity : Activity() {
     }
     fun schichtAb(v: View, bewegt: Boolean) {
         if (!schichten.remove(v)) return
-        if (v is RasterSeite && v.art == RasterSeite.TRESOR) { Tresor.geheim(this, false); Tresor.zu() }
+        if (v is RasterSeite && v.art == RasterSeite.TRESOR && schichten.none { it is RasterSeite && it.art == RasterSeite.TRESOR }) { Tresor.geheim(this, false); Tresor.zu(); Tresor.nachgeraeumt(this) }
         leistenNeu()
         if (bewegt) v.animate().alpha(0f).translationX(dp(36).toFloat()).setDuration(170).setInterpolator(sanft).withEndAction { entfernen(v) }.start()
     }
@@ -172,7 +172,8 @@ class MainActivity : Activity() {
     fun personOeffnen(p: Person) = schichtAuf(RasterSeite(this, p.name.ifEmpty { UNBENANNT }, { Analyse.mitPerson(p.id) }, person = p))
     fun dingOeffnen(w: String) = schichtAuf(RasterSeite(this, w, { Analyse.mitDing(w) }))
     fun ordnerOeffnen(pfad: String) = schichtAuf(RasterSeite(this, Ordner.schoen(pfad.substringAfterLast('/')).ifEmpty { "Hauptordner" }, { Sicht.ordner.filter { it.pfad == pfad } }).also { it.ordner = pfad })
-    fun tresorOeffnen() = Tresor.aufschliessen(this) { Tresor.geheim(this, true); schichtAuf(RasterSeite(this, "Tresor", { Tresor.liste() }, RasterSeite.TRESOR)); Tresor.nachholen(this) }
+    fun tresorOeffnen() = Tresor.aufschliessen(this) { Tresor.geheim(this, true); schichtAuf(RasterSeite(this, "Tresor", { Tresor.liste("") }, RasterSeite.TRESOR)); Tresor.nachholen(this) }
+    fun fachOeffnen(x: Tresor.Fach) = schichtAuf(RasterSeite(this, x.name, { emptyList() }, RasterSeite.TRESOR, fach = x.pfad))
     /** Beim Verlassen der App schließt sich der Tresor samt allem, was darüber liegt. */
     private fun tresorZu() { Tresor.zu(); val i = schichten.indexOfFirst { it is RasterSeite && it.art == RasterSeite.TRESOR }; if (i < 0) return; while (schichten.size > i) { val v = schichten.removeAt(schichten.size - 1); wurzel.removeView(v) }; Tresor.geheim(this, false); leistenNeu() }
     fun wolkeAbgleichen() { Meldung.zeigen(this, "OneDrive wird abgeglichen. Das erste Mal kann es etwas dauern."); Wolke.abgleichen(this, {}) { f -> if (!isDestroyed) Meldung.zeigen(this, f ?: Wolke.status); dinge?.neu() } }

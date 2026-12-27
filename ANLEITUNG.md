@@ -173,6 +173,7 @@ Danach geht es von selbst, sobald Piks auf beiden Geräten offen ist.
 
 Unter „Alben“. Bilder und Videos hineinlegen: im Bild „Mehr“, „In den Tresor legen“, oder mehrere auswählen.
 
+- **Ordner im Tresor:** Unter „Alben“ einen Ordner oder ein Album gedrückt halten, dann „Ganzen Ordner in den Tresor legen“. Unterordner kommen mit. Zurück geht es genauso: im Tresor den Ordner gedrückt halten, „Ganzen Ordner herausholen“, dann steht er wieder an seinem alten Platz. Eigene Ordner: im Tresor Menü, „Neuer Ordner“, oder Bilder auswählen und auf „Ordner“ tippen. Bei sehr vielen Bildern fragt Android mehrmals, je 800 Bilder einmal.
 - **Eigenes Passwort:** Beim ersten Mal legst du es fest. Alles im Tresor wird damit verschlüsselt, auch Name und Datum. Auf Wunsch öffnet er sich auch mit Fingerabdruck.
 - **Schreib dir das Passwort auf.** Ohne das Passwort kann niemand die Bilder wiederherstellen.
 - **Dateimanager und andere Apps** sehen den Tresor nicht. Verlässt du Piks, geht er von selbst zu.

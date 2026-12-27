@@ -128,6 +128,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             } else {
                 k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Tresor.teilen(c.act, listOf(it)) } }
                 k(R.drawable.ic_schloss, "Herausholen") { jetzt?.let { Tresor.heraus(c.act, listOf(it)) } }
+                k(R.drawable.ic_ordner, "Ordner") { jetzt?.let { Tresor.verschieben(c.act, listOf(it)) } }
                 k(R.drawable.ic_muell, "Löschen") { jetzt?.let { Tresor.loeschen(c.act, listOf(it)) } }
                 herz.visibility = INVISIBLE
             }

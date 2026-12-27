@@ -28,12 +28,13 @@ object Halten {
     fun favoriten(a: MainActivity) = Blatt(a).titel("Favoriten").weitergeben(a, "Favoriten") { Lager.favoriten() }.titelbild(a, "fav") { Lager.favoriten() }.zeigen()
     fun album(a: MainActivity, x: Album) = Blatt(a).titel(x.name).also { Sicht.zeile(it, a, Sicht.albumSchl(x.id), x.name) }
         .zeile(R.drawable.ic_stift, "Umbenennen") { Blatt.eingabe(a, "Album umbenennen", x.name, "Name", "Umbenennen") { Lager.albumName(x.id, it) } }
+        .zeile(R.drawable.ic_schloss, "Ganzes Album in den Tresor legen", "Dort wird daraus ein Ordner") { Lager.io.execute { val l = Lager.albumBilder(x); haupt.post { Tresor.albumHinein(a, x.name, l) } } }
         .weitergeben(a, x.name) { Lager.albumBilder(x) }.titelbild(a, "album:${x.id}") { Lager.albumBilder(x) }
         .zeile(R.drawable.ic_muell, "Album auflösen", "Die Bilder bleiben erhalten", farbe = Stil.WARN) { Blatt.frage(a, "Album „${x.name}“ auflösen?", "Nur das Album verschwindet, die Bilder bleiben.", "Auflösen") { Lager.albumWeg(x.id) } }.zeigen()
     fun ordner(a: MainActivity, o: Ordner) { val pf = o.pfad; val l = { Sicht.ordner.filter { it.pfad == pf || it.pfad.startsWith("$pf/") } }; val b = Blatt(a).titel(o.name)
         // Umbenannt wird der echte Ordner; bei Kamera, Bildschirmfotos und Ordnern anderer Apps kämen neue Bilder sonst woanders an
         if (o.kinder.isEmpty() && pf.substringBefore('/') in listOf("DCIM", "Pictures", "Movies") && '/' in pf && !pf.equals("DCIM/Camera", true) && !pf.contains("screenshot", true)) b.zeile(R.drawable.ic_stift, "Umbenennen", "Der Ordner auf dem Handy heißt dann auch so") { Blatt.eingabe(a, "Ordner umbenennen", o.name, "Name", "Umbenennen") { Aktionen.ordnerName(a, pf, it) } }
-        Sicht.zeile(b, a, Sicht.ordnerSchl(pf), o.name); b.weitergeben(a, o.name, l).titelbild(a, "ordner:$pf", l).zeigen() }
+        Sicht.zeile(b, a, Sicht.ordnerSchl(pf), o.name); b.zeile(R.drawable.ic_schloss, "Ganzen Ordner in den Tresor legen", "Mit seinen Unterordnern, jederzeit zurückzuholen") { Lager.io.execute { val m = l(); haupt.post { Tresor.ordnerHinein(a, pf, m) } } }; b.weitergeben(a, o.name, l).titelbild(a, "ordner:$pf", l).zeigen() }
     /** Dinge und Orte; [alsAlbum] = Suchwort für ein Album, das sich selbst füllt */
     fun ding(a: MainActivity, name: String, art: String, alsAlbum: Boolean, l: () -> List<Medium>) { val b = Blatt(a).titel(name).weitergeben(a, name, l).titelbild(a, "$art:$name", l)
         if (alsAlbum) b.zeile(R.drawable.ic_album, "Als Album behalten", "Mit eigenem Namen, füllt sich weiter von selbst") { Blatt.eingabe(a, "Als Album behalten", name, "Name des Albums", "Anlegen") { n -> Lager.albumNeu(n, name); Meldung.zeigen(a, "Album „$n“ angelegt") } }
