@@ -12,7 +12,7 @@ object Titelbild {
     private fun alle() = synchronized(this) { karte ?: HashMap<String, Long>().also { m -> Lager.db.rawQuery("SELECT art, medium FROM titel", null).use { while (it.moveToNext()) m[it.getString(0)] = it.getLong(1) }; karte = m } }
     fun vergessen() = synchronized(this) { karte = null }
     /** Das gewählte Titelbild; gibt es das nicht (mehr), das übliche */
-    fun von(art: String, sonst: Medium?): Medium? = alle()[art]?.let { Lager.nachId[it] } ?: sonst
+    fun von(art: String, sonst: Medium?): Medium? = alle()[art]?.let { Lager.nachId[it] }?.takeIf { art.startsWith("album:") || art.startsWith("ordner:") || it.id !in Sicht.versteckt } ?: sonst
     fun hat(art: String) = alle().containsKey(art)
     fun setze(art: String, id: Long?) = Lager.io.execute { if (id == null) Lager.db.execSQL("DELETE FROM titel WHERE art=?", arrayOf<Any>(art)) else Lager.db.execSQL("INSERT OR REPLACE INTO titel(art, medium) VALUES(?,?)", arrayOf<Any>(art, id)); synchronized(this) { karte = null }; Lager.neu() }
     fun umziehen(alt: String, neu: String) { alle()[alt]?.let { setze(neu, it); setze(alt, null) } }
@@ -30,7 +30,7 @@ object Halten {
         .zeile(R.drawable.ic_stift, "Umbenennen") { Blatt.eingabe(a, "Album umbenennen", x.name, "Name", "Umbenennen") { Lager.albumName(x.id, it) } }
         .weitergeben(a, x.name) { Lager.albumBilder(x) }.titelbild(a, "album:${x.id}") { Lager.albumBilder(x) }
         .zeile(R.drawable.ic_muell, "Album auflösen", "Die Bilder bleiben erhalten", farbe = Stil.WARN) { Blatt.frage(a, "Album „${x.name}“ auflösen?", "Nur das Album verschwindet, die Bilder bleiben.", "Auflösen") { Lager.albumWeg(x.id) } }.zeigen()
-    fun ordner(a: MainActivity, o: Ordner) { val pf = o.pfad; val l = { Lager.alle.filter { it.pfad == pf || it.pfad.startsWith("$pf/") } }; val b = Blatt(a).titel(o.name)
+    fun ordner(a: MainActivity, o: Ordner) { val pf = o.pfad; val l = { Sicht.ordner.filter { it.pfad == pf || it.pfad.startsWith("$pf/") } }; val b = Blatt(a).titel(o.name)
         // Umbenannt wird der echte Ordner; bei Kamera, Bildschirmfotos und Ordnern anderer Apps kämen neue Bilder sonst woanders an
         if (o.kinder.isEmpty() && pf.substringBefore('/') in listOf("DCIM", "Pictures", "Movies") && '/' in pf && !pf.equals("DCIM/Camera", true) && !pf.contains("screenshot", true)) b.zeile(R.drawable.ic_stift, "Umbenennen", "Der Ordner auf dem Handy heißt dann auch so") { Blatt.eingabe(a, "Ordner umbenennen", o.name, "Name", "Umbenennen") { Aktionen.ordnerName(a, pf, it) } }
         Sicht.zeile(b, a, Sicht.ordnerSchl(pf), o.name); b.weitergeben(a, o.name, l).titelbild(a, "ordner:$pf", l).zeigen() }

@@ -65,7 +65,7 @@ object Suche {
     fun veraltet() { index = null }
     private fun index(): Map<Long, String> = index ?: Analyse.suchtexte().also { index = it }
 
-    fun finde(q: String): List<Medium> = finde(plan(q), Lager.alle)
+    fun finde(q: String): List<Medium> = finde(plan(q), Sicht.sichtbar)
     fun finde(p: Plan, l: List<Medium>): List<Medium> {
         if (p.worte.isEmpty() && p.zeit.isEmpty() && p.monat < 0 && p.monate == null && p.wochentag == 0 && p.art == null && !p.fav) return emptyList()
         val c = Calendar.getInstance(); val ix = if (p.worte.isEmpty()) emptyMap() else index()

@@ -76,7 +76,7 @@ class MainActivity : Activity() {
     /** Tipp auf das Widget: die Bilder dieses Tages, sonst das gezeigte Bild */
     private fun rueckblickOeffnen() {
         if (intent?.action != Rueckblick.AKTION) return; intent.action = Intent.ACTION_MAIN; val m = Lager.nachId[intent.getLongExtra("bild", 0)] ?: return
-        val j = Rueckblick.jahre().firstOrNull { x -> x.bilder.any { it.id == m.id } }; if (j != null) Rueckblick.oeffnen(this, j) else { val v = Betrachter(this, { Lager.alle }, m); schichtAuf(v); v.auf(null) }
+        val j = Rueckblick.jahre().firstOrNull { x -> x.bilder.any { it.id == m.id } }; if (j != null) Rueckblick.oeffnen(this, j) else { val v = Betrachter(this, { Sicht.sichtbar }, m); schichtAuf(v); v.auf(null) }
     }
     fun testbau() = runCatching { packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData?.get("testbau")?.toString() == "1" }.getOrDefault(false)
     private fun datenNeu() { galerie?.datenNeu(); alben?.neu(); dinge?.neu(); online?.datenNeu(); ArrayList(schichten).forEach { (it as Schicht).datenNeu() } }
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
     }
     private fun auswahlFuerApp(i: Intent) {
         auswaehlen = true; wurzel.removeAllViews(); val t = i.type ?: i.data?.let { contentResolver.getType(it) } ?: "*/*"; val nur = when { t.contains("video") -> VIDEO; t.contains("image") -> BILD; else -> -1 }
-        val s = RasterSeite(this, if (nur == VIDEO) "Video wählen" else "Bild wählen", { Lager.alle.filter { nur < 0 || it.art == nur } }, RasterSeite.WAHL); s.gewaehlt = { m -> setResult(RESULT_OK, Intent().setDataAndType(m.uri, m.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); finish() }
+        val s = RasterSeite(this, if (nur == VIDEO) "Video wählen" else "Bild wählen", { Sicht.sichtbar.filter { nur < 0 || it.art == nur } }, RasterSeite.WAHL); s.gewaehlt = { m -> setResult(RESULT_OK, Intent().setDataAndType(m.uri, m.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); finish() }
         if (i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)) s.sammeln("Übernehmen") { l -> val u = l.take(500).map { it.uri }; val d = Intent().addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); d.clipData = android.content.ClipData.newRawUri("", u[0]).apply { u.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }; if (u.size == 1) d.setDataAndType(u[0], l[0].mime); setResult(RESULT_OK, d); finish() }
         schichtAuf(s); Lager.laden()
     }
@@ -171,7 +171,7 @@ class MainActivity : Activity() {
     fun albumOeffnen(a: Album) = schichtAuf(RasterSeite(this, a.name, { Lager.albumBilder(a) }, album = a))
     fun personOeffnen(p: Person) = schichtAuf(RasterSeite(this, p.name.ifEmpty { UNBENANNT }, { Analyse.mitPerson(p.id) }, person = p))
     fun dingOeffnen(w: String) = schichtAuf(RasterSeite(this, w, { Analyse.mitDing(w) }))
-    fun ordnerOeffnen(pfad: String) = schichtAuf(RasterSeite(this, Ordner.schoen(pfad.substringAfterLast('/')).ifEmpty { "Hauptordner" }, { Lager.alle.filter { it.pfad == pfad } }).also { it.ordner = pfad })
+    fun ordnerOeffnen(pfad: String) = schichtAuf(RasterSeite(this, Ordner.schoen(pfad.substringAfterLast('/')).ifEmpty { "Hauptordner" }, { Sicht.ordner.filter { it.pfad == pfad } }).also { it.ordner = pfad })
     fun tresorOeffnen() = Tresor.aufschliessen(this) { Tresor.geheim(this, true); schichtAuf(RasterSeite(this, "Tresor", { Tresor.liste() }, RasterSeite.TRESOR)); Tresor.nachholen(this) }
     /** Beim Verlassen der App schließt sich der Tresor samt allem, was darüber liegt. */
     private fun tresorZu() { Tresor.zu(); val i = schichten.indexOfFirst { it is RasterSeite && it.art == RasterSeite.TRESOR }; if (i < 0) return; while (schichten.size > i) { val v = schichten.removeAt(schichten.size - 1); wurzel.removeView(v) }; Tresor.geheim(this, false); leistenNeu() }

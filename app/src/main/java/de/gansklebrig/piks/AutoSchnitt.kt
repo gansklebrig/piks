@@ -33,11 +33,11 @@ object AutoSchnitt {
         /** 0 = leise, 1 = so laut wie die lauten Stellen des Lieds */
         fun bei(a: Double, b: Double) = ((10 * Math.log10(roh(a, b) / gross + 1e-4) + 14) / 14).coerceIn(0.0, 1.0) }
 
-    fun machen(h: Takt.Companion.Huelle, t: Takt?, drops: List<Int>, q: List<Quelle>, stil: Int, sekunden: Double, mitDrop: Boolean, muster: IntArray? = null, max: Int = 80, saat: Long = 0, anzahl: Int = 0, lupe: Int = 1, /** schon in einem anderen Feld zu sehen: Quelle, von, bis, dazu die Zeit in der Musik von, bis (alles ms) */ belegt: List<LongArray> = emptyList(), /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean = false, ausklang: Boolean = false, /** jede Aufnahme mindestens einmal, soweit die Musik reicht */ jede: Boolean = false): Ergebnis? {
+    fun machen(h: Takt.Companion.Huelle, t: Takt?, drops: List<Int>, q: List<Quelle>, stil: Int, sekunden: Double, mitDrop: Boolean, muster: IntArray? = null, max: Int = 80, saat: Long = 0, anzahl: Int = 0, lupe: Int = 1, /** schon in einem anderen Feld zu sehen: Quelle, von, bis, dazu die Zeit in der Musik von, bis (alles ms) */ belegt: List<LongArray> = emptyList(), /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean = false, ausklang: Boolean = false, /** jede Aufnahme mindestens einmal, soweit die Musik reicht */ jede: Boolean = false, /** so viel länger (über 1) oder kürzer werden die Stücke als im Stil vorgesehen */ abstand: Double = 1.0): Ergebnis? {
         if (q.isEmpty() || h.dauer < 1.5) return null; val k = Kraft(h); val z = java.util.Random(saat * 7919 + 17)
         val drop = if (t != null && mitDrop) drops.firstOrNull { t.zeit(it) > 2 } else null
         val p0 = if (t != null) imTakt(h, t, drop, k, stil, sekunden, muster, max, z, saat > 1) else frei(h, k, stil, sekunden, max); if (p0.isEmpty()) return null
-        val wunsch = maxOf(q.sumOf { it.momente.size }, if (jede) q.size else 0); val soll = maxOf(if (anzahl > 0) anzahl else p0.size, wunsch).coerceAtMost(max); val p1 = if (soll == p0.size) p0 else zaehlen(p0, soll, t, q); val p = if (einstieg || ausklang) rahmen(p1, einstieg, ausklang, wunsch, q) else p1
+        val wunsch = maxOf(q.sumOf { it.momente.size }, if (jede) q.size else 0); val soll = maxOf(if (anzahl > 0) anzahl else if (abstand == 1.0) p0.size else maxOf(1, Math.round(p0.size / abstand).toInt()), wunsch).coerceAtMost(max); val p1 = if (soll == p0.size) p0 else zaehlen(p0, soll, t, q); val p = if (einstieg || ausklang) rahmen(p1, einstieg, ausklang, wunsch, q) else p1
         gestalten(p, stil, z, lupe); val v = verteilen(p, q, z, if (saat > 1) .3 else .1, belegt, jede); return Ergebnis(v, p[0].von, if (p.any { it.drop }) t!!.zeit(drop!!) else -1.0, t != null, zuSehen(v, q))
     }
 

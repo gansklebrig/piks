@@ -223,12 +223,13 @@ def lied_an(name):
 def weiter():
     """den zuletzt bearbeiteten Film aus den Entwürfen wieder öffnen"""
     neu(); tipp("Alben", True); time.sleep(1.5); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); k = next(k for k in knoten() if k[0].startswith("Film vom")); tippen(k[2]); time.sleep(3)
-def bilder(n, was="Bild"):
+def bilder(n, was="Bild", rollen=4):
     """tippt im Raster die ersten n Bilder an, egal an welcher Stelle sie stehen"""
     l = []
     for k in knoten():
         w = k[1] or k[0]
         if re.match(was + r" \d+, ", w) and w not in [x[0] for x in l]: l.append((w, k[2]))
+    if len(l) < n and rollen > 0: wisch(.5, .7, .5, .35, 400); return bilder(n, was, rollen - 1)   # oben stehen noch Videos aus früheren Schritten
     if len(l) < n: raise RuntimeError(f"nur {len(l)} {was} im Raster")
     for _, b in l[:n]: tippen(b); time.sleep(.4)
 def schieben(was, anteil):
@@ -842,6 +843,35 @@ def main():
             zurueck(); braucht("Alles aus „Techno“"); zurueck(); braucht("Handpan"); zurueck(); braucht("Alle Lieder auf dem Handy"); tipp("Alles durchsuchen"); adb("input text handp"); time.sleep(1.2); foto("wahl_suche"); braucht("Handpan3"); braucht("4 Lieder"); tipp("Nach Name", True); time.sleep(.7); braucht("Neueste zuerst"); tipp("Neueste zuerst", True); time.sleep(.5); tipp("Kürzeste zuerst", True); time.sleep(.5); braucht("Nach Name"); tipp("Handpan2"); time.sleep(2); braucht("Musik beginnt bei")
             tipp("Antippen wählt"); time.sleep(1.5); braucht("Zuletzt benutzt"); foto("wahl_zuletzt"); tipp("Zuletzt benutzt"); time.sleep(1); braucht("Handpan2"); zurueck(2); time.sleep(1); braucht("Musik beginnt bei"); return "Quellen, Ordner, Unterordner, Suche, Reihenfolge, zuletzt benutzt"
         finally: adb(f"'rm -rf {O} /sdcard/Music/Einzeln.mp3'"); scan(); neu()
+    @schritt("Nicht in der Galerie: auch nicht unter Personen und Dingen")
+    def _():
+        neu(); tipp("Personen & Dinge", True); time.sleep(3)
+        if not da("Barack", 60): return "Personen sind hier noch nicht benannt"
+        def stand(): neu(); tipp("Personen & Dinge", True); time.sleep(3.5); return [k[1] for k in knoten() if re.search(r", \d+$", k[1]) or "Unbekannt" in k[1]]
+        vor = stand(); foto("person_vorher"); neu(); tipp("Alben", True); time.sleep(2)
+        for o in ("Ordner Kamera", "Ordner Urlaub"): runter(o); b = finde(o)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); tipp("Nicht in der Galerie zeigen"); time.sleep(2)
+        nach = stand(); foto("person_nachher")
+        try:
+            if any("Barack" in x for x in nach) or nach == vor: raise RuntimeError(f"Person ist noch da: {nach[:12]}")
+        finally: neu(); tipp("Menü", True); time.sleep(.6); tipp("Was hier erscheint"); time.sleep(1); tipp("Kamera", True); time.sleep(1); tipp("Urlaub", True); time.sleep(1.5); zurueck()
+        zurueckda = stand()
+        if not any("Barack" in x for x in zurueckda): raise RuntimeError(f"Person kommt nicht wieder: {zurueckda[:12]}")
+        return f"{len(vor)} Einträge vorher, {len(nach)} nachher"
+    @schritt("Alben-Seite: Suche, Reihenfolge, Ordner mit Musik für sich")
+    def _():
+        O = "/sdcard/Music/Platten"
+        try:
+            run(f"ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=4 -c:a libmp3lame /tmp/mini.mp3; rm -rf /tmp/pl; for i in 1 2 3; do mkdir -p /tmp/pl/Platte$i; for k in 1 2 3; do cp /tmp/mini.mp3 /tmp/pl/Platte$i/t$i$k.mp3; done; convert -size 200x200 xc:#603020 /tmp/pl/Platte$i/cover.jpg; done; adb push /tmp/pl {O}", 90); scan(); neu(); tipp("Alben", True); time.sleep(2.5); foto("ordner_seite"); runter("Ordner mit Musik"); foto("ordner_musik_zu"); oben = [k[1] for k in knoten() if k[1].startswith("Ordner ")]
+            if any("Platte" in x or "Music" in x for x in oben): raise RuntimeError(f"Musikordner stehen noch zwischen den anderen: {oben}")
+            tipp("zeigen"); time.sleep(1.5); foto("ordner_musik_auf"); braucht("Ordner Music"); tipp("Zuklappen", True); time.sleep(1); neu(); tipp("Alben", True); time.sleep(2); tipp("Größte zuerst", True); time.sleep(1); braucht("Neueste zuerst"); tipp("Neueste zuerst", True); time.sleep(1); braucht("Nach Name"); n = [k[1].split(", ")[0][7:].lower() for k in knoten() if k[1].startswith("Ordner ") and "," in k[1]]
+            if len(n) < 3 or n != sorted(n): raise RuntimeError(f"nicht nach Name: {n}")
+            foto("ordner_name"); tipp("Nach Name", True); time.sleep(.8); braucht("Größte zuerst"); tipp("Album oder Ordner finden"); adb("input text platte2"); time.sleep(1.8); foto("ordner_suche"); braucht("Ordner Platte2"); W, _h = groesse(); breit = finde("Album oder Ordner finden") or finde("platte2")
+            if breit[2][2] < W * .85: raise RuntimeError(f"Seite ist beim Suchen zu schmal: {breit}")
+            return ", ".join(n)
+        finally: adb(f"'rm -rf {O}'"); scan(); neu()
+    @schritt("Auswahl aus Versehen aufgehoben: Rückgängig")
+    def _():
+        neu(); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Bild 2,"); tipp("Bild 3,"); braucht("3 ausgewählt"); zurueck(); foto("auswahl_weg"); tipp("Rückgängig", True); time.sleep(.8); braucht("3 ausgewählt"); foto("auswahl_da"); tipp("Auswahl beenden", True); tipp("Rückgängig", True); time.sleep(.8); braucht("3 ausgewählt"); zurueck(); time.sleep(1); return "Zurück-Geste und Kreuz"
     @schritt("Ganzes Album als Film: 110 Aufnahmen, jede kommt vor")
     def _():
         O = "/sdcard/Pictures/Jahr"
@@ -851,6 +881,9 @@ def main():
             if not da("Menü", 2): tipp("Ordner Jahr"); time.sleep(2)
             tipp("Menü", True); time.sleep(.6); foto("jahr_menue"); tipp("Film daraus machen"); time.sleep(1); foto("jahr_blatt"); braucht("2 Videos und 108 Bilder"); tipp("Autoschnitt", True); time.sleep(4); erlauben(); time.sleep(1.5); lied_an("Jahreslied"); braucht("Beginnt sofort", 90); foto("jahr_auto"); braucht("das ganze Lied"); runter("Jede Aufnahme zeigen"); braucht("Alle 110 mindestens einmal"); run("adb logcat -c"); tipp("Los", True); braucht("Andere Version", 400); foto("jahr_fertig"); t = finde("Aufnahmen sind drin"); w = (t[0] or t[1]) if t else "?"
             if "Alle 110 Aufnahmen" not in w: raise RuntimeError("nicht alle Aufnahmen im Film: " + w)
+            time.sleep(12); runter("Autoschnitt"); tipp("Autoschnitt"); time.sleep(1.5); runter("Jede Aufnahme zeigen"); tipp("Jede Aufnahme zeigen", True); schieben("Abstand der Schnitte", 1); foto("jahr_selten"); braucht("12-mal so lang"); run("adb logcat -c"); tipp("Los", True); time.sleep(3); braucht("Andere Version", 300); foto("jahr_selten_fertig"); n = re.search(r"Autoschnitt (\d+) St", run("adb logcat -d -s piks:I", 30)); n = int(n.group(1)) if n else 999
+            if n > 12: raise RuntimeError(f"schneidet immer noch zu oft: {n} Stücke")
+            w += f" Seltenste Einstellung: {n} Stücke."
             time.sleep(12); tipp("Film-Vorschau, antippen"); time.sleep(6); foto("jahr_laeuft"); return w if lebt() else "?"
         finally: adb(f"'rm -rf {O} /sdcard/Music/Jahreslied.mp3'"); scan(); neu()
     @schritt("Autoschnitt auf den Ton eines Videos")
@@ -1003,12 +1036,20 @@ def main():
         adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal={jetzt}:0'$n /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
         try:
             soll(True, "vorher"); foto("sicht_vorher")
-            tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); halte("Ordner Ausblick", "Titelbild wählen"); foto("sicht_halten"); run("adb logcat -c"); tipp("Nicht in der Galerie zeigen"); gemeldet("„Ausblick“ erscheint nicht mehr"); time.sleep(1); braucht("Ordner Ausblick"); foto("sicht_ordner")
+            tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); halte("Ordner Ausblick", "Titelbild wählen"); foto("sicht_halten"); run("adb logcat -c"); tipp("Nicht in der Galerie zeigen"); gemeldet("„Ausblick“ bleibt jetzt für sich"); time.sleep(1); braucht("Ordner Ausblick"); foto("sicht_ordner")
             soll(False, "Ordner herausgenommen"); foto("sicht_galerie")
             tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); tipp("Ordner Ausblick"); time.sleep(1.5); braucht("Bild 3,"); zurueck()   # nicht versteckt
-            neu(); tipp("Menü", True); time.sleep(.8); foto("sicht_menue"); tipp("Was hier erscheint"); time.sleep(1); foto("sicht_wahl"); runter("Ausblick"); tipp("Ausblick", True); time.sleep(1.5); foto("sicht_wahl_an"); soll(True, "über die Übersicht zurückgeholt")
+            def suche():
+                neu(); tipp("Suchen", True); time.sleep(1); adb("input text ausblick"); time.sleep(2.5); return [k[1] for k in knoten() if marke in k[1]]
+            if suche(): raise RuntimeError("Suche findet, was für sich bleiben soll")
+            foto("sicht_suche"); neu(); tipp("Menü", True); time.sleep(.8); foto("sicht_menue"); tipp("Was hier erscheint"); time.sleep(1); foto("sicht_wahl"); runter("Ausblick"); tipp("Ausblick", True); time.sleep(1.5); foto("sicht_wahl_an"); soll(True, "über die Übersicht zurückgeholt")
+            if not suche(): raise RuntimeError("Suche findet zurückgeholte Bilder nicht")
+            neu()
             b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Bild 2,"); tipp("Bild 3,"); tipp("Album", True); tipp("Neues Album"); time.sleep(1); adb("input text Leise"); tipp("Anlegen", True); time.sleep(2)
             neu(); tipp("Alben", True); time.sleep(2); tipp("Leise"); time.sleep(1.5); tipp("Menü", True); time.sleep(.6); tipp("Nicht in der Galerie zeigen"); time.sleep(1); braucht("Bild 3,"); zurueck(); time.sleep(1.5); foto("sicht_album"); soll(False, "Album herausgenommen")
+            tipp("Alben", True); time.sleep(2.5)
+            if any("Ordner Ausblick" in k[1] for k in knoten()): raise RuntimeError("Bilder aus dem Album stehen noch in ihrem Ordner")
+            neu()
             tipp("Alben", True); time.sleep(2); halte("Leise", "Album auflösen"); tipp("Album auflösen"); time.sleep(.8); tipp("Auflösen", True); time.sleep(2); soll(True, "Album aufgelöst"); return "Ordner, Übersicht, Album und Auflösen"
         finally: adb("rm -r /sdcard/Pictures/Ausblick"); scan(); neu()
     def json_profil():

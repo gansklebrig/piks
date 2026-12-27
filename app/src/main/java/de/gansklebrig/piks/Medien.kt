@@ -27,5 +27,5 @@ object MedienBlatt {
     }
     /** Auswahl für mehrere; die Reihenfolge des Antippens gilt. [frei] = so viele passen noch */
     fun waehlen(c: Context, frei: Int, tun: (List<Medium>) -> Unit) { val a = c.act
-        a.schichtAuf(RasterSeite(c, "Medien hinzufügen", { Lager.alle }, RasterSeite.WAHL).also { s -> s.sammeln("Hinzufügen") { l -> if (l.size > frei) Meldung.zeigen(a, "Es passen noch ${zahl(frei)} hinein. Nimm ein paar weniger.") else { a.schichtAb(s, true); tun(l) } } }) }
+        a.schichtAuf(RasterSeite(c, "Medien hinzufügen", { Sicht.sichtbar }, RasterSeite.WAHL).also { s -> s.sammeln("Hinzufügen") { l -> if (l.size > frei) Meldung.zeigen(a, "Es passen noch ${zahl(frei)} hinein. Nimm ein paar weniger.") else { a.schichtAb(s, true); tun(l) } } }) }
 }
