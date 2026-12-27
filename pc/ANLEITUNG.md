@@ -53,7 +53,7 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 
 ### Profile
 
-Ganz oben unter „Ganzer Film“ steht das **Profil**. Es merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Autoschnitt, Übergänge, Farben, Lautstärke, dazu Größe, Bilder je Sekunde und Dateiart beim Speichern. Aufnahmen, Musik und Schnitte gehören nicht dazu.
+Ganz oben unter „Ganzer Film“ steht das **Profil**. Es merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Takt, Autoschnitt, Übergänge und Effekte (auch je Stück), Farben, Lautstärken, dazu Größe, Bilder je Sekunde und Dateiart beim Speichern. Aufnahmen und Lied gehören nicht dazu. Hast du Übergänge oder Effekte selbst gewählt, gelten sie auch nach dem Autoschnitt.
 
 - **Speichern und laden:** Klick auf „Profil“ oder die Taste **P**.
 - **Für jeden neuen Film:** gleich nach dem Speichern anklicken, oder unter „Profile verwalten“ den Stern setzen. Das gilt für jedes Gerät einzeln.

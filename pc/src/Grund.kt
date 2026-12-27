@@ -90,6 +90,20 @@ class Rohr private constructor(val p: Process, private val k: java.nio.channels.
 fun InputStream.voll(b: ByteArray, n: Int = b.size): Boolean { var k = 0; while (k < n) { val m = read(b, k, n - k); if (m < 0) return false; k += m }; return true }
 
 /** Eine lange Arbeit im Hintergrund mit Fortschritt; es läuft immer nur eine */
+/** Filme und Collagen speichern: einer nach dem anderen, während man im nächsten Projekt weiterarbeitet (dessen Arbeiten laufen über [Arbeit]) */
+object Schlange {
+    class Auftrag(val nr: Int, val titel: String, internal val tun: ((String, Float) -> Unit, () -> Boolean) -> Pair<String, List<String>>) { @Volatile var text = ""; @Volatile var anteil = -1f; @Volatile var halt = false }
+    private val reihe = ArrayDeque<Auftrag>(); private var jetzt: Auftrag? = null; private var zaehler = 0; private val fertige = ArrayDeque<Map<String, Any?>>()
+    val laeuft: Boolean get() = synchronized(this) { jetzt != null }
+    /** Liefert den Platz: 0 = beginnt sofort */
+    @Synchronized fun dazu(titel: String, tun: ((String, Float) -> Unit, () -> Boolean) -> Pair<String, List<String>>): Map<String, Any?> { val a = Auftrag(++zaehler, titel, tun); val platz = if (jetzt == null) 0 else reihe.size + 1; if (jetzt == null) { jetzt = a; Thread({ rechnen() }, "schlange").start() } else reihe += a; return mapOf("nr" to a.nr, "platz" to platz) }
+    private fun rechnen() { while (true) { val a = synchronized(this) { jetzt } ?: return; var fehler = ""; var gut: Pair<String, List<String>> = "" to emptyList()
+        try { gut = a.tun({ t, x -> a.text = t; a.anteil = x }, { a.halt }) } catch (e: InterruptedException) { gut = "Abgebrochen" to emptyList() } catch (e: Grund) { fehler = e.message ?: "" } catch (e: Throwable) { protokoll(a.titel, e); fehler = "„${a.titel}“ hat nicht geklappt. Einzelheiten stehen im Protokoll." }
+        synchronized(this) { fertige += mapOf("nr" to a.nr, "ergebnis" to gut.first, "neu" to gut.second, "fehler" to fehler); while (fertige.size > 30) fertige.removeFirst(); jetzt = reihe.removeFirstOrNull() } } }
+    @Synchronized fun ab(nr: Int) { jetzt?.let { if (it.nr == nr) it.halt = true }; reihe.removeAll { it.nr == nr } }
+    @Synchronized fun stand(): Map<String, Any?> = mapOf("l" to (listOfNotNull(jetzt) + reihe).map { mapOf("nr" to it.nr, "titel" to it.titel, "text" to it.text, "anteil" to it.anteil) }, "fertig" to fertige.toList())
+}
+
 object Arbeit {
     @Volatile var titel = ""; @Volatile var text = ""; @Volatile var anteil = -1f; @Volatile var laeuft = false; @Volatile private var halt = false; @Volatile var ergebnis = ""; @Volatile var fehler = ""; @Volatile var nr = 0; @Volatile var neu: List<String> = emptyList(); /** Ergebnis für die Oberfläche, etwa ein neuer Schnitt */ @Volatile var daten: Any? = null
     fun abbrechen() { halt = true }

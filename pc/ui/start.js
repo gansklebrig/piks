@@ -13,7 +13,7 @@ async function updateBlatt() { if (!stand.update) return; const n = stand.update
 
 // Der Bildschirm bleibt an, solange ein Video oder Film läuft oder Piks rechnet (sonst ginge der PC mitten im Speichern schlafen)
 let wachSperre = null, wachFrage = false; setInterval(async () => {
-  const soll = !document.hidden && (stand.arbeit?.laeuft || window.__film?.schau.laeuft || [...document.querySelectorAll('video')].some(v => !v.paused && !v.ended));
+  const soll = !document.hidden && (stand.arbeit?.laeuft || stand.schlange?.l.length || window.__film?.schau.laeuft || [...document.querySelectorAll('video')].some(v => !v.paused && !v.ended));
   if (soll && !wachSperre && !wachFrage && navigator.wakeLock) { wachFrage = true; try { wachSperre = await navigator.wakeLock.request('screen'); wachSperre.addEventListener('release', () => { wachSperre = null; }); } catch { } wachFrage = false; } else if (!soll && wachSperre) { const w = wachSperre; wachSperre = null; w.release().catch(() => { }); }
 }, 1500);
 

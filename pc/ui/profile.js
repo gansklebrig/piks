@@ -3,12 +3,12 @@
 const PROFIL_FILM = ['format', 'fuellen', 'balken', 'weich', 'ueber', 'fx', 'fxWo', 'kraft', 'filter', 'musikLaut', 'tonLaut', 'ausblenden', 'platz', 'angleich'];
 const PROFIL_AUTO = ['stil', 'sekunden', 'schnitte', 'abstand', 'zeitlupe', 'drop', 'momente', 'selbst', 'einstieg', 'ausklang'];
 /** Das setzt der Autoschnitt selbst; dadurch gilt ein Profil nicht als geändert */
-const PROFIL_LOSE = new Set(['ueber', 'fx', 'fxWo', 'kraft', 'imTakt']);
+const PROFIL_LOSE = new Set(['ueber', 'fx', 'fxWo', 'kraft', 'imTakt', 'hand', 'folge', 'stueckLaut', 'jede']);
 const profileDa = () => (D.profile || []).filter(p => !p.weg).sort((a, b) => a.name.localeCompare(b.name));
 const profilVon = id => id && profileDa().find(p => p.id === id) || null;
 const profilNeu = () => profilVon(einst('profilNeu', ''));
 const speicherWerte = f => ({ kante: einst(f === 5 ? 'kanteBreit' : 'kante', f === 5 ? 2560 : 1920), fps: einst('fps', 30), klein: einst('h265', false) });
-function profilSammeln(P, auto) { const nimm = (o, l) => Object.fromEntries(l.map(k => [k, o[k]])); const film = nimm(P, PROFIL_FILM); if (P.musik) film.imTakt = !!P.imTakt; const lied = D.nach.get(P.musik) || tonDing(P.musik); const a = nimm(auto, PROFIL_AUTO); if (lied) a.ganz = auto.sekunden >= Math.floor(lied.l / 1000); else delete a.sekunden;   // ohne Lied steht die Länge noch nicht fest
+function profilSammeln(P, auto) { const nimm = (o, l) => Object.fromEntries(l.map(k => [k, o[k]])); const film = nimm(P, PROFIL_FILM); film.hand = !!P.hand; { const l = P.l.map(k => [k.ueber >= 0 ? k.ueber : P.ueber, k.fx >= 0 ? k.fx : P.fx, P.imTakt ? k.schlaege : 0]); if (l.length > 1) film.folge = new Set(l.slice(1).map(String)).size === 1 ? l.slice(-1) : l.slice(0, 64); const laut = new Set(P.l.filter(k => !k.gleich).map(k => k.laut)); if (laut.size === 1) film.stueckLaut = [...laut][0]; } if (P.musik) film.imTakt = !!P.imTakt; const lied = D.nach.get(P.musik) || tonDing(P.musik); const a = nimm(auto, PROFIL_AUTO); a.jede = !!auto.jede; if (lied) a.ganz = auto.sekunden >= Math.floor(lied.l / 1000); else delete a.sekunden;   // ohne Lied steht die Länge noch nicht fest
   return { film, auto: a, sichern: speicherWerte(P.format) }; }
 function profilGeaendert(p, w) { for (const teil of ['film', 'auto', 'sichern']) for (const [k, v] of Object.entries(w[teil])) { if (PROFIL_LOSE.has(k) || !p[teil] || p[teil][k] === undefined || k === 'sekunden' && (p.auto.ganz && w.auto.ganz)) continue; const a = p[teil][k]; if (typeof v === 'number' ? Math.abs(a - v) > .001 : a !== v) return true; } return false; }
 function profilText(p) { const f = p.film || {}, a = p.auto || {}, s = p.sichern || {}; return [['16:9', '9:16', '1:1', '4:5', '4:3', '21:9'][f.format], ['ruhig', 'treibend', 'wild'][a.stil], a.ganz ? 'ganzes Lied' : a.sekunden && dauer(a.sekunden * 1000), f.filter > 0 && D.info.filter[f.filter], f.balken === 2 && !f.fuellen && 'Ränder als Collage', s.kante && (filmGroessen(f.format).find(x => x[0] === s.kante)?.[1] || ''), s.fps === 60 && '60 Bilder'].filter(Boolean).join(', '); }
@@ -19,6 +19,8 @@ function profilAuf(p, P, auto) {
   const lied = tonDing(P.musik); if (lied) auto.sekunden = p.auto?.ganz ? Math.ceil(lied.l / 1000) : Math.min(auto.sekunden, Math.ceil(lied.l / 1000));
   const s = p.sichern || {}; if (s.kante) merke(P.format === 5 ? 'kanteBreit' : 'kante', s.kante); if (s.fps) merke('fps', s.fps); if (typeof s.klein === 'boolean') merke('h265', s.klein); merke('balken', P.balken);
 }
+/** Übergang, Effekte, Länge im Takt und Lautstärke Stück für Stück; hat der Film mehr Stücke als das Profil, geht es dort von vorn los */
+function profilFolge(f, P, alles) { if (f.hand) { P.hand = true; for (const k of ['fxWo', 'kraft']) if (typeof f[k] === 'number') P[k] = f[k]; } const l = Array.isArray(f.folge) ? f.folge.filter(Array.isArray) : []; P.l.forEach((k, i) => { if (k.fest) return; if (l.length) { const x = l[i % l.length]; k.ueber = grenze(x[0] ?? -1, -1, 7); k.fx = grenze(x[1] ?? -1, -1, 15); if (alles && P.imTakt && !k.drop && x[2] >= 1 && x[2] <= 256) k.schlaege = x[2]; } if (alles && !k.gleich && typeof f.stueckLaut === 'number') k.laut = grenze(f.stueckLaut, 0, 2); }); }
 /** Hat das Profil besondere Übergänge oder Effekte? Hart und weich sind Grundwerte, dort entscheidet der Autoschnitt je Stück. */
 const profilEigen = f => f && ((f.ueber || 0) > 1 || (f.fx || 0) !== 0);
 async function profilSichern(eintrag) { const r = await versuch(() => api('profil', eintrag)); if (r) D.profile = r.profile; return r?.id; }

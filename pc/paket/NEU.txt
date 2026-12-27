@@ -1,5 +1,7 @@
-Ordner im Tresor
+Warteschlange für Filme, Ordner im Tresor
 
+- Profile merken sich jetzt auch Übergänge und Effekte je Stück, den Takt und die Lautstärke der Stücke, nicht nur die Grundwerte.
+- Mehrere Filme und Collagen nacheinander speichern: Was dazukommt, stellt sich hinten an. Währenddessen kannst du das nächste Projekt schneiden, auch mit Autoschnitt.
 - Ganze Ordner und Alben lassen sich mit einem Klick in den Tresor legen und wieder an ihren alten Platz zurückholen, samt Unterordnern.
 - Im Tresor gibt es eigene Ordner: anlegen, umbenennen, Dateien hineinlegen.
 - Das Fenster war bei vielen Ordnern oben abgeschnitten. Jetzt bleiben Überschrift und „Fertig“ stehen, dazu gibt es eine Suche, und Ausgeblendetes steht ganz oben.

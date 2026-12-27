@@ -19,7 +19,7 @@ fun main(a: Array<String>) {
     val anfang = System.currentTimeMillis(); var gab = false
     while (!d.schluss) { Thread.sleep(300); TresorPc.ruhe(); if (d.fenster.get() > 0) gab = true
         val weg = d.fenster.get() == 0 && System.currentTimeMillis() - d.letztes > 5000; if (weg && TresorPc.offen) TresorPc.zu()
-        if (!ohneFenster && weg && !Arbeit.laeuft && !Handy.uebertraegt && (gab || System.currentTimeMillis() - anfang > 90_000)) break }
+        if (!ohneFenster && weg && !Arbeit.laeuft && !Schlange.laeuft && !Handy.uebertraegt && (gab || System.currentTimeMillis() - anfang > 90_000)) break }
     Thread.sleep(200); TresorPc.zu(); Handy.halt(); Erkennen.sichern(); if (d.eingespielt) Fenster.zu() else if (Updater.bereit != null && Merk.hole("updateAn", true)) runCatching { Updater.installieren(false) }.onFailure { protokoll("Update einspielen", it) }
     d.halt(); merk.delete(); exitProcess(0)
 }

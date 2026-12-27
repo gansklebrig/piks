@@ -89,9 +89,20 @@ function arbeitZeigen(a) {
   else { arbeitEl?.remove(); arbeitEl = null; for (const [nr, f] of warten) if (nr <= a.nr) { warten.delete(nr); f(nr === a.nr ? a : { ...a, ergebnis: '', neu: [], fehler: '' }); } }
 }
 
+// ---------- Warteschlange ----------
+let schlangeEl = null, schlangeWar = null, schlangeAuf = false;
+/** Speichern stellt sich hinten an; man arbeitet inzwischen weiter */
+async function anstellen(was, daten) { const r = await versuch(() => api(was, daten)); if (r?.platz > 0) melde(r.platz === 1 ? 'Steht in der Warteschlange und kommt als Nächstes dran.' : `Steht in der Warteschlange auf Platz ${r.platz}.`); }
+function schlangeZeigen(s) {
+  if (!s) return; const neu = s.fertig.filter(f => schlangeWar && !schlangeWar.has(f.nr)); schlangeWar = new Set(s.fertig.map(f => f.nr)); for (const f of neu) ergebnis(f);
+  if (!s.l.length) { schlangeEl?.remove(); schlangeEl = null; return; } const j = s.l[0]; const k = s.l.map(x => x.nr).join();
+  if (!schlangeEl || schlangeEl.dataset.k !== k) { const el = h('div.arbeit', { data: { k } }, h('div.reihe', h('b.fuell', { style: 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, `„${j.titel}“ wird gespeichert`), knopf('Abbrechen', () => api('schlange/ab', { nr: j.nr }), { schmal: true })), h('div.klein.matt'), h('div.balken', h('i')), s.l.length > 1 && h('details.schlange', { open: schlangeAuf, ontoggle: e => { schlangeAuf = e.currentTarget.open; } }, h('summary.klein', `Danach noch ${s.l.length - 1}`), s.l.slice(1).map((x, i) => h('div.reihe', h('span.fuell', `${i + 1}. ${x.titel}`), h('button.i', { 'aria-label': `„${x.titel}“ aus der Warteschlange nehmen`, title: 'Aus der Warteschlange nehmen', onclick: () => api('schlange/ab', { nr: x.nr }) }, sym('zu')))))); if (schlangeEl) schlangeEl.replaceWith(el); else $('#unten').append(el); schlangeEl = el; }
+  $('.klein', schlangeEl).textContent = j.anteil >= 0 ? `${j.text}, ${Math.round(j.anteil * 100)} %` : j.text || 'Beginnt'; $('.balken', schlangeEl).classList.toggle('frei', j.anteil < 0); $('.balken i', schlangeEl).style.transform = j.anteil >= 0 ? `scaleX(${j.anteil})` : '';
+}
+
 // ---------- Dauerleitung ----------
 let stand = {}; const hoerer = [];
-function leitung() { const q = new EventSource(url('strom')); q.onmessage = e => { const alt = stand; stand = JSON.parse(e.data); arbeitZeigen(stand.arbeit); hoerer.forEach(f => f(stand, alt)); }; }
+function leitung() { const q = new EventSource(url('strom')); q.onmessage = e => { const alt = stand; stand = JSON.parse(e.data); arbeitZeigen(stand.arbeit); schlangeZeigen(stand.schlange); hoerer.forEach(f => f(stand, alt)); }; }
 
 // ---------- Regler ----------
 /** Schieber mit Zahl. Doppelklick = Grundwert, Mausrad = fein. [ziehen] bei jeder Bewegung, [fertig] wenn losgelassen. */

@@ -94,3 +94,4 @@ kbd { font: 13px Instrument; border: 1px solid #4a3f26; background: var(--hoch);
 .karten.abschnitte { display: block } .kartengitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; padding-bottom: 18px } .karten.abschnitte > details { margin-top: 10px }
 .faecher { display: flex; gap: 14px; overflow-x: auto; padding: 4px 20px 12px; flex: none } .faecher > div { width: 150px; flex: none } .faecher .karte:not(span) { width: 100% }
 .kopf > .suche { flex-shrink: 1; min-width: 130px }
+.schlange > summary { font: 14px "Instrument Sans", sans-serif; padding: 8px 0 2px; color: var(--matt) } .schlange { max-height: 24vh; overflow-y: auto; border-top: 1px solid var(--linie); padding-top: 8px } .schlange .fuell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

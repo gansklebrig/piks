@@ -266,7 +266,7 @@ object Umkehr {
     fun weg(id: String) { ordner.listFiles()?.forEach { if (it.name.startsWith(id)) it.delete() } }
     /** Fehlt der Zwischenfilm (neuer PC, aufgeräumt), wird er neu gerechnet */
     fun sicherstellen(p: Plan, melde: (String, Float) -> Unit, ab: () -> Boolean) { for (k in p.l.map { it.d }.distinctBy { it.id }) if (k.id.startsWith("u:")) { if (!k.datei.exists()) { val (art, von, bis) = teile(k.id)!!; machen(Bestand.nach[herkunft(k.id)]!!, von, bis, art.toInt(), melde, ab) } else k.datei.setLastModified(System.currentTimeMillis()) } }
-    fun machen(o: Ding, von: Long, bis: Long, art: Int, melde: (String, Float) -> Unit, ab: () -> Boolean): Ding {
+    @Synchronized fun machen(o: Ding, von: Long, bis: Long, art: Int, melde: (String, Float) -> Unit, ab: () -> Boolean): Ding {
         if (bis - von > 60_000) throw Grund("Rückwärts geht für höchstens eine Minute. Kürze das Stück zuerst."); val id = "u:$art:$von:$bis:${o.id}"; val f = datei(o, id); if (f.exists()) return ding(id)!!
         val (w, h) = masse(o); val s = Spur.von(o); val fps = min(60.0, s.fps); val roh = w * h * 3 / 2; val t = File(ordner, f.name + ".teil.mp4"); val log = File.createTempFile("ffm", ".txt", Orte.temp)
         // In kurzen Häppchen umdrehen, damit nie die ganze Aufnahme im Speicher liegt
