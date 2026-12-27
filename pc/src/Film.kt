@@ -25,6 +25,7 @@ class Stueck(val d: Ding) {
     /** bei Videos Ende in der Aufnahme, bei Bildern die Standzeit (ms) */
     var bis = if (d.art == VIDEO) maxOf(200L, d.dauer) else 3500L
     var tempo = 1f; var rampe = 0; var schlaege = 4; var ueber = -1; var fx = -1; var laut = 1f; var drop = false; var fest = false
+    /** zeigt das Video, von dem der Ton kommt, genau an der Stelle, die gerade zu hören ist; siehe [Plan.zumTon] */ var gleich = false
     var text = ""; var textLage = 2
     var zoom = 1f; var zx = 0f; var zy = 0f; var fahrt = 0
 
@@ -36,7 +37,7 @@ class Stueck(val d: Ding) {
     fun mittel(n: Int) = rampe(n)?.mittel ?: tempo.toDouble()
     val frei get() = if (video) ((bis - von) / mittel(0)).toLong() else bis
 
-    fun json(): Map<String, Any?> = mapOf("id" to d.id, "von" to von, "bis" to bis, "tempo" to tempo, "rampe" to rampe, "schlaege" to schlaege, "ueber" to ueber, "fx" to fx, "laut" to laut, "drop" to drop, "fest" to fest,
+    fun json(): Map<String, Any?> = mapOf("id" to d.id, "von" to von, "bis" to bis, "tempo" to tempo, "rampe" to rampe, "schlaege" to schlaege, "ueber" to ueber, "fx" to fx, "laut" to laut, "drop" to drop, "fest" to fest, "gleich" to gleich,
         "text" to text, "textLage" to textLage, "zoom" to zoom, "zx" to zx, "zy" to zy, "fahrt" to fahrt)
     fun kopie() = Stueck(d).also { it.nimm(J(json())) }
     private fun nimm(j: J) {
@@ -44,7 +45,7 @@ class Stueck(val d: Ding) {
         bis = j.l("bis", bis).let { b -> if (video) b.coerceIn(von + 100, maxOf(von + 100, d.dauer)) else b.coerceIn(200, 600_000) }
         tempo = j.f("tempo", 1f).coerceIn(.25f, 4f); rampe = j.i("rampe").coerceIn(0, 3); schlaege = j.i("schlaege", 4).coerceIn(1, 256)
         ueber = j.i("ueber", -1).coerceIn(-1, 7); fx = j.i("fx", -1).coerceIn(-1, 15); laut = j.f("laut", 1f).coerceIn(0f, 2f)
-        drop = j.b("drop"); fest = j.b("fest"); text = j.s("text").take(200); textLage = j.i("textLage", 2).coerceIn(0, 2)
+        drop = j.b("drop"); fest = j.b("fest"); gleich = j.b("gleich") && video; text = j.s("text").take(200); textLage = j.i("textLage", 2).coerceIn(0, 2)
         zoom = j.f("zoom", 1f).coerceIn(1f, 4f); zx = j.f("zx").coerceIn(-1f, 1f); zy = j.f("zy").coerceIn(-1f, 1f); fahrt = j.i("fahrt").coerceIn(0, 4)
     }
     companion object {
@@ -86,9 +87,15 @@ class Plan {
         else l.forEachIndexed { i, k -> g[i + 1] = g[i] + k.frei * 1000 }
         return g
     }
+    /** Das Video, dessen Ton unter dem ganzen Film liegt */
+    val tonvideo get() = musik?.takeIf { it.art == VIDEO }
+    /** Läuft dieses Stück genau zum Ton? Dann bestimmt der Platz im Film die Stelle, nicht [Stueck.von]. */
+    fun zumTon(k: Stueck) = k.gleich && k.normal && k.d.id == musik?.id
     /** Welcher Teil der Aufnahme (ms) läuft? Reicht es hinten nicht, rückt der Anfang nach vorn. */
     fun quelle(i: Int, g: LongArray): Pair<Long, Long> {
-        val k = l[i]; if (!getaktet || !k.video) return k.von to k.bis
+        val k = l[i]
+        if (zumTon(k)) { val n = (g[i + 1] - g[i]) / 1000; val a = ((musikAbUs + g[i]) / 1000).coerceIn(0, maxOf(0, k.d.dauer - n)); return a to minOf(k.d.dauer, a + n) }
+        if (!getaktet || !k.video) return k.von to k.bis
         val n = ((g[i + 1] - g[i]) / 1000 * k.mittel(k.schlaege)).toLong(); val a = if (k.von + n > k.d.dauer) maxOf(0, k.d.dauer - n) else k.von; return a to minOf(k.d.dauer, a + n)
     }
     fun ueberVon(i: Int) = if (i <= 0 || i >= l.size) Wirkung.HART else if (l[i].ueber >= 0) l[i].ueber else ueber
@@ -246,7 +253,7 @@ object Lied {
         val p = Ff.start("-i", d.datei.path, "-vn", "-sn", "-map", "0:a:0", "-ac", "1", "-ar", Takt.RATE.toString(), "-f", "f32le", "-"); p.outputStream.close()
         // Gleich in Zahlen umwandeln: Ein langes Set stünde sonst doppelt im Speicher
         var f = FloatArray((d.dauer / 1000 + 3).toInt() * Takt.RATE); var n = 0; val b = ByteArray(1 shl 16); val z = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
-        p.inputStream.use { e -> while (true) { val m = e.readNBytes(b, 0, b.size) / 4; if (m == 0) break; if (n + m > f.size) f = f.copyOf(n + m + f.size / 4); z.asFloatBuffer().get(f, n, m); n += m } }; if (n < 2000) throw Grund("Dieses Lied lässt sich nicht lesen."); if (n != f.size) f = f.copyOf(n)
+        p.inputStream.use { e -> while (true) { val m = e.readNBytes(b, 0, b.size) / 4; if (m == 0) break; if (n + m > f.size) f = f.copyOf(n + m + f.size / 4); z.asFloatBuffer().get(f, n, m); n += m } }; if (n < 2000) throw Grund(if (d.art == VIDEO) "In diesem Video ist kein Ton." else "Dieses Lied lässt sich nicht lesen."); if (n != f.size) f = f.copyOf(n)
         val h = Takt.huelle(f); val t = Takt.finden(h); return Gehoert(h, t, if (t != null) Takt.drops(h, t) else emptyList())
     }
     /** Wellenform für die Anzeige, 0..1 */
@@ -279,8 +286,8 @@ object Farbmittel {
 object Auto {
     private class Fest(val k: Stueck, val von: Double, val lang: Double, val schlag: Int)
     /** Baut den Film [p] neu aus [quellen]. Gesperrte Stücke bleiben an ihrem Platz. */
-    fun schneiden(p: Plan, quellen: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mitDrop: Boolean, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean, ausklang: Boolean, melde: (String, Float) -> Unit, ab: () -> Boolean) {
-        val mu = p.musik ?: throw Grund("Wähle zuerst ein Lied."); if (quellen.isEmpty()) throw Grund("Es sind keine Videos oder Bilder da.")
+    fun schneiden(p: Plan, alle: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mitDrop: Boolean, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean, ausklang: Boolean, melde: (String, Float) -> Unit, ab: () -> Boolean, /** Kommt der Ton aus einem Video: 0 = es ist nicht zu sehen, 1 = ab und zu, 2 = jedes zweite Stück */ selbst: Int = 0) {
+        val mu = p.musik ?: throw Grund("Wähle zuerst ein Lied."); val quellen = alle.filter { it.id != mu.id }; if (quellen.isEmpty() && mu.art == VIDEO) throw Grund("Der Ton kommt schon aus diesem Video. Nimm noch andere Videos oder Bilder dazu, die Piks darüberlegen kann."); if (quellen.isEmpty()) throw Grund("Es sind keine Videos oder Bilder da.")
         melde("Piks hört sich das Lied an", -1f); val h = Lied.hoeren(mu); val q = Auge.quellen(quellen, momente, melde, ab); melde("Der Schnitt entsteht", -1f)
         // Was in gesperrten Stücken schon zu sehen ist, soll nicht noch einmal kommen
         val altG = p.grenzen(); val belegt = p.l.indices.filter { p.l[it].fest && p.l[it].video }.mapNotNull { i -> val n = quellen.indexOfFirst { it.id == p.l[i].d.id }; if (n < 0) null else p.quelle(i, altG).let { longArrayOf(n.toLong(), it.first, it.second) } }
@@ -294,6 +301,10 @@ object Auto {
             k.von = s.von; k.bis = if (k.video) maxOf(s.bis, s.von + 100) else maxOf(200, s.bis); k.schlaege = maxOf(1, s.platz.schlaege); k.ueber = s.platz.ueber; k.fx = s.platz.fx
             if (k.video) { k.rampe = s.platz.rampe; k.tempo = s.platz.tempo }
             k.drop = s.platz.drop; k.laut = laut[k.d.id] ?: 1f } }
+            .mapIndexed { i, k -> val s = r.teile[i].platz
+                // Das Tonvideo dazwischen, genau an der Stelle, die gerade klingt: so passen Bild und Ton immer zusammen
+                if (mu.art != VIDEO || selbst == 0 || s.moment || i % (if (selbst == 2) 2 else 4) != 0) k
+                else Stueck(mu).also { n -> val lang = Math.round(s.lang * 1000); n.gleich = true; n.von = Math.round(s.von * 1000).coerceIn(0, maxOf(0, mu.dauer - lang)); n.bis = n.von + maxOf(100, lang); n.schlaege = k.schlaege; n.ueber = k.ueber; n.fx = k.fx; n.drop = k.drop; n.laut = 0f } }
         p.takt = h.takt; p.imTakt = h.takt != null; p.dBpm = 0f; p.dMs = 0f; p.musikAb = Math.round(r.start * 1000); p.drop = if (r.drop >= 0) r.drop * 1000 else -1.0; p.ueber = Wirkung.HART; p.fx = 0
         p.fxWo = if (stil == AutoSchnitt.WILD) Wirkung.JE_SCHLAG else Wirkung.JE_TAKT; p.kraft = if (stil == AutoSchnitt.WILD) .7f else .5f; p.quellen = quellen.map { it.id }; p.l.clear()
         if (fest.isEmpty()) { p.l += neu; return }

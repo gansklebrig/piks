@@ -1,14 +1,14 @@
 'use strict';
 // Einstellungsprofile für Filme: merken, laden, für neue Filme voreinstellen. Dieselben Schlüssel wie am Handy (Profil.kt), beide gleichen sie ab.
 const PROFIL_FILM = ['format', 'fuellen', 'balken', 'weich', 'ueber', 'fx', 'fxWo', 'kraft', 'filter', 'musikLaut', 'tonLaut', 'ausblenden', 'platz', 'angleich'];
-const PROFIL_AUTO = ['stil', 'sekunden', 'schnitte', 'zeitlupe', 'drop', 'momente', 'einstieg', 'ausklang'];
+const PROFIL_AUTO = ['stil', 'sekunden', 'schnitte', 'zeitlupe', 'drop', 'momente', 'selbst', 'einstieg', 'ausklang'];
 /** Das setzt der Autoschnitt selbst; dadurch gilt ein Profil nicht als geändert */
 const PROFIL_LOSE = new Set(['ueber', 'fx', 'fxWo', 'kraft', 'imTakt']);
 const profileDa = () => (D.profile || []).filter(p => !p.weg).sort((a, b) => a.name.localeCompare(b.name));
 const profilVon = id => id && profileDa().find(p => p.id === id) || null;
 const profilNeu = () => profilVon(einst('profilNeu', ''));
 const speicherWerte = f => ({ kante: einst(f === 5 ? 'kanteBreit' : 'kante', f === 5 ? 2560 : 1920), fps: einst('fps', 30), klein: einst('h265', false) });
-function profilSammeln(P, auto) { const nimm = (o, l) => Object.fromEntries(l.map(k => [k, o[k]])); const film = nimm(P, PROFIL_FILM); if (P.musik) film.imTakt = !!P.imTakt; const lied = D.nach.get(P.musik) || D.lieder.find(d => d.id === P.musik); const a = nimm(auto, PROFIL_AUTO); if (lied) a.ganz = auto.sekunden >= Math.floor(lied.l / 1000); else delete a.sekunden;   // ohne Lied steht die Länge noch nicht fest
+function profilSammeln(P, auto) { const nimm = (o, l) => Object.fromEntries(l.map(k => [k, o[k]])); const film = nimm(P, PROFIL_FILM); if (P.musik) film.imTakt = !!P.imTakt; const lied = D.nach.get(P.musik) || tonDing(P.musik); const a = nimm(auto, PROFIL_AUTO); if (lied) a.ganz = auto.sekunden >= Math.floor(lied.l / 1000); else delete a.sekunden;   // ohne Lied steht die Länge noch nicht fest
   return { film, auto: a, sichern: speicherWerte(P.format) }; }
 function profilGeaendert(p, w) { for (const teil of ['film', 'auto', 'sichern']) for (const [k, v] of Object.entries(w[teil])) { if (PROFIL_LOSE.has(k) || !p[teil] || p[teil][k] === undefined || k === 'sekunden' && (p.auto.ganz && w.auto.ganz)) continue; const a = p[teil][k]; if (typeof v === 'number' ? Math.abs(a - v) > .001 : a !== v) return true; } return false; }
 function profilText(p) { const f = p.film || {}, a = p.auto || {}, s = p.sichern || {}; return [['16:9', '9:16', '1:1', '4:5', '4:3', '21:9'][f.format], ['ruhig', 'treibend', 'wild'][a.stil], a.ganz ? 'ganzes Lied' : a.sekunden && dauer(a.sekunden * 1000), f.filter > 0 && D.info.filter[f.filter], f.balken === 2 && !f.fuellen && 'Ränder als Collage', s.kante && (filmGroessen(f.format).find(x => x[0] === s.kante)?.[1] || ''), s.fps === 60 && '60 Bilder'].filter(Boolean).join(', '); }
@@ -16,7 +16,7 @@ function profilText(p) { const f = p.film || {}, a = p.auto || {}, s = p.sichern
 function profilAuf(p, P, auto) {
   const f = p.film || {}; for (const k of PROFIL_FILM) if (typeof f[k] === typeof P[k]) P[k] = f[k]; for (const k of PROFIL_AUTO) if (p.auto && typeof p.auto[k] === typeof auto[k]) auto[k] = p.auto[k]; P.profil = p.id;
   if (profilEigen(f)) P.l.forEach(k => { k.ueber = k.fx = -1; });
-  const lied = D.lieder.find(d => d.id === P.musik); if (lied) auto.sekunden = p.auto?.ganz ? Math.ceil(lied.l / 1000) : Math.min(auto.sekunden, Math.ceil(lied.l / 1000));
+  const lied = tonDing(P.musik); if (lied) auto.sekunden = p.auto?.ganz ? Math.ceil(lied.l / 1000) : Math.min(auto.sekunden, Math.ceil(lied.l / 1000));
   const s = p.sichern || {}; if (s.kante) merke(P.format === 5 ? 'kanteBreit' : 'kante', s.kante); if (s.fps) merke('fps', s.fps); if (typeof s.klein === 'boolean') merke('h265', s.klein); merke('balken', P.balken);
 }
 /** Hat das Profil besondere Übergänge oder Effekte? Hart und weich sind Grundwerte, dort entscheidet der Autoschnitt je Stück. */

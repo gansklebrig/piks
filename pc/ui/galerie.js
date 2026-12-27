@@ -7,7 +7,7 @@ let bestandFassung = -1;
 async function bestandLaden() {
   const b = await api('bestand'); bestandFassung = b.fassung; const nach = new Map();
   D.alle = b.l.map(z => { const d = { id: z[0], a: z[1], n: z[2], o: b.ordner[z[3]], d: z[4], b: z[5], h: z[6], l: z[7], g: z[8], f: z[9] === 1, z: z[10] }; const t = new Date(d.d); d.m = t.getFullYear() * 12 + t.getMonth(); nach.set(d.id, d); return d; });
-  D.nach = nach; D.lieder = b.lieder.map(z => ({ id: z[0], n: z[1], l: z[2], f: z[3] === 1, o: z[4] }));
+  D.nach = nach; D.lieder = b.lieder.map(z => ({ id: z[0], n: z[1], l: z[2], f: z[3] === 1, o: z[4], t: z[5] }));
 }
 const ordnerName = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
 

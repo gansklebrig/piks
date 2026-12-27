@@ -114,7 +114,7 @@ object FilmBau {
     /** Ton als WAV, auf den Abtastwert genau gemischt: Musik, dazu jedes Stück in seiner Lautstärke; weich begrenzt statt abgeschnitten */
     fun ton(p: Plan, g: LongArray, ziel: File, ab: () -> Boolean): Boolean {
         fun st(us: Long): Long { return us * TON / 1_000_000 }
-        val n = st(g.last()); val hoerbar = p.l.map { it.video && it.normal && it.laut * p.tonLaut > .005f && Spur.von(it.d).ton }; val orig = hoerbar.any { it }; val mu = p.musik?.takeIf { p.musikLaut > .005f }
+        val n = st(g.last()); val hoerbar = p.l.map { it.video && it.normal && !p.zumTon(it) && it.laut * p.tonLaut > .005f && Spur.von(it.d).ton }; val orig = hoerbar.any { it }; val mu = p.musik?.takeIf { p.musikLaut > .005f }
         if (!orig && mu == null) return false
         val fa = File.createTempFile("orig", ".pcm", Orte.temp); val fb = File.createTempFile("musik", ".pcm", Orte.temp); val laut = FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }; val grenze = LongArray(p.l.size + 1) { st(g[it]) }
         try {
