@@ -941,6 +941,13 @@ def main():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
         if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
+    def json_profil():
+        """So steht es gespeichert, zum Nachlesen im Bericht"""
+        import html, json
+        run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); t = subprocess.run(["adb", "shell", f"cat /data/data/{PKG}/shared_prefs/einstellungen.xml"], capture_output=True, text=True, timeout=60).stdout; run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        m = re.search(r'name="profile">(.*?)</string>', t, re.S); l = json.loads(html.unescape(m.group(1))) if m else []; f = next((p for p in l if p.get("name") == "Feuer"), None)
+        if not f or f["film"]["format"] != 5 or f["film"]["balken"] != 2 or not f["auto"]["ganz"] or not f["auto"]["ausklang"]: raise RuntimeError(f"Profil falsch gespeichert: {l}")
+        return json.dumps(f, ensure_ascii=False)[:600]
     def profil_speichern(name):
         runter("Profil"); tipp("Profil"); time.sleep(1); foto("profil_blatt"); tipp("Jetzige Einstellungen speichern"); time.sleep(1); adb("input text " + name); time.sleep(.6); foto("profil_name"); tipp("Speichern", True); braucht(f"Profil „{name}“ gespeichert", 10)
     @schritt("Autoschnitt mit Profil: speichern, für neue Filme, ganzes Lied, UWQHD")
@@ -954,13 +961,6 @@ def main():
         videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("1080 Bildpunkte"); zurueck(); time.sleep(.6)
         runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); tipp("Profil löschen"); braucht("Profil gelöscht", 6); time.sleep(2.5); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
         videos_waehlen(2); runter("Profil"); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1); return f"{wort}; {j}"
-    def json_profil():
-        """So steht es gespeichert, zum Nachlesen im Bericht"""
-        import html, json
-        run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); t = subprocess.run(["adb", "shell", f"cat /data/data/{PKG}/shared_prefs/einstellungen.xml"], capture_output=True, text=True, timeout=60).stdout; run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
-        m = re.search(r'name="profile">(.*?)</string>', t, re.S); l = json.loads(html.unescape(m.group(1))) if m else []; f = next((p for p in l if p.get("name") == "Feuer"), None)
-        if not f or f["film"]["format"] != 5 or f["film"]["balken"] != 2 or not f["auto"]["ganz"] or not f["auto"]["ausklang"]: raise RuntimeError(f"Profil falsch gespeichert: {l}")
-        return json.dumps(f, ensure_ascii=False)[:600]
     @schritt("PC: koppeln, abgleichen, hin und her senden")
     def _():
         """Gegen das echte PC-Programm (Zweig pc), verbunden über „adb forward“ statt WLAN"""
