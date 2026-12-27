@@ -1035,7 +1035,7 @@ def main():
             time.sleep(20)
         adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal={jetzt}:0'$n /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
         def videos():
-            neu(); tipp("Personen", True); time.sleep(2); runter("Videos"); k = finde("Videos", True); tippen(k[2]); time.sleep(2); foto("sicht_videos"); return {re.sub(r"^Video \d+, ", "", x[1]) for x in knoten() if x[1].startswith("Video ")}
+            neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Videos"); k = finde("Videos", True); tippen(k[2]); time.sleep(2); foto("sicht_videos"); return {re.sub(r"^Video \d+, ", "", x[1]) for x in knoten() if x[1].startswith("Video ")}
         run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=3 -c:v libx264 -pix_fmt yuv420p -metadata creation_time={vor(2)} /tmp/ausfilm.mp4; adb push /tmp/ausfilm.mp4 /sdcard/Pictures/Ausblick/ausfilm.mp4"); scan()
         try:
             soll(True, "vorher"); foto("sicht_vorher"); filme = videos(); neu()
