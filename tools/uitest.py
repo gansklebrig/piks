@@ -951,8 +951,12 @@ def main():
         def erstes(): neu(); k = finde("Bild 1,"); return (k[1] or k[0]) if k else ""
         def soll(da_, wann):
             e = erstes()
-            if ("2031" in e) != da_: raise RuntimeError(f"{wann}: erstes Bild ist „{e}“")
-        adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2031:01:0'$n' 12:00:00' /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
+            if (marke in e) != da_: raise RuntimeError(f"{wann}: erstes Bild ist „{e}“")
+        while True:   # eigene Minute, damit die drei Bilder am Datum zu erkennen sind
+            jetzt = adb("'date \"+%Y:%m:%d %H:%M\"'").strip(); marke = jetzt[-5:]
+            if marke not in erstes(): break
+            time.sleep(20)
+        adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal={jetzt}:0'$n' /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
         try:
             soll(True, "vorher"); foto("sicht_vorher")
             tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); halte("Ordner Ausblick", "Titelbild wählen"); foto("sicht_halten"); run("adb logcat -c"); tipp("Nicht in der Galerie zeigen"); gemeldet("„Ausblick“ erscheint nicht mehr"); time.sleep(1); braucht("Ordner Ausblick"); foto("sicht_ordner")
