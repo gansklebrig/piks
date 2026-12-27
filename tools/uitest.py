@@ -223,12 +223,13 @@ def lied_an(name):
 def weiter():
     """den zuletzt bearbeiteten Film aus den Entwürfen wieder öffnen"""
     neu(); tipp("Alben", True); time.sleep(1.5); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); k = next(k for k in knoten() if k[0].startswith("Film vom")); tippen(k[2]); time.sleep(3)
-def bilder(n, was="Bild"):
+def bilder(n, was="Bild", rollen=4):
     """tippt im Raster die ersten n Bilder an, egal an welcher Stelle sie stehen"""
     l = []
     for k in knoten():
         w = k[1] or k[0]
         if re.match(was + r" \d+, ", w) and w not in [x[0] for x in l]: l.append((w, k[2]))
+    if len(l) < n and rollen > 0: wisch(.5, .7, .5, .35, 400); return bilder(n, was, rollen - 1)   # oben stehen noch Videos aus früheren Schritten
     if len(l) < n: raise RuntimeError(f"nur {len(l)} {was} im Raster")
     for _, b in l[:n]: tippen(b); time.sleep(.4)
 def schieben(was, anteil):
@@ -880,6 +881,9 @@ def main():
             if not da("Menü", 2): tipp("Ordner Jahr"); time.sleep(2)
             tipp("Menü", True); time.sleep(.6); foto("jahr_menue"); tipp("Film daraus machen"); time.sleep(1); foto("jahr_blatt"); braucht("2 Videos und 108 Bilder"); tipp("Autoschnitt", True); time.sleep(4); erlauben(); time.sleep(1.5); lied_an("Jahreslied"); braucht("Beginnt sofort", 90); foto("jahr_auto"); braucht("das ganze Lied"); runter("Jede Aufnahme zeigen"); braucht("Alle 110 mindestens einmal"); run("adb logcat -c"); tipp("Los", True); braucht("Andere Version", 400); foto("jahr_fertig"); t = finde("Aufnahmen sind drin"); w = (t[0] or t[1]) if t else "?"
             if "Alle 110 Aufnahmen" not in w: raise RuntimeError("nicht alle Aufnahmen im Film: " + w)
+            time.sleep(12); runter("Autoschnitt"); tipp("Autoschnitt"); time.sleep(1.5); runter("Jede Aufnahme zeigen"); tipp("Jede Aufnahme zeigen", True); schieben("Abstand der Schnitte", 1); foto("jahr_selten"); braucht("12-mal so lang"); run("adb logcat -c"); tipp("Los", True); time.sleep(3); braucht("Andere Version", 300); foto("jahr_selten_fertig"); n = re.search(r"Autoschnitt (\d+) St", run("adb logcat -d -s piks:I", 30)); n = int(n.group(1)) if n else 999
+            if n > 12: raise RuntimeError(f"schneidet immer noch zu oft: {n} Stücke")
+            w += f" Seltenste Einstellung: {n} Stücke."
             time.sleep(12); tipp("Film-Vorschau, antippen"); time.sleep(6); foto("jahr_laeuft"); return w if lebt() else "?"
         finally: adb(f"'rm -rf {O} /sdcard/Music/Jahreslied.mp3'"); scan(); neu()
     @schritt("Autoschnitt auf den Ton eines Videos")

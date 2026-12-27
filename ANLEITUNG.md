@@ -74,7 +74,9 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 - **Nicht in der Galerie:** Ordner oder Album gedrückt halten, dann „Nicht in der Galerie zeigen“. Die Bilder bleiben dann für sich, wie im Tresor, nur ohne Passwort: Zu finden sind sie ausschließlich dort, nicht in Galerie, Suche, Personen, Dingen, Orten, Videos, Favoriten oder im Rückblick. Ist es ein Album, fehlen sie auch in ihrem Ordner. Für einen Film: im Album das Menü, dann „Film daraus machen“. Alle Ordner und Alben mit Schaltern: in der Galerie oben rechts Menü, dann „Was hier erscheint“.
 - **Auswahl aus Versehen aufgehoben?** „Rückgängig“ in der Meldung unten holt alle Bilder wieder zurück.
 - **Suchen und sortieren:** Die Zeile oben findet Alben, Ordner und Unterordner nach Namen. Neben „Ordner“ steht die Reihenfolge, antippen wechselt: Größte, Neueste, Name. Ordner mit Musik haben unten einen eigenen Abschnitt, damit Plattenhüllen nicht stören.
-- **Film aus einem ganzen Album oder Ordner:** gedrückt halten oder im geöffneten Album das Menü, dann „Film daraus machen“. Der Autoschnitt sieht sich bis zu 1000 Aufnahmen an; „Jede Aufnahme zeigen“ bringt alle mindestens einmal in den Film, wenn das Lied lang genug ist. Ein Film hat höchstens 500 Stücke.
+- **Film aus einem ganzen Album oder Ordner:** gedrückt halten oder im geöffneten Album das Menü, dann „Film daraus machen“. Der Autoschnitt sieht sich bis zu 1000 Aufnahmen an; „Jede Aufnahme zeigen“ bringt alle mindestens einmal in den Film, wenn das Lied lang genug ist.
+- **Seltener oder öfter schneiden:** Der Regler „Schnitte“ im Autoschnitt macht die Stücke halb bis zwölfmal so lang wie üblich. „Jede Aufnahme zeigen“ geht vor: Dann gibt es mindestens so viele Stücke wie Aufnahmen. Von Hand geht es im Reiter „Takt“ bis 16 Takte.
+- Ein Film hat höchstens 500 Stücke.
 
 ## Suchen
 Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen. **Personen benennen** zeigt alle ohne Namen nacheinander: Namen eintippen oder antippen, weiter. Gibt es den Namen schon, fragt Piks vor dem Zusammenlegen nach.
