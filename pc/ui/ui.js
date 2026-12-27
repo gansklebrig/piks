@@ -64,7 +64,7 @@ function blatt(titel, inhalt, knoepfe = [], { breit, bereit } = {}) { meldungEl?
     const b = h('div.blatt' + (breit ? '.breit' : ''), { role: 'dialog', 'aria-modal': 'true', 'aria-label': titel }, titel && h('h2', titel), typeof inhalt === 'string' ? h('p', inhalt) : typeof inhalt === 'function' ? inhalt(zu) : inhalt, knoepfe.length > 0 && reihe);
     const el = h('div.schleier', { onpointerdown: e => { if (e.target === el) zu(null); } }, b); const gold = () => $('.k.gold', reihe);
     s = schicht(el, e => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA' && gold()) { gold().click(); return true; } if (e.key === 'Tab') { const l = [...b.querySelectorAll('button:not(:disabled), input, select, textarea')].filter(x => x.offsetParent); const i = l.indexOf(document.activeElement); const n = l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]; if (n) n.focus(); return true; } return false; }, () => zu(null));
-    (b.querySelector('input:not([type=range])') || gold() || b.querySelector('button') || b).focus(); if (bereit) bereit(b, zu);
+    (b.querySelector('input:not([type=range])') || gold() || b.querySelector('button') || b).focus({ preventScroll: true }); b.scrollTop = 0; if (bereit) bereit(b, zu);
   });
 }
 const frage = (titel, text, ja, nein = 'Abbrechen') => blatt(titel, text, [{ text: nein, wert: false }, { text: ja, gold: true }]).then(v => v === true);

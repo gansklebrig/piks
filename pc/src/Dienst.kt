@@ -64,6 +64,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
     }
     private fun oberflaeche(n: String) = File(Orte.programm, "ui/$n").takeIf { it.exists() } ?: File(Orte.programm, n)
     private fun ding(q: Map<String, String>) = Bestand.ding(q["id"] ?: "") ?: throw Grund("Diese Datei gibt es nicht mehr.")
+    @Volatile private var tresorZiel: java.io.File? = null   // nur ein Ordner, den der Nutzer selbst gewählt hat
     private fun nah(d: Ding): Ding { if (d.fern) throw Grund("Diese Datei liegt nur in OneDrive."); return d }
     private fun mime(f: File) = when (f.extension.lowercase()) { "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"; "gif" -> "image/gif"; "webp" -> "image/webp"; "bmp" -> "image/bmp"; "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "mp4", "m4v", "mov", "3gp" -> "video/mp4"; "mp3" -> "audio/mpeg"; "wav" -> "audio/wav"; else -> "application/octet-stream" }
 
@@ -201,7 +202,8 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "tresor/sicherungen" -> return (TresorPc.sicherungen() + listOfNotNull(gewaehlt)).distinct().map { TresorPc.beschreiben(it) }
             "tresor/waehlen" -> { val f = Fenster.ordnerWahl("Wo liegt die Sicherung des Tresors?") ?: return mapOf("ok" to false); val z = if (TresorPc.istSicherung(f)) f else f.listFiles { x -> x.isDirectory }?.firstOrNull { TresorPc.istSicherung(it) } ?: throw Grund("In diesem Ordner liegt keine Sicherung des Tresors."); gewaehlt = z; return TresorPc.beschreiben(z) }
             "tresor/hinein" -> { val l = dinge(j); if (!TresorPc.offen) throw Grund("Der Tresor ist zu."); return arbeit("In den Tresor legen") { m, ab -> TresorPc.hinein(l, m, ab) } }
-            "tresor/heraus" -> { val l = ids(j); val z = Fenster.ordnerWahl("Wohin sollen die Dateien?") ?: return mapOf("nr" to 0); return arbeit("Aus dem Tresor holen") { m, ab -> val n = TresorPc.heraus(l, z, m, ab); Arbeit.neu = n.map { it.id }; "${n.size} von ${l.size} Dateien liegen jetzt in „${z.name}“." } }
+            "tresor/ziel" -> { val z = Fenster.ordnerWahl("Wohin sollen die Dateien?") ?: return mapOf("ziel" to null); tresorZiel = z; return mapOf("ziel" to z.path, "online" to TresorPc.inOneDrive(z)) }
+            "tresor/heraus" -> { val l = ids(j); val z = tresorZiel?.takeIf { it.path == j.s("ziel") } ?: throw Grund("Wähle zuerst einen Ordner."); return arbeit("Aus dem Tresor holen") { m, ab -> val n = TresorPc.heraus(l, z, m, ab); Arbeit.neu = n.map { it.id }; "${n.size} von ${l.size} Dateien liegen jetzt in „${z.name}“." } }
             "tresor/loeschen" -> { TresorPc.loeschen(ids(j)); return null }
 
             // ---------- Update ----------

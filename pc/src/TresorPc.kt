@@ -40,7 +40,10 @@ object TresorPc {
     fun neuesPasswort(alt: CharArray, neu: CharArray) { if (fremd) throw Grund("Das geht nur beim eigenen Tresor."); if (neu.size < 6) throw Grund("Nimm mindestens 6 Zeichen."); val h = Safe.Huelle.lies(schluessel.readText()); warteZeit().let { if (it > 0) throw Grund("Zu viele Versuche. Bitte kurz warten.") }; val s = Safe.auspacken(h, alt) ?: throw Grund("Das bisherige Passwort stimmt nicht."); val n = Safe.einpacken(s, neu, h.kennung); if (Safe.auspacken(n, neu)?.contentEquals(s) != true) throw Grund("Das neue Passwort ließ sich nicht setzen."); huelleSchreiben(n) }
 
     // ---------- Sicherungen des Handys im OneDrive-Ordner ----------
-    fun sicherungen(): List<File> { val o = listOf("OneDrive", "OneDriveConsumer", "OneDriveCommercial").mapNotNull { System.getenv(it) }.map { File(it) }.distinct() + listOfNotNull(System.getProperty("piks.onedrive")?.let { File(it) }); val aus = LinkedHashSet<File>()
+    private fun oben() = listOf("OneDrive", "OneDriveConsumer", "OneDriveCommercial").mapNotNull { System.getenv(it) }.filter { it.isNotBlank() }.map { File(it) }.distinct() + listOfNotNull(System.getProperty("piks.onedrive")?.let { File(it) })
+    /** Was dort liegt, lädt Windows von selbst hoch */
+    fun inOneDrive(f: File) = oben().any { val o = it.canonicalFile; val z = f.canonicalFile; z == o || z.startsWith(o) }
+    fun sicherungen(): List<File> { val o = oben(); val aus = LinkedHashSet<File>()
         for (r in o) for (apps in listOf("Apps", "Anwendungen", "Applications")) File(r, apps).listFiles { f -> f.isDirectory }?.forEach { a -> for (t in listOf("Piks/Tresor", "Tresor")) File(a, t).listFiles { f -> f.isDirectory }?.forEach { if (istSicherung(it)) aus += it } }; return aus.toList() }
     fun istSicherung(f: File) = f.listFiles()?.let { l -> l.any { it.name.startsWith("schluessel") } && l.any { NAME.matches(it.name) } } ?: false
     fun beschreiben(o: File): Map<String, Any?> { val l = dateien(o); val f = l.filter { Bestand.fern(it) }; return mapOf("ort" to o.path, "name" to o.name, "anzahl" to l.size, "groesse" to l.sumOf { it.length() }, "fern" to f.size, "fernGroesse" to f.sumOf { it.length() }) }
