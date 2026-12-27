@@ -6,7 +6,7 @@ Links steht die Leiste mit allen Bereichen. Die Taste **?** zeigt überall alle 
 
 ## Galerie
 - Beim ersten Start liest Piks die Ordner Bilder, Videos und Musik. Andere Ordner fügst du unter **Einstellungen** hinzu.
-- **Klick** öffnet ein Bild. Der **Kreis** oben links, Strg und Klick oder ein gezogener Rahmen wählen mehrere aus. Umschalt und Klick wählt alles bis dorthin.
+- **Klick** öffnet ein Bild. Der **Kreis** oben links, Strg und Klick oder ein gezogener Rahmen wählen mehrere aus. Umschalt und Klick wählt alles bis dorthin. Ist die Auswahl aus Versehen weg, holt **Strg Z** oder „Rückgängig“ sie zurück.
 - Der Regler oben rechts oder Strg und Mausrad macht die Bilder größer und kleiner.
 - **Suchen:** etwa „Juli 2025“, „Video 2026“, „14.8.“ oder ein Teil des Namens oder Ordners.
 - Eine **Wolke** heißt: Die Datei liegt nur in OneDrive. Piks lädt sie erst herunter, wenn du zustimmst.
