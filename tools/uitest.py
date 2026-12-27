@@ -941,6 +941,28 @@ def main():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
         if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
+    @schritt("Nicht in der Galerie: Ordner und Album")
+    def _():
+        def halte(s, dann):
+            for _ in range(3):
+                time.sleep(2); b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1)
+                if da(dann, 2): return
+            raise RuntimeError("Gedrückt halten öffnet nichts: " + s)
+        def erstes(): neu(); k = finde("Bild 1,"); return (k[1] or k[0]) if k else ""
+        def soll(da_, wann):
+            e = erstes()
+            if ("2031" in e) != da_: raise RuntimeError(f"{wann}: erstes Bild ist „{e}“")
+        adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2031:01:0'$n' 12:00:00' /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
+        try:
+            soll(True, "vorher"); foto("sicht_vorher")
+            tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); halte("Ordner Ausblick", "Titelbild wählen"); foto("sicht_halten"); run("adb logcat -c"); tipp("Nicht in der Galerie zeigen"); gemeldet("„Ausblick“ erscheint nicht mehr"); time.sleep(1); braucht("Ordner Ausblick"); foto("sicht_ordner")
+            soll(False, "Ordner herausgenommen"); foto("sicht_galerie")
+            tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); tipp("Ordner Ausblick"); time.sleep(1.5); braucht("Bild 3,"); zurueck()   # nicht versteckt
+            neu(); tipp("Menü", True); time.sleep(.8); foto("sicht_menue"); tipp("Was hier erscheint"); time.sleep(1); foto("sicht_wahl"); runter("Ausblick"); tipp("Ausblick", True); time.sleep(1.5); foto("sicht_wahl_an"); soll(True, "über die Übersicht zurückgeholt")
+            b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Bild 2,"); tipp("Bild 3,"); tipp("Album", True); tipp("Neues Album"); time.sleep(1); adb("input text Leise"); tipp("Anlegen", True); time.sleep(2)
+            neu(); tipp("Alben", True); time.sleep(2); tipp("Leise"); time.sleep(1.5); tipp("Menü", True); time.sleep(.6); tipp("Nicht in der Galerie zeigen"); time.sleep(1); braucht("Bild 3,"); zurueck(); time.sleep(1.5); foto("sicht_album"); soll(False, "Album herausgenommen")
+            tipp("Alben", True); time.sleep(2); halte("Leise", "Album auflösen"); tipp("Album auflösen"); time.sleep(.8); tipp("Auflösen", True); time.sleep(2); soll(True, "Album aufgelöst"); return "Ordner, Übersicht, Album und Auflösen"
+        finally: adb("rm -r /sdcard/Pictures/Ausblick"); scan(); neu()
     def json_profil():
         """So steht es gespeichert, zum Nachlesen im Bericht"""
         import html, json
@@ -959,7 +981,7 @@ def main():
         tipp("Format", True); time.sleep(.8); chip("Quer 16:9", "Hoch 9:16", "Quadrat", "Ultrabreit"); time.sleep(.8); tipp("Schnitt", True); runter("Profil „Feuer“"); braucht("Danach geändert"); tipp("Profil „Feuer“"); time.sleep(1); braucht("auf jetzigen Stand bringen"); foto("profil_geaendert"); tipp("Feuer", True); braucht("ist geladen", 8); time.sleep(9); braucht("Geladen"); tipp("Schließen", True); time.sleep(1.5)
         # Ein neuer Film beginnt mit dem Profil
         videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("1080 Bildpunkte"); zurueck(); time.sleep(.6)
-        runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); tipp("Profil löschen"); braucht("Profil gelöscht", 6); time.sleep(2.5); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
+        runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); run("adb logcat -c"); tipp("Profil löschen"); gemeldet("Profil gelöscht"); time.sleep(3); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
         videos_waehlen(2); runter("Profil"); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1); return f"{wort}; {j}"
     @schritt("PC: koppeln, abgleichen, hin und her senden")
     def _():

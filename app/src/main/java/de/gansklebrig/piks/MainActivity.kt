@@ -63,7 +63,7 @@ class MainActivity : Activity() {
     }
     private fun hauptseite() {
         wurzel.removeAllViews(); schichten.clear()
-        val g = RasterSeite(this, if (Lager.alle.isEmpty()) "Galerie" else Tag.monatsname(Lager.alle[0].datum), { Lager.alle }, RasterSeite.GALERIE, merke = "galerie"); val a = AlbenSeite(this); val d = DingeSeite(this); galerie = g; alben = a; dinge = d
+        Sicht.start(applicationContext); val g = RasterSeite(this, Sicht.galerie(this).let { if (it.isEmpty()) "Galerie" else Tag.monatsname(it[0].datum) }, { Sicht.galerie(this) }, RasterSeite.GALERIE, merke = "galerie"); val a = AlbenSeite(this); val d = DingeSeite(this); galerie = g; alben = a; dinge = d
         val o = RasterSeite(this, "OneDrive", { Online.zeigen(Einst.an(this, "online_nur", true)) }, RasterSeite.ONLINE, merke = "online"); online = o
         val f = Fussleiste(this, listOf("Galerie", "Alben", "Personen & Dinge", "OneDrive")) { n -> if (n == 0 && blaetter!!.seite == 0) g.raster.nachOben() else if (n == 3 && blaetter!!.seite == 3) o.raster.nachOben() else blaetter!!.gehe(n) }
         val b = Blaetterer(this).apply { addView(g); addView(a); addView(d); addView(o); bewegt = { f.lage = it }; gelandet = { if (it == 3) { Online.auffrischen(this@MainActivity); o.datenNeu() } } }; blaetter = b; fuss = f
@@ -171,7 +171,7 @@ class MainActivity : Activity() {
     fun albumOeffnen(a: Album) = schichtAuf(RasterSeite(this, a.name, { Lager.albumBilder(a) }, album = a))
     fun personOeffnen(p: Person) = schichtAuf(RasterSeite(this, p.name.ifEmpty { UNBENANNT }, { Analyse.mitPerson(p.id) }, person = p))
     fun dingOeffnen(w: String) = schichtAuf(RasterSeite(this, w, { Analyse.mitDing(w) }))
-    fun ordnerOeffnen(pfad: String) = schichtAuf(RasterSeite(this, Ordner.schoen(pfad.substringAfterLast('/')).ifEmpty { "Hauptordner" }, { Lager.alle.filter { it.pfad == pfad } }))
+    fun ordnerOeffnen(pfad: String) = schichtAuf(RasterSeite(this, Ordner.schoen(pfad.substringAfterLast('/')).ifEmpty { "Hauptordner" }, { Lager.alle.filter { it.pfad == pfad } }).also { it.ordner = pfad })
     fun tresorOeffnen() = Tresor.aufschliessen(this) { Tresor.geheim(this, true); schichtAuf(RasterSeite(this, "Tresor", { Tresor.liste() }, RasterSeite.TRESOR)); Tresor.nachholen(this) }
     /** Beim Verlassen der App schließt sich der Tresor samt allem, was darüber liegt. */
     private fun tresorZu() { Tresor.zu(); val i = schichten.indexOfFirst { it is RasterSeite && it.art == RasterSeite.TRESOR }; if (i < 0) return; while (schichten.size > i) { val v = schichten.removeAt(schichten.size - 1); wurzel.removeView(v) }; Tresor.geheim(this, false); leistenNeu() }

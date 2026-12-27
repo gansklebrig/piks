@@ -576,7 +576,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     private fun profilEins(p: Profil) { val c = context; val neu = Profile.neu(c)?.id == p.id
         Blatt(c).titel(p.name, p.text()).zeile(R.drawable.ic_herz, if (neu) "Nicht mehr für neue Filme" else "Für jeden neuen Film nehmen", if (neu) "Neue Filme beginnen wieder mit den Grundwerten" else "Neue Filme beginnen gleich mit diesen Einstellungen") { Profile.neuSetzen(c, if (neu) "" else p.id); Meldung.zeigen(c.act, if (neu) "Neue Filme beginnen wieder mit den Grundwerten." else "„${p.name}“ gilt ab jetzt für jeden neuen Film.") }
             .zeile(R.drawable.ic_stift, "Umbenennen") { Blatt.eingabe(c, "Profil umbenennen", p.name, "Name", "Umbenennen") { n -> if (n.isNotBlank()) { if (Profile.alle(c).any { it.id != p.id && it.name.equals(n.trim(), true) }) Meldung.zeigen(c.act, "So heißt schon ein anderes Profil.") else { Profile.setze(c, p.id, n); zeigeTeil(teil) } } } }
-            .zeile(R.drawable.ic_muell, "Profil löschen", "Filme bleiben, wie sie sind", farbe = Stil.WARN) { Profile.weg(c, p.id); zeigeTeil(teil); Meldung.zeigen(c.act, "Profil gelöscht", ms = 2000) }.zeigen() }
+            .zeile(R.drawable.ic_muell, "Profil löschen", "Filme bleiben, wie sie sind", farbe = Stil.WARN) { Profile.weg(c, p.id); zeigeTeil(teil); Meldung.zeigen(c.act, "Profil gelöscht") }.zeigen() }
 
     // ---------- Vorlagen ----------
     private fun vorlagen() { if (spielt) halt(); val c = context

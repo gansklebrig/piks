@@ -20,7 +20,7 @@ object Rueckblick {
     class Jahr(val titel: String, val kurz: String, val bilder: List<Medium>)
     /** Erinnerungen, keine Weiterleitungen: ohne Bildschirmfotos, Messenger und Downloads */
     private fun zaehlt(m: Medium): Boolean { val p = m.pfad.lowercase(); return !Aufraeumen.screenshot(m) && !m.gif && m.name != "?" && listOf("whatsapp", "telegram", "signal", "download").none { it in p } }
-    fun jahre(l: List<Medium> = Lager.alle, jetzt: Long = System.currentTimeMillis()): List<Jahr> {
+    fun jahre(l: List<Medium> = Sicht.galerie(Lager.ctx), jetzt: Long = System.currentTimeMillis()): List<Jahr> {
         val m = l.filter(::zaehlt); if (m.isEmpty()) return emptyList(); val o = ArrayList<Jahr>(); val heuer = Tag.jahr(jetzt)
         for (n in 1..(heuer - Tag.jahr(m.last().datum)).coerceAtMost(60)) {
             val c = Calendar.getInstance().apply { timeInMillis = jetzt; add(Calendar.YEAR, -n); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
@@ -55,7 +55,7 @@ class RueckblickWidget : AppWidgetProvider() {
     private fun ziel(c: Context, id: Long) = PendingIntent.getActivity(c, 7, Intent(c, MainActivity::class.java).setAction(Rueckblick.AKTION).putExtra("bild", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun leer(c: Context) = RemoteViews(c.packageName, R.layout.widget).apply { setTextViewText(R.id.w_text, "Öffne Piks einmal, dann erscheint hier ein Rückblick"); setOnClickPendingIntent(R.id.w_alles, ziel(c, 0)) }
     private fun bauen(c: Context): RemoteViews {
-        Lager.start(c); val l = if (Lager.geladen) Lager.alle else runCatching { Lager.abfragen(false) }.getOrDefault(emptyList()).filter { it.art != AUDIO }
+        Lager.start(c); val l = if (Lager.geladen) Sicht.galerie(c) else Sicht.filtern(runCatching { Lager.abfragen(false) }.getOrDefault(emptyList()).filter { it.art != AUDIO }, Sicht.ohne(c))
         val fav = HashSet<Long>(); Lager.db.rawQuery("SELECT id FROM fav", null).use { while (it.moveToNext()) fav += it.getLong(0) }
         val tag = Tag.schluessel(System.currentTimeMillis(), false); val j = Rueckblick.jahre(l); val g = j.filter { it.titel.startsWith("Heute") }.ifEmpty { j }.let { if (it.isEmpty()) null else it[tag % it.size] }
         val bilder = l.filter { it.art == BILD && !Aufraeumen.screenshot(it) }; val ersatz = bilder.filter { it.id in fav }.ifEmpty { bilder }

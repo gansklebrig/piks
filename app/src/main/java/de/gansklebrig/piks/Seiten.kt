@@ -79,7 +79,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
     val raster = Raster(c, merke); private val spalte = c.spalte(); private val kopf = LinearLayout(c); private val wahlKopf = LinearLayout(c); private val wahlFuss = LinearLayout(c)
     private val titel = c.titel(name, if (haupt1) 28f else 23f); private val wahlText = c.text("", 18f, Stil.TEXT, 500); val zusatz = FrameLayout(c)
     var auswahl: ((Boolean) -> Unit)? = null; var gewaehlt: ((Medium) -> Unit)? = null
-    private var sammelt = false
+    private var sammelt = false; /** Pfad, wenn hier ein Ordner zu sehen ist */ var ordner: String? = null
     /** Mehrere auf einmal wählen, unten ein Knopf */
     fun sammeln(wort: String, tun: (List<Medium>) -> Unit) { val c = context; sammelt = true; raster.immer = true; raster.nurWaehlen = null; wahlKopf.getChildAt(2).visibility = GONE; wahlFuss.removeAllViews(); wahlFuss.addView(c.knopf(wort, true) { val l = raster.gewaehlt.toList(); if (l.isNotEmpty()) tun(l) }, lin().apply { setMargins(dp(20), 0, dp(20), 0) }); raster.unten = Rand.unten + dp(88); raster.auswahlStart() }
 
@@ -102,7 +102,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         raster.auswahlNeu = { wahlStand() }
         if (art == WAHL) raster.nurWaehlen = { gewaehlt?.invoke(it) }
         if (art == GALERIE) raster.monat = { ms -> titel.text = Tag.monatsname(ms) } else if (art == ONLINE) raster.monat = { ms -> leiste?.monat(Tag.monatsname(ms)) }
-        raster.leerText = when (art) { PAPIERKORB -> "Der Papierkorb ist leer."; TRESOR -> "Der Tresor ist leer.\nLege Bilder über „Mehr“ hinein."; GALERIE -> "Noch keine Bilder auf dem Handy."; ONLINE -> ""; else -> if (album != null && album.regel == null) "Noch nichts in diesem Album.\nWähle in der Galerie Bilder aus\nund tippe auf „Album“." else "Hier ist noch nichts." }
+        raster.leerText = when (art) { PAPIERKORB -> "Der Papierkorb ist leer."; TRESOR -> "Der Tresor ist leer.\nLege Bilder über „Mehr“ hinein."; GALERIE -> "Hier ist noch nichts.\nIm Menü oben steht, welche Ordner erscheinen."; ONLINE -> ""; else -> if (album != null && album.regel == null) "Noch nichts in diesem Album.\nWähle in der Galerie Bilder aus\nund tippe auf „Album“." else "Hier ist noch nichts." }
         neuLesen()
     }
     private fun LinearLayout.knoepfe() {
@@ -134,7 +134,9 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         if (art == LISTE && raster.liste.isNotEmpty()) {
             b.zeile(R.drawable.ic_teilen, "Alle weitergeben", "Einzeln oder als ein Paket") { Aktionen.weitergeben(a, name, raster.liste) }
         }
+        ordner?.let { Sicht.zeile(b, a, Sicht.ordnerSchl(it), name) }
         if (album != null) {
+            Sicht.zeile(b, a, Sicht.albumSchl(album.id), name)
             b.zeile(R.drawable.ic_stift, "Album umbenennen") { Blatt.eingabe(c, "Album umbenennen", name, "Name", "Umbenennen") { Lager.albumName(album.id, it); name = it; titel.text = it } }
             b.zeile(R.drawable.ic_muell, "Album auflösen", "Die Bilder bleiben erhalten", farbe = Stil.WARN) { Blatt.frage(c, "Album „$name“ auflösen?", "Nur das Album verschwindet, die Bilder bleiben.", "Auflösen") { Lager.albumWeg(album.id); a.schichtAb(this, true) } }
         }
@@ -143,6 +145,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
             b.zeile(R.drawable.ic_person, "Ist dieselbe Person wie …") { Lager.io.execute { val l = Analyse.personen().filter { it.id != person.id }; haupt.post { PersonenWahl.zeigen(a, l) { x -> Analyse.personZusammen(person.id, x.id); if (person.name.isEmpty() && x.name.isNotEmpty()) { Analyse.personName(person.id, x.name); name = x.name; titel.text = x.name } } } } }
             b.zeile(R.drawable.ic_zu, "Diese Person nicht anzeigen") { Analyse.personWeg(person.id); a.schichtAb(this, true) }
         }
+        if (art == GALERIE) b.zeile(R.drawable.ic_ordner, "Was hier erscheint", Sicht.wort(c)) { Sicht.wahl(a) }
         if (art == GALERIE) b.zeile(R.drawable.ic_wolke, "OneDrive", if (Wolke.angemeldet(c)) Wolke.status else "Zeigen, was schon gesichert ist") { a.schichtAuf(WolkeSeite(c)) }
         if (art == GALERIE) b.zeile(R.drawable.ic_pc, "Mein PC", Verbund.status(c)) { a.schichtAuf(PcSeite(c)) }
         if (art == GALERIE) b.zeile(R.drawable.ic_einst, "Einstellungen") { a.schichtAuf(Einstellungen(c)) }
@@ -278,16 +281,17 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
     override fun sammeln(): Pair<String, () -> Unit> {
         fun vorn(art: String, l: List<Medium>) = Titelbild.von(art, l.firstOrNull())?.let { t -> listOf(t) + l.filter { it.id != t.id } } ?: l   // das Titelbild steht vorn
         val fav = vorn("fav", Lager.favoriten()); val al = Lager.alben.map { it to vorn("album:${it.id}", Lager.albumBilder(it)) }; val or = Ordner.baum(Lager.alle).onEach { it.bild = Titelbild.von("ordner:${it.pfad}", it.bild) }; val tr = Tresor.anzahl(); val fi = Lager.db.rawQuery("SELECT COUNT(*) FROM film", null).use { it.moveToFirst(); it.getInt(0) }
-        val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$tr|$fi"
+        val k = "${fav.size}/${fav.firstOrNull()?.id}|" + al.joinToString { "${it.first.id}${it.first.name}${it.second.size}/${it.second.firstOrNull()?.id}" } + "|" + or.joinToString { "${it.pfad}${it.anzahl}/${it.bild?.id}" } + "|$tr|$fi|" + Sicht.ohne(context).sorted()
         return k to { bauen(fav, al, or, tr, fi) }
     }
     private fun bauen(fav: List<Medium>, al: List<Pair<Album, List<Medium>>>, or: List<Ordner>, tr: Int, fi: Int) {
         val c = context; val a = c.act; fun n(i: Int) = if (Stil.b) (if (i == 1) "1 Bild" else "${zahl(i)} Bilder") else zahl(i)
+        fun ohne(x: Album) = if (Sicht.weg(c, Sicht.albumSchl(x.id))) ", nicht in der Galerie" else ""
         val favTun = { a.schichtAuf(RasterSeite(c, "Favoriten", { Lager.favoriten() })) }
-        if (Stil.b) inhalt.addView(Wand(c).apply { addView(Kachel(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }.halten { Halten.favoriten(a) }); al.forEach { (x, l) -> addView(Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }.halten { Halten.album(a, x) }) } })
+        if (Stil.b) inhalt.addView(Wand(c).apply { addView(Kachel(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }.halten { Halten.favoriten(a) }); al.forEach { (x, l) -> addView(Kachel(c, l.firstOrNull(), x.name, n(l.size) + ohne(x)) { a.albumOeffnen(x) }.halten { Halten.album(a, x) }) } })
         else {
             inhalt.addView(BreitesBild(c, fav.firstOrNull(), "Favoriten", n(fav.size)) { favTun() }.halten { Halten.favoriten(a) }, lin(VOLL, dp(150)).apply { setMargins(dp(20), dp(4), dp(20), dp(14)) })
-            if (al.isNotEmpty()) inhalt.addView(gitter(2, al.map { (x, l) -> Kachel(c, l.firstOrNull(), x.name, n(l.size)) { a.albumOeffnen(x) }.apply { verhaeltnis = 1.5f; halten { Halten.album(a, x) } } }))
+            if (al.isNotEmpty()) inhalt.addView(gitter(2, al.map { (x, l) -> Kachel(c, l.firstOrNull(), x.name, n(l.size) + ohne(x)) { a.albumOeffnen(x) }.apply { verhaeltnis = 1.5f; halten { Halten.album(a, x) } } }))
         }
         if (al.isEmpty()) inhalt.addView(c.zeile(R.drawable.ic_plus, "Erstes Album anlegen", "Bilder bleiben, wo sie sind; ein Album sammelt sie nur") { neuesAlbum(a) })
         if (fi > 0) inhalt.addView(c.zeile(R.drawable.ic_film, "Angefangene Filme", "Weiter schneiden, wo du aufgehört hast", zahl(fi)) { a.schichtAuf(EntwurfSeite(c)) })
@@ -317,7 +321,7 @@ class BreitesBild(c: Context, private val m: Medium?, private val t: String, pri
 }
 class OrdnerZeile(c: Context, o: Ordner, tun: () -> Unit) : LinearLayout(c) {
     init { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(66); setPadding(dp(20), dp(5), dp(20), dp(5)); background = welle(0x22C9A24A); contentDescription = "Ordner ${o.name}, ${o.anzahl}"; setOnClickListener { tun() }
-        addView(Bildchen(c, o.bild), lin(dp(52), dp(52)).apply { marginEnd = dp(16) }); addView(c.spalte().apply { addView(c.text(o.name, 16.5f)); val k = o.kinder.values.sortedByDescending { it.anzahl }.joinToString(", ") { it.name }; if (k.isNotEmpty()) addView(c.text(k, 13f, Stil.MATT).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }) }, lin(0, INHALT, 1f)); addView(c.text(zahl(o.anzahl), 15f, Stil.MATT), lin(INHALT).apply { marginStart = dp(12) }) }
+        addView(Bildchen(c, o.bild), lin(dp(52), dp(52)).apply { marginEnd = dp(16) }); addView(c.spalte().apply { addView(c.text(o.name, 16.5f)); val k = o.kinder.values.sortedByDescending { it.anzahl }.joinToString(", ") { it.name }; if (k.isNotEmpty()) addView(c.text(k, 13f, Stil.MATT).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); if (Sicht.weg(c, Sicht.ordnerSchl(o.pfad))) addView(c.text("Nicht in der Galerie", 13f, Stil.GOLD)) }, lin(0, INHALT, 1f)); addView(c.text(zahl(o.anzahl), 15f, Stil.MATT), lin(INHALT).apply { marginStart = dp(12) }) }
 }
 class Bildchen(c: Context, private val m: Medium?) : View(c) {
     private val p = Paint(Paint.FILTER_BITMAP_FLAG); private val z = Rect(); private val q = Rect()
@@ -327,7 +331,7 @@ class Bildchen(c: Context, private val m: Medium?) : View(c) {
 /** Ein Ordner: Unterordner oben als Knöpfe, darunter alle Bilder darin */
 fun OrdnerSeite(c: Context, o: Ordner): RasterSeite {
     val pf = o.pfad; val nurEigene = o.kinder.isEmpty()
-    val s = RasterSeite(c, o.name, { Lager.alle.filter { it.pfad == pf || (!nurEigene && it.pfad.startsWith("$pf/")) } })
+    val s = RasterSeite(c, o.name, { Lager.alle.filter { it.pfad == pf || (!nurEigene && it.pfad.startsWith("$pf/")) } }); s.ordner = pf
     if (o.kinder.isNotEmpty()) s.zusatz.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(c).apply { setPadding(dp(16), dp(2), dp(16), dp(10)); o.kinder.values.map { Ordner.stauchen(it, it.name) }.sortedByDescending { it.anzahl }.forEach { k ->
         addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(14), 0); minimumHeight = dp(46); background = welle(form = GradientDrawable().apply { setColor(Stil.GOLD_TON); setStroke(1, Stil.GOLD_DUNKEL) }); contentDescription = "Unterordner ${k.name}"; addView(android.widget.ImageView(c).apply { setImageResource(R.drawable.ic_ordner); imageTintList = android.content.res.ColorStateList.valueOf(Stil.GOLD) }, lin(dp(20), dp(20)).apply { marginEnd = dp(8) }); addView(c.text(k.name, 15f)); addView(c.text(zahl(k.anzahl), 13f, Stil.MATT), lin(INHALT).apply { marginStart = dp(8) }); setOnClickListener { c.act.schichtAuf(OrdnerSeite(c, k)) }; halten { Halten.ordner(c.act, k) } }, lin(INHALT).apply { marginEnd = dp(8) }) } }) })
     return s

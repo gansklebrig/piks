@@ -69,6 +69,7 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 ## Alben und Ordner
 - Ein **Album** sammelt Bilder, ohne sie zu bewegen. **Verschieben** legt die Datei wirklich in einen anderen Ordner.
 - Alben, die sich selbst füllen: etwas suchen, dann „Als Album behalten“.
+- **Nicht in der Galerie:** Bildschirmfotos oder andere Ordner müssen nicht beim Durchscrollen dabei sein. Ordner oder Album gedrückt halten, dann „Nicht in der Galerie zeigen“. Versteckt ist damit nichts: Unter „Alben“, in der Suche, bei Personen und in Filmen bleibt alles da. Alle Ordner und Alben mit Schaltern: in der Galerie oben rechts Menü, dann „Was hier erscheint“.
 
 ## Suchen
 Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen. **Personen benennen** zeigt alle ohne Namen nacheinander: Namen eintippen oder antippen, weiter. Gibt es den Namen schon, fragt Piks vor dem Zusammenlegen nach.
