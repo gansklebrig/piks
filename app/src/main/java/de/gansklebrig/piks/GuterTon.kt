@@ -82,12 +82,12 @@ object GuterTon {
     }
     /** Mehrere Videos vom selben Auftritt auf einmal. Gespeichert wird nur, was sicher passt. */
     fun viele(a: MainActivity, l: List<Medium>, danach: () -> Unit) = a.mitAudio { a.schichtAuf(MusikWahl(a, "Aufnahme wählen") { au ->
-        if (Arbeit.laeuft) { Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten."); return@MusikWahl }; val app = a.applicationContext; a.notizRecht()
-        if (Arbeit.start(a, "Guter Ton", Arbeit.MEDIEN) { melde, ab -> val auf = anhoeren(app, au, ab) { melde("Piks hört sich die Aufnahme an", it * .4f) }; var gut = 0; val ids = ArrayList<Long>()
+        val app = a.applicationContext; a.notizRecht()
+        val nr = Arbeit.anstellen(a, "Guter Ton", Arbeit.MEDIEN) { melde, ab -> val auf = anhoeren(app, au, ab) { melde("Piks hört sich die Aufnahme an", it * .4f) }; var gut = 0; val ids = ArrayList<Long>()
             try { l.forEachIndexed { i, m -> val p = { t: Float -> melde("Video ${i + 1} von ${l.size}", .4f + .6f * (i + t) / l.size) }; p(0f)
                 try { val f = finden(app, m, auf, ab).firstOrNull(); if (f?.sicher == true) { val s = holen(app, m, au, f, ab); try { ids += sichern(app, m, s, 0f, 0f, ab, p) } finally { s.weg() }; gut++ } } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton ${m.name}", e) } } } finally { auf.weg() }
             if (gut == 0) throw Arbeit.Grund("Kein Video passte sicher zu dieser Aufnahme. Einzeln kannst du die Stelle selbst wählen.")
-            Arbeit.ergebnis = ids; (if (gut == 1) "1 Video hat" else "$gut Videos haben") + " jetzt den guten Ton, als Kopie" + (l.size - gut).let { if (it > 0) ". $it passten nicht sicher." else "" } }) { danach(); Meldung.zeigen(a, "Piks vergleicht die Videos mit der Aufnahme. Das läuft im Hintergrund weiter.", ms = 5000) } }) }
+            Arbeit.ergebnis = ids; (if (gut == 1) "1 Video hat" else "$gut Videos haben") + " jetzt den guten Ton, als Kopie" + (l.size - gut).let { if (it > 0) ". $it passten nicht sicher." else "" } }; danach(); Meldung.zeigen(a, Arbeit.wort(nr, "Piks vergleicht die Videos mit der Aufnahme. Das läuft im Hintergrund weiter."), ms = 5000) }) }
 }
 
 /** Ein Video, eine Aufnahme: finden, anhören, nachstellen, speichern */
@@ -159,10 +159,9 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
 
     private fun speichern() {
         val a = context.act; val s = aus; if (speichert) return; if (s == null) { Meldung.zeigen(a, if (medium == null) "Wähl erst eine Aufnahme." else "Piks sucht noch die Stelle. Einen Moment."); return }
-        if (Arbeit.laeuft) { Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten."); return }
         lauf++; still(); val app = a.applicationContext; val h = handy; val v = schub; a.notizRecht()
-        speichert = Arbeit.start(a, "Guter Ton", Arbeit.MEDIEN) { melde, ab -> try { Arbeit.ergebnis = listOf(GuterTon.sichern(app, m, s, h, v, ab) { melde("Video wird gespeichert", it) }); "Video mit gutem Ton gespeichert, das Original ist noch da" } catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton", e); throw Arbeit.Grund("Der Ton ließ sich nicht austauschen.") } finally { s.weg() } }
-        if (speichert) { aus = null; a.schichtAb(this, true) }
+        speichert = true; val nr = Arbeit.anstellen(a, "Guter Ton", Arbeit.MEDIEN, "Guter Ton: ${m.name}") { melde, ab -> try { Arbeit.ergebnis = listOf(GuterTon.sichern(app, m, s, h, v, ab) { melde("Video wird gespeichert", it) }); "Video mit gutem Ton gespeichert, das Original ist noch da" } catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton", e); throw Arbeit.Grund("Der Ton ließ sich nicht austauschen.") } finally { s.weg() } }
+        aus = null; a.schichtAb(this, true); if (Arbeit.platz(nr) > 0) Meldung.zeigen(a, Arbeit.wort(nr, ""), ms = 5000)
     }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; Wach.weg(this); haupt.removeCallbacks(ende); still(); if (!speichert) aus?.weg(); arbeiter.execute { auf?.weg(); probe.delete() }; arbeiter.shutdown() }
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }

@@ -111,7 +111,7 @@ class MainActivity : Activity() {
     fun notizRecht() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.POST_NOTIFICATIONS) && !Einst.an(this, "notiz_gefragt", false)) { Einst.setze(this, "notiz_gefragt", true); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5) } }
     var vorn = false; private set
     private val arbeitHoerer: (Arbeit.Stand) -> Unit = { arbeitZeigen() }
-    private fun arbeitZeigen() { val s = Arbeit.stand ?: return; if (s.laeuft || !vorn || isDestroyed) return; Arbeit.quittieren(); getSystemService(android.app.NotificationManager::class.java).cancel(8); Lager.laden(); Fertig.zeigen(this, s.text, if (s.fehler) emptyList() else Arbeit.ergebnis, ms = 9000) }
+    private fun arbeitZeigen() { if (!vorn || isDestroyed) return; val l = Arbeit.abholen(); if (l.isEmpty()) return; getSystemService(android.app.NotificationManager::class.java).cancel(8); Lager.laden(); Fertig.zeigen(this, if (l.size == 1) l[0].text else { val f = l.filter { it.fehler }; "${zahl(l.size)} Aufträge sind fertig" + if (f.isEmpty()) "" else ", davon ${f.size} ohne Erfolg: " + f.map { it.text }.distinct().joinToString(" ") }, l.flatMap { it.ids }, ms = 9000) }
     fun audioOeffnen() { if (Build.VERSION.SDK_INT >= 33 && !hat(Manifest.permission.READ_MEDIA_AUDIO)) requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 2) else schichtAuf(AudioSeite(this)) }
 
     // ---------- Von anderen Apps gerufen ----------

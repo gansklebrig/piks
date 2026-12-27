@@ -47,7 +47,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Anfang und Ende:** Im Autoschnitt beginnt der Film sofort, mit einem ruhigen Einstieg oder mit einem Einstieg samt Titel. Am Ende blendet er aus, klingt ruhig aus oder endet hart auf dem Schlag.
 - **Länge und Schnitte:** Der Regler „Länge“ sagt ungefähr, wie lang der Film wird. Schnittzahl, Zeitlupe, Drop und Vorlage stehen unter „Feiner einstellen“. Alle Schnitte bleiben auf dem Beat.
 - **Look für den ganzen Film** (Reiter „Effekte“): eigene Looks und alle Filter. Ab Android 13 siehst du die Farben gleich in der Vorschau.
-- **Profile** (Reiter „Schnitt“, unter „Ganzer Film“): Merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Autoschnitt, Übergänge, Farben, Lautstärke und die Größe beim Speichern. Aufnahmen, Musik und Schnitte gehören nicht dazu. Einmal speichern, danach mit zwei Tipps laden. „Immer nehmen“ lässt jeden neuen Film gleich damit beginnen. Unter „Profile verwalten“ kannst du umbenennen, löschen und die Voreinstellung ändern. Ist der PC verbunden, stehen dieselben Profile auch dort.
+- **Profile** (Reiter „Schnitt“, unter „Ganzer Film“): Merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Takt, Autoschnitt, Übergänge und Effekte (auch je Stück), Farben, Lautstärken und die Größe beim Speichern. Aufnahmen und Lied gehören nicht dazu. Hast du Übergänge oder Effekte selbst gewählt, gelten sie auch nach dem Autoschnitt. Einmal speichern, danach mit zwei Tipps laden. „Immer nehmen“ lässt jeden neuen Film gleich damit beginnen. Unter „Profile verwalten“ kannst du umbenennen, löschen und die Voreinstellung ändern. Ist der PC verbunden, stehen dieselben Profile auch dort.
 - **Vorlagen** (Reiter „Effekte“, ganz unten): Merkt sich Rhythmus, Tempo, Übergänge, Effekte und Look eines Films. Du kannst sie auf andere Filme anwenden oder im Autoschnitt auswählen.
 - **Tempo-Rampe:** Stück antippen, „Tempo“, dann „Schnell, langsam, schnell“, „In die Zeitlupe hinein“ oder „Aus der Zeitlupe heraus“. Im Takt liegt der Wechsel auf einem Schlag. Am schönsten mit Videos in 60 oder mehr Bildern pro Sekunde.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.
@@ -168,6 +168,10 @@ Danach geht es von selbst, sobald Piks auf beiden Geräten offen ist.
 - Abgeglichen wird nur, was als gleiche Datei auf beiden Geräten liegt. **Löschen wirkt nie auf das andere Gerät.**
 - Heißt dieselbe Person auf beiden Geräten verschieden, fragt Piks am PC nach.
 - Alles bleibt im WLAN und ist verschlüsselt, der Tresor bleibt außen vor. Geschickte Bilder behalten ihren Aufnahmeort.
+
+## Mehrere Filme nacheinander
+
+Speicherst du einen Film, während noch einer gerechnet wird, stellt er sich hinten an und wird von selbst gerechnet. Das Gleiche gilt für Videocollagen, Musik unterlegen, Guter Ton und das Hochladen. Oben steht „danach noch 2“: Antippen zeigt die Warteschlange, Tippen auf einen Eintrag nimmt ihn heraus. Beendest du Piks ganz, ist die Schlange weg; deine Filme bleiben aber als Entwurf erhalten.
 
 ## Tresor
 

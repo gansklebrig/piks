@@ -956,6 +956,22 @@ def main():
         weg("wahl"); [farbvideo(f"wahl{i}", f, 9, -340 - i) for i, f in enumerate(("0xA01818", "0x187818", "0x909090"))]; lied("/tmp/Sperrlied.mp3", 124, .37, 60, 48); adb("rm -f /sdcard/Music/*"); run("adb push /tmp/Sperrlied.mp3 /sdcard/Music/Sperrlied.mp3"); scan(); videos_waehlen(3, "Autoschnitt"); erlauben(); time.sleep(1); lied_an("Sperrlied"); braucht("Beginnt sofort", 60); tipp("Los", True); braucht("Andere Version", 240); time.sleep(13); adb("logcat -c"); tipp("Stück 3,"); time.sleep(1.2); tipp("Sperren", True); time.sleep(5); vorher = [k[0] or k[1] for k in knoten() if "Stück 3 von" in (k[0] or k[1])]; runter("Autoschnitt"); tipp("Autoschnitt", True); braucht("Beginnt sofort", 60); foto("neu_auto"); tipp("Los", True); time.sleep(3); braucht("Andere Version", 240); time.sleep(1); z = [x for x in adb("logcat -d -s piks").splitlines() if "Gesperrt in Stück" in x or "Autoschnitt " in x]; foto("neu_auto_gesperrt"); h = f"{vorher} → {[x.split('piks')[-1] for x in z]}"
         if not any("Gesperrt in Stück" in x for x in z): raise RuntimeError("gesperrtes Stück verloren: " + h)
         n = int(re.search(r"Gesperrt in Stück (\d+)", next(x for x in z if "Gesperrt in" in x))[1]); tipp(f"Stück {n},"); time.sleep(1); braucht(", gesperrt"); weg("wahl"); return h
+    @schritt("Medien: Warteschlange, drei Filme nacheinander")
+    def _():
+        for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"reihe{i}", f, 40, -230 - i)
+        adb("rm -f /sdcard/Movies/Piks/Film_*"); scan(); run("adb logcat -c")
+        def los(k):
+            neu_ = da("Bild 1,", 1) or da("Video 1,", 1)
+            if not neu_: zurueck()
+            videos_waehlen(2); time.sleep(1.5); tipp("Speichern", True); time.sleep(1); tipp("4K" if da("4K", 1) else "Full HD", True); time.sleep(1); erlauben(); foto(f"reihe_{k}")
+        los(1); time.sleep(1.5); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch", 1) if da("danach noch", 1) else None
+        los(2); braucht("Wartet", 3); zurueck(); braucht("Der Film wartet noch"); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); foto("reihe_schild"); braucht("danach noch 1", 5)
+        los(3); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch 2", 5)
+        # der Dritte kommt wieder heraus; die beiden anderen werden ohne weiteres Zutun fertig
+        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 600); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
+        if len(adb("ls /sdcard/Movies/Piks/ | grep Film_").split()) != 2: raise RuntimeError("Der herausgenommene Film wurde trotzdem gerechnet")
+        if l.count("Warteschlange:") != 1: raise RuntimeError("Reihenfolge stimmt nicht: " + str(l.count("Warteschlange:")))
+        return f"{f}"
     @schritt("Mixer: ein Stück stumm, das andere doppelt so laut")
     def _():
         weg("ton"); adb("rm -f /sdcard/DCIM/Camera/laut*")
@@ -1078,6 +1094,20 @@ def main():
         videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("Bildpunkte"); braucht("2560 × 1080"); zurueck(); time.sleep(.6)
         runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); run("adb logcat -c"); tipp("Profil löschen"); gemeldet("Profil gelöscht"); time.sleep(3); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
         videos_waehlen(2); runter("Profil"); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1); return f"{wort}; {j}"
+    @schritt("Autoschnitt: Profil nimmt Übergang, Effekt, Format und Takt mit")
+    def _():
+        import json
+        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"folge{i}", f, 9, -160 - i)
+        lied("/tmp/Folgelied.mp3", 124, .37, 60, 48); run("adb push /tmp/Folgelied.mp3 /sdcard/Music/Folgelied.mp3"); scan(); videos_waehlen(3); tipp("Effekte", True); time.sleep(1); tipp("Zoom", True); time.sleep(.6); tipp("Format", True); time.sleep(.8); chip("Hoch 9:16", "Quer 16:9", "Quadrat"); time.sleep(.6); tipp("Schnitt", True); time.sleep(.6)
+        profil_speichern("Folge"); time.sleep(3); tipp("Schließen", True); time.sleep(1); tipp("Als Entwurf behalten", muss=False); time.sleep(1.5)
+        videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); tipp("Folge", True); braucht("ist geladen", 8); time.sleep(2); tipp("Effekte", True); time.sleep(1); foto("profil_folge"); tipp("Schließen", True); time.sleep(1); tipp("Als Entwurf behalten", muss=False); time.sleep(2)
+        adb(f"am force-stop {PKG}"); run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); q = f"/data/data/{PKG}/databases/galerie.db"; t = subprocess.run(["adb", "shell", f'sqlite3 {q} "select plan from film order by id desc limit 1"'], capture_output=True, text=True, timeout=60).stdout; pr = subprocess.run(["adb", "shell", f"cat /data/data/{PKG}/shared_prefs/einstellungen.xml"], capture_output=True, text=True, timeout=60).stdout; run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        if "&quot;folge&quot;" not in pr or "&quot;hand&quot;:true" not in pr: raise RuntimeError("Übergänge fehlen im Profil")
+        p = json.loads(t); s = json.dumps(p)
+        if p.get("ha") is not True: raise RuntimeError("Übergänge kamen nicht mit: " + s[:600])
+        u = [c["u"] if c["u"] >= 0 else p["ue"] for c in p["c"]]
+        if u[1:] != [2] or p["fo"] != 1: raise RuntimeError(f"falscher Übergang oder falsches Format: {u}, {p['fo']}")
+        neu(); videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); tipp("Folge"); time.sleep(1); tipp("Profil löschen"); time.sleep(2); tipp("Schließen", True); time.sleep(1); return s[:500]
     @schritt("PC: koppeln, abgleichen, hin und her senden")
     def _():
         """Gegen das echte PC-Programm (Zweig pc), verbunden über „adb forward“ statt WLAN"""

@@ -129,7 +129,7 @@ object Online {
     }
     private fun starten(a: MainActivity, l: List<Medium>, danach: ((Medium) -> Unit)?) {
         a.notizRecht(); val app = a.applicationContext
-        val ok = Arbeit.start(a, "Aus OneDrive holen", Arbeit.DATEN) { melde, ab ->
+        val nr = Arbeit.anstellen(a, "Aus OneDrive holen", Arbeit.DATEN) { melde, ab ->
             val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var vorbei = 0L; val neu = ArrayList<Long>(); val hash = HashMap<Long, String>(); var schlecht = 0; var grund = ""
             for ((i, m) in l.withIndex()) {
                 if (ab()) break; val kopf = if (l.size == 1) m.name else "${i + 1} von ${l.size}: ${m.name}"; melde(kopf, vorbei.toFloat() / gesamt)
@@ -145,7 +145,7 @@ object Online {
             if (neu.isEmpty() && schlecht > 0) throw Arbeit.Grund(grund)
             (if (neu.size == 1) "Auf dem Handy, unverändert in voller Qualität" else if (neu.isEmpty()) "Abgebrochen" else "${zahl(neu.size)} Dateien aufs Handy geholt") + (if (schlecht > 0) ". ${if (schlecht == 1) "Eine ging" else "${zahl(schlecht)} gingen"} nicht: $grund" else if (neu.isNotEmpty() && ab()) ". Abgebrochen" else "")
         }
-        Meldung.zeigen(a, if (ok) "Wird aus OneDrive geholt …" else "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten.", if (ok) "Stopp" else null, if (ok) 60000 else 4000) { if (ok) Arbeit.abbrechen() }
+        val sofort = Arbeit.platz(nr) == 0; Meldung.zeigen(a, Arbeit.wort(nr, "Wird aus OneDrive geholt …"), "Stopp", if (sofort) 60000 else 6000) { Arbeit.abbrechen(nr) }
     }
     private fun ablegen(c: Context, f: File, m: Medium): Long {
         val cr = c.contentResolver; val basis = if (m.art == VIDEO) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI

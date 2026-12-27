@@ -160,11 +160,11 @@ class MusikSeite(c: Context, private val m: Medium, private var musik: Musik? = 
 
     // ---------- Speichern ----------
     private fun sichern() { val a = context.act; val u = musik; if (fertig != null) { if (u == null && start0 == null) { waehlen(); return }; anhalten(); a.schichtAb(this, true); fertig.invoke(u); return }
-        if (u == null) { Meldung.zeigen(a, "Wähl erst ein Lied."); return }; if (Arbeit.laeuft) { Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten."); return }
+        if (u == null) { Meldung.zeigen(a, "Wähl erst ein Lied."); return }; 
         anhalten(); a.notizRecht(); val app = a.applicationContext
-        if (Arbeit.start(a, "Musik wird unterlegt", Arbeit.MEDIEN) { melde, ab -> val f = File.createTempFile("musik", ".mp4", app.cacheDir)
+        val nr = Arbeit.anstellen(a, "Musik wird unterlegt", Arbeit.MEDIEN, "Musik zu ${m.name}") { melde, ab -> val f = File.createTempFile("musik", ".mp4", app.cacheDir)
             try { Musik.schreiben(app, m, f, von * 1000, if (bis >= m.dauer) Long.MAX_VALUE else bis * 1000, u, ab) { melde("Video wird gespeichert", it) }; Arbeit.ergebnis = listOf(Neu.video(app, f, m.name.substringBeforeLast('.') + "_Musik", m.datum, if (m.pfad.substringBefore('/') in listOf("DCIM", "Movies")) m.pfad else "Movies/Piks")); "Video mit Musik gespeichert, das Original ist noch da" }
-            catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Musik", e); throw Arbeit.Grund("Die Musik ließ sich nicht unterlegen.") } finally { f.delete() } }) a.schichtAb(this, true) }
+            catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Musik", e); throw Arbeit.Grund("Die Musik ließ sich nicht unterlegen.") } finally { f.delete() } }; a.schichtAb(this, true); if (Arbeit.platz(nr) > 0) Meldung.zeigen(a, Arbeit.wort(nr, ""), ms = 5000) }
     override fun zurueck(): Boolean { val a = context.act; if ((musik?.schluessel ?: "") == (start0?.schluessel ?: "")) a.schichtAb(this, true) else Blatt(context).titel("Musik verwerfen?", "Das Video bleibt unverändert.").knoepfe("Verwerfen", "Weiter bearbeiten") { a.schichtAb(this, true) }.zeigen(); return true }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; laeuft = false; haupt.removeCallbacks(takt); Laut.weg(sp); sp?.release(); sp = null; begleiter.weg(); Wach.halten(this@MusikSeite, "spielt", false) }
 }

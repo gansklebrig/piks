@@ -300,8 +300,8 @@ object Wolke {
     fun hochladenStart(a: MainActivity, l0: List<Medium>, nurWlan: Boolean) { val l = l0.filter { Frei.an(it) }
         if (l.isEmpty()) { Meldung.zeigen(a, "Es fehlt nichts in OneDrive."); return }
         a.notizRecht(); val app = a.applicationContext
-        if (!Arbeit.start(a, "Hochladen nach OneDrive", Arbeit.DATEN) { melde, ab -> hochladen(app, l, nurWlan, melde, ab) }) Meldung.zeigen(a, "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten.")
-        else Meldung.zeigen(a, "Das Hochladen läuft, auch wenn du Piks verlässt.", ms = 5000)
+        val nr = Arbeit.anstellen(a, "Hochladen nach OneDrive", Arbeit.DATEN) { melde, ab -> hochladen(app, l, nurWlan, melde, ab) }
+        Meldung.zeigen(a, Arbeit.wort(nr, "Das Hochladen läuft, auch wenn du Piks verlässt."), ms = 5000)
     }
 
     fun anmelden(a: MainActivity, schreiben: Boolean = false, fertig: () -> Unit) {
