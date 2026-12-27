@@ -77,7 +77,7 @@ object Handy {
             val stempel = Bestand.fassung * 31 + Erkennen.fassung * 7 + merkmal(); if (neu != dort || stempel != hier) abgleichFaellig = true; dort = neu
             if (abgleichFaellig && !Bestand.laeuft && System.currentTimeMillis() - zuletzt > 15_000 || sofort) { sofort = false; abgleichFaellig = false; zuletzt = System.currentTimeMillis(); text = "Gleicht ab"; dort = abgleichen(a); hier = Bestand.fassung * 31 + Erkennen.fassung * 7 + merkmal(); text = "" }
             if (st.i("wartet") > 0) holen(a); warte().firstOrNull()?.let { bringen(a, it) } } } }
-    private fun merkmal() = Merk.hole("fav", emptyList<String>()).hashCode() + Merk.alben().hashCode() + Merk.hole<Any?>("momente", null).hashCode()
+    private fun merkmal() = Merk.hole("fav", emptyList<String>()).hashCode() + Merk.alben().hashCode() + Merk.hole<Any?>("momente", null).hashCode() + Profile.zeiten().hashCode()
 
     // ---------- Abgleichen ----------
     private fun mengen(k: String): Map<String, Set<String>> = synchronized(this) { (j[k] as? Map<*, *>)?.entries?.associate { (n, l) -> n.toString() to (l as List<*>).map { it.toString() }.toSet() } ?: emptyMap() }
@@ -91,12 +91,15 @@ object Handy {
         val mo = Einklang.momente(mengen("momente"), (d.m["momente"] as? Map<*, *> ?: emptyMap<Any, Any>()).entries.mapNotNull { (n, l) -> k.getOrNull(n.toString().toInt())?.let { it to (l as List<*>).map { w -> w.toString() }.toSet() } }.toMap(), Merk.hole<Map<String, Any?>>("momente", emptyMap()).entries.mapNotNull { (id, l) -> kenn[id]?.let { it to (l as? List<*> ?: emptyList<Any>()).map { m -> wort(J(m)) }.toSet() } }.toMap(), beide)
         val am = d.a("personen").map { J(it) }.map { p -> val b = java.nio.ByteBuffer.wrap(Base64.getDecoder().decode(p.s("m"))).asFloatBuffer(); Einklang.Person(p.l("id"), p.s("name"), p.b("weg"), p.i("n"), FloatArray(b.remaining()) { i -> b.get(i) }) }
         val na = Einklang.namen(synchronized(this) { j["personen"] as? List<*> ?: emptyList<Any>() }.map { J(it) }.map { Einklang.Paar(it.l("a"), it.l("b"), it.s("name")) }, am, Erkennen.fuerEinklang(), synchronized(this) { j["zwei"] as? List<*> ?: emptyList<Any>() }.map { it.toString() }.toSet())
-        val r = J(Js.lies(a.frage(Js.text(mapOf("was" to "setzen", "favAn" to fav.dazuA, "favAus" to fav.wegA, "albenDazu" to alben.dazuA, "albenWeg" to alben.wegA, "momente" to mo.a, "namen" to na.a.mapKeys { "${it.key}" }, "fragen" to na.fragen.size)), warten = 120_000).kopf)).gut()
+        // Ältere Fassungen am Handy kennen noch keine Profile
+        val dort = (d.m["profile"] as? List<*>)?.filterIsInstance<Map<String, Any?>>()?.filter { it["id"] is String }; val (hin, her) = if (dort == null) emptySet<String>() to emptySet() else Einklang.juenger(dort.associate { it["id"].toString() to J(it).l("zeit") }, Profile.zeiten())
+        val r = J(Js.lies(a.frage(Js.text(mapOf("was" to "setzen", "favAn" to fav.dazuA, "favAus" to fav.wegA, "albenDazu" to alben.dazuA, "albenWeg" to alben.wegA, "momente" to mo.a, "namen" to na.a.mapKeys { "${it.key}" }, "fragen" to na.fragen.size, "profile" to Profile.alle().filter { it["id"] in hin })), warten = 120_000).kopf)).gut()
         fun ids(l: Collection<String>) = l.flatMap { nach[it] ?: emptyList() }
         if (fav.dazuB.isNotEmpty()) Merk.favorit(ids(fav.dazuB), true); if (fav.wegB.isNotEmpty()) Merk.favorit(ids(fav.wegB), false)
         for (n in alben.dazuB.keys + alben.wegB.keys) { val name = Merk.alben().keys.firstOrNull { it.trim() == n } ?: n; val weg = ids(alben.wegB[n] ?: emptySet()).toSet(); Merk.album(name, ((Merk.alben()[name] ?: emptyList()).filter { it !in weg } + ids(alben.dazuB[n] ?: emptySet())).distinct()) }
         if (mo.b.isNotEmpty()) { val m = LinkedHashMap(Merk.hole<Map<String, Any?>>("momente", emptyMap())); for ((q, l) in mo.b) for (id in nach[q] ?: continue) if (l.isEmpty()) m.remove(id) else m[id] = l.map { w -> val t = w.split(','); mapOf("zeit" to t[0].toLong(), "art" to t[1].toInt(), "drop" to (t[2] == "1"), "wo" to t[3].toInt()) }; Merk.setze("momente", m) }
         for ((id, n) in na.b) runCatching { Erkennen.benennen(id.toInt(), n) }.onFailure { protokoll("Name", it) }
+        if (her.isNotEmpty()) { Profile.nimm(dort!!.filter { it["id"] in her }); merkNeu++ }
         fragen = na.fragen; setze("basis" to mapOf("fav" to fav.neu.toList()), "alben" to alben.basis.mapValues { it.value.toList() }, "momente" to mo.basis.mapValues { it.value.toList() }, "personen" to na.basis.map { mapOf("a" to it.a, "b" to it.b, "name" to it.name) }, "zuletzt" to System.currentTimeMillis())
         if (fav.dazuB.isNotEmpty() || fav.wegB.isNotEmpty() || alben.dazuB.isNotEmpty() || alben.wegB.isNotEmpty() || mo.b.isNotEmpty()) merkNeu++
         return r.l("fassung") }

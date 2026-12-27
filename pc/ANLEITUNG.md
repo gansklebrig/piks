@@ -45,6 +45,15 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.
 - Piks merkt sich jeden Schnitt von selbst unter **Angefangene Filme**.
 
+### Profile
+
+Ganz oben unter „Ganzer Film“ steht das **Profil**. Es merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Autoschnitt, Übergänge, Farben, Lautstärke, dazu Größe, Bilder je Sekunde und Dateiart beim Speichern. Aufnahmen, Musik und Schnitte gehören nicht dazu.
+
+- **Speichern und laden:** Klick auf „Profil“ oder die Taste **P**.
+- **Für jeden neuen Film:** gleich nach dem Speichern anklicken, oder unter „Profile verwalten“ den Stern setzen. Das gilt für jedes Gerät einzeln.
+- **Danach geändert:** Weicht der Film vom Profil ab, bringt ein Klick das Profil auf den jetzigen Stand.
+- Ist das Handy verbunden, stehen dieselben Profile auf beiden Geräten.
+
 ### Lange Filme und die Länge der Musik
 
 - **Autoschnitt** schneidet bis zur vollen Länge des Lieds, auch ein Set von einer Stunde: Regler ganz nach rechts oder „Das ganze Lied“. Lieder bis drei Stunden gehen im Takt.

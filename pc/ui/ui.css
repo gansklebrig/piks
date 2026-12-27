@@ -85,3 +85,4 @@ kbd { font: 13px Instrument; border: 1px solid #4a3f26; background: var(--hoch);
 
 /* Personen */
 .karte.person { text-align: center; display: grid; justify-items: center } .karte.person img { width: 100%; max-width: 170px; aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: #171511; border: 2px solid transparent } .karte.person:hover img { border-color: var(--gold) }
+.profil { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border: 1px solid #4a3f26; border-radius: 10px; background: var(--hoch) } .profil:hover { border-color: var(--gold) } .profil > svg:first-child { color: var(--gold) } .menue { max-height: calc(100vh - 16px); overflow-y: auto }

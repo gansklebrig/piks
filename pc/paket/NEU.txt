@@ -1,6 +1,6 @@
-Ultrabreite Filme in UWQHD
+Einstellungsprofile
 
-- Neues Format „Ultrabreit 21:9“ für Filme und Collagen, gespeichert in 3440 × 1440, 2560 × 1080 oder 3840 × 1608.
-- Sind die meisten Aufnahmen schon ultrabreit, wählt Piks das Format von selbst.
-- Fotos lassen sich auf 21:9 zuschneiden, zum Beispiel als Hintergrund.
-- Die Vorschau ist auf großen Bildschirmen schärfer.
+- Ganz oben unter „Ganzer Film“ gibt es jetzt „Profil“: Es merkt sich Format, Autoschnitt, Übergänge, Farben, Lautstärke und alles beim Speichern.
+- Einmal speichern, danach mit zwei Klicks laden, auch mit der Taste P.
+- Ein Profil kann für jeden neuen Film von selbst gelten.
+- Ist das Handy verbunden, stehen dieselben Profile auf beiden Geräten. Dafür braucht es die neueste Fassung von Piks am Handy.

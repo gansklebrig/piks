@@ -130,3 +130,15 @@ object Merk {
     fun alben(): Map<String, List<String>> = hole("alben", emptyMap())
     @Synchronized fun album(n: String, ids: List<String>?) { val m = LinkedHashMap(alben()); if (ids == null) m.remove(n) else m[n] = ids; setze("alben", m) }
 }
+
+/** Einstellungsprofile für Filme. Jedes trägt den Zeitpunkt seiner letzten Änderung; beim Abgleich mit dem Handy gewinnt das jüngere. Gelöschte bleiben als Vermerk, sonst kämen sie vom Handy zurück. */
+object Profile {
+    const val HOECHSTENS = 200
+    fun alle(): List<Map<String, Any?>> = Merk.hole<List<Any?>>("profile", emptyList()).filterIsInstance<Map<String, Any?>>()
+    /** Nur was in [j] steht, ändert sich; Angaben, die nur das Handy kennt, bleiben erhalten */
+    @Synchronized fun setze(j: J): String { val l = alle(); val id = j.s("id").take(40).ifEmpty { de.gansklebrig.piks.Draht.zufall(8) }; val alt = l.firstOrNull { it["id"] == id }; val neu = LinkedHashMap(alt ?: emptyMap()); neu["id"] = id; if (j.b("weg")) { neu.clear(); neu["id"] = id; neu["weg"] = true } else { if (j.hat("name")) neu["name"] = j.s("name").trim().take(60).ifEmpty { "Profil" }; for (t in listOf("film", "auto", "sichern")) (j.m[t] as? Map<*, *>)?.let { n -> neu[t] = LinkedHashMap((neu[t] as? Map<*, *>) ?: emptyMap<Any, Any>()).also { it.putAll(n) } } }
+        neu["zeit"] = maxOf(System.currentTimeMillis(), ((alt?.get("zeit") as? Number)?.toLong() ?: 0) + 1); if (alt == null && l.count { it["weg"] != true } >= HOECHSTENS) throw Grund("Mehr als $HOECHSTENS Profile gehen nicht."); Merk.setze("profile", l.filter { it["id"] != id } + neu); return id }
+    fun zeiten() = alle().associate { it["id"].toString() to ((it["zeit"] as? Number)?.toLong() ?: 0L) }
+    /** Vom Handy: nur die Einträge, die dort jünger sind */
+    @Synchronized fun nimm(l: List<Map<String, Any?>>) { val z = l.associateBy { it["id"].toString() }; Merk.setze("profile", alle().filter { it["id"].toString() !in z } + z.values) }
+}

@@ -45,7 +45,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
         if (x.requestMethod != "GET") { antwort(x, 405, "text/plain", ByteArray(0)); return }
         try { when (pfad) {
             "/" -> antwort(x, 200, "text/html; charset=utf-8", oberflaeche("ui.html").readText().replace("GEHEIM", geheim).toByteArray())
-            "/ui.css", "/symbole.js", "/ui.js", "/galerie.js", "/betrachter.js", "/foto.js", "/schau.js", "/film.js", "/collage.js", "/extra.js", "/personen.js", "/handy.js", "/tresor.js", "/start.js" -> antwort(x, 200, if (pfad.endsWith("css")) "text/css; charset=utf-8" else "text/javascript; charset=utf-8", oberflaeche(pfad.substring(1)).let { f -> if (pfad.endsWith("css")) f.readText().replace("GEHEIM", geheim).toByteArray() else f.readBytes() })
+            "/ui.css", "/symbole.js", "/ui.js", "/galerie.js", "/betrachter.js", "/foto.js", "/schau.js", "/profile.js", "/film.js", "/collage.js", "/extra.js", "/personen.js", "/handy.js", "/tresor.js", "/start.js" -> antwort(x, 200, if (pfad.endsWith("css")) "text/css; charset=utf-8" else "text/javascript; charset=utf-8", oberflaeche(pfad.substring(1)).let { f -> if (pfad.endsWith("css")) f.readText().replace("GEHEIM", geheim).toByteArray() else f.readBytes() })
             "/InstrumentSans.ttf", "/Marcellus.ttf" -> antwort(x, 200, "font/ttf", File(Orte.programm, pfad.substring(1)).readBytes(), true)
             "/strom" -> strom(x)
             "/klein" -> antwort(x, 200, "image/jpeg", (if (q["id"]!!.startsWith("u:")) Bildchen.von(ding(q), 0) else Bilder.klein(ding(q))).readBytes(), true)
@@ -109,7 +109,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
 
     private fun tun(was: String, j: J): Any? {
         when (was) {
-            "start" -> return mapOf("version" to Updater.version, "ordner" to Merk.ordner().map { it.path }, "fav" to Merk.hole("fav", emptyList<String>()), "alben" to Merk.alben(), "momente" to Merk.hole<Any?>("momente", null), "einst" to Merk.hole<Any?>("einst", null), "updateAn" to Merk.hole("updateAn", true), "filmOrdner" to Merk.filme().path, "tresor" to TresorPc.stand(),
+            "start" -> return mapOf("version" to Updater.version, "ordner" to Merk.ordner().map { it.path }, "fav" to Merk.hole("fav", emptyList<String>()), "alben" to Merk.alben(), "momente" to Merk.hole<Any?>("momente", null), "profile" to Profile.alle(), "einst" to Merk.hole<Any?>("einst", null), "updateAn" to Merk.hole("updateAn", true), "filmOrdner" to Merk.filme().path, "tresor" to TresorPc.stand(),
                 "filter" to Farbe.FILTER.map { it.first }, "licht" to Farbe.LICHT, "ton" to Farbe.TON, "farben" to Farbe.FARBEN, "je" to Farbe.JE, "ueber" to Wirkung.NAMEN, "effekte" to Wirkung.EFFEKTE.map { listOf(it.first, it.second) }, "fahrten" to Ausschnitt.NAMEN, "arten" to de.gansklebrig.piks.Felder.ARTEN.map { listOf(it.first, it.second) })
             "bestand" -> { val o = LinkedHashMap<String, Int>(); val l = Bestand.alle(); val z = l.map { d -> listOf(d.id, d.art, d.name, o.getOrPut(d.ordner) { o.size }, d.datum, d.breite, d.hoehe, d.dauer, d.groesse, if (d.fern) 1 else 0, d.geaendert) }; return mapOf("fassung" to Bestand.fassung, "ordner" to o.keys.toList(), "l" to z, "lieder" to Bestand.lieder().map { listOf(it.id, it.name, it.dauer, if (it.fern) 1 else 0, it.ordner) }) }
             "ding" -> return ding(j).kurz()
@@ -118,6 +118,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "ordner/weg" -> { Merk.setze("ordner", Merk.ordner().map { it.path } - j.s("ordner")); neuLesen(); return mapOf("ordner" to Merk.ordner().map { it.path }) }
             "ordner/filme" -> { val f = Fenster.ordnerWahl("Wohin sollen fertige Filme?") ?: return mapOf("ordner" to Merk.filme().path); Merk.setze("filmOrdner", f.path); return mapOf("ordner" to f.path) }
             "fav" -> { Merk.favorit(ids(j), j.b("an")); return null }
+            "profil" -> { val id = Profile.setze(j); return mapOf("id" to id, "profile" to Profile.alle()) }
             "album" -> { val n = j.s("name").trim().take(80); if (n.isEmpty()) throw Grund("Gib dem Album einen Namen."); Merk.album(n, if (j.hat("ids")) ids(j).distinct() else null); return mapOf("alben" to Merk.alben()) }
             "album/name" -> { val a = Merk.alben(); val n = j.s("neu").trim().take(80); if (n.isEmpty()) throw Grund("Gib dem Album einen Namen."); if (n in a) throw Grund("Dieses Album gibt es schon."); val l = a[j.s("alt")] ?: throw Grund("Dieses Album gibt es nicht mehr."); Merk.album(n, l); Merk.album(j.s("alt"), null); return mapOf("alben" to Merk.alben()) }
             "momente" -> { val m = LinkedHashMap(Merk.hole<Map<String, Any?>>("momente", emptyMap())); if (j.a("l").isEmpty()) m.remove(j.s("id")) else m[j.s("id")] = j.a("l"); Merk.setze("momente", m); return null }
@@ -155,7 +156,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "entwurf/weg" -> { Entwuerfe.weg(j.s("name")); return null }
 
             // ---------- Handy ----------
-            "merk" -> return mapOf("fav" to Merk.hole("fav", emptyList<String>()), "alben" to Merk.alben(), "momente" to Merk.hole<Any?>("momente", null))
+            "merk" -> return mapOf("fav" to Merk.hole("fav", emptyList<String>()), "alben" to Merk.alben(), "momente" to Merk.hole<Any?>("momente", null), "profile" to Profile.alle())
             "handy/koppeln" -> return arbeit("Handy verbinden") { m, ab -> Handy.koppeln(j.s("code"), j.s("adresse"), m, ab) }
             "handy/trennen" -> { Handy.trennen(); return null }
             "handy/jetzt" -> { Handy.jetzt(); return null }
