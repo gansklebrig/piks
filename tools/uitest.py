@@ -69,6 +69,17 @@ def runter(s, n=6):
         wisch(.5, .62, .5, .85, 400)
         if finde(s, t=1): return
     raise RuntimeError(f"beim Rollen nicht gefunden: „{s}“")
+def chip(ziel, *reihe):
+    """Knopf in einer waagerechten Reihe: schiebt sie, bis er da ist. [reihe] = Knöpfe, an denen die Reihe zu erkennen ist"""
+    W, H = groesse()
+    for weg in (0, -1, -1, -1, 1, 1, 1, 1):
+        if weg:
+            k = next((k for k in (finde(r, t=1) for r in reihe) if k), None)
+            if not k: raise RuntimeError(f"Reihe nicht gefunden: {reihe}")
+            y = (k[2][1] + k[2][3]) // 2; adb(f"input swipe {W // 2} {y} {W // 2 + int(weg * W * .4)} {y} 400"); time.sleep(.9)
+        k = finde(ziel, t=1)
+        if k and k[2][0] > W * .02 and k[2][2] < W * .98: tippen(k[2]); time.sleep(1); return
+    raise RuntimeError(f"in der Reihe nicht gefunden: „{ziel}“")
 def lebt(): return adb(f"pidof {PKG}").strip() != ""
 def start(): adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
 def neu(): adb(f"am force-stop {PKG}"); start()
@@ -935,10 +946,10 @@ def main():
     @schritt("Autoschnitt mit Profil: speichern, für neue Filme, ganzes Lied, UWQHD")
     def _():
         for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"prof{i}", f, 9, -150 - i)
-        lied("/tmp/Profillied.mp3", 124, .37, 230, 48); run("adb push /tmp/Profillied.mp3 /sdcard/Music/Profillied.mp3"); scan(); videos_waehlen(3); tipp("Format", True); time.sleep(1); runter("Ultrabreit 21:9"); tipp("Ultrabreit 21:9"); time.sleep(1.5); foto("uwqhd"); runter("Andere Aufnahmen"); tipp("Andere Aufnahmen"); time.sleep(.6); tipp("Schnitt", True); time.sleep(.6)
+        lied("/tmp/Profillied.mp3", 124, .37, 230, 48); run("adb push /tmp/Profillied.mp3 /sdcard/Music/Profillied.mp3"); scan(); videos_waehlen(3); tipp("Format", True); time.sleep(1); chip("Ultrabreit 21:9", "Hoch 9:16", "Quadrat", "Quer 4:3"); time.sleep(1.5); foto("uwqhd"); runter("Andere Aufnahmen"); tipp("Andere Aufnahmen"); time.sleep(.6); tipp("Schnitt", True); time.sleep(.6)
         runter("Autoschnitt"); tipp("Autoschnitt"); time.sleep(1); erlauben(); time.sleep(1.5); tipp("Profillied"); braucht("Beginnt sofort", 40); tipp("Ruhiger Ausklang"); b = finde("Länge des Films")[2]; adb(f"input tap {b[2] - 6} {(b[1] + b[3]) // 2}"); time.sleep(.8); foto("profil_auto"); braucht("das ganze Lied"); tipp("Los", True); braucht("Andere Version", 400); foto("profil_geschnitten"); t = finde("Stücke, ") or finde("Originalton"); wort = (t[0] or t[1]) if t else "?"; time.sleep(12)
         profil_speichern("Feuer"); tipp("Immer nehmen"); braucht("gilt ab jetzt", 6); time.sleep(4); runter("Profil „Feuer“"); braucht("Geladen"); foto("profil_da")
-        tipp("Format", True); time.sleep(.8); tipp("Quer 16:9"); time.sleep(.8); tipp("Schnitt", True); runter("Profil „Feuer“"); braucht("Danach geändert"); tipp("Profil „Feuer“"); time.sleep(1); braucht("auf jetzigen Stand bringen"); foto("profil_geaendert"); tipp("Feuer", True); braucht("ist geladen", 8); time.sleep(9); braucht("Geladen"); tipp("Schließen", True); time.sleep(1.5)
+        tipp("Format", True); time.sleep(.8); chip("Quer 16:9", "Hoch 9:16", "Quadrat", "Ultrabreit"); time.sleep(.8); tipp("Schnitt", True); runter("Profil „Feuer“"); braucht("Danach geändert"); tipp("Profil „Feuer“"); time.sleep(1); braucht("auf jetzigen Stand bringen"); foto("profil_geaendert"); tipp("Feuer", True); braucht("ist geladen", 8); time.sleep(9); braucht("Geladen"); tipp("Schließen", True); time.sleep(1.5)
         # Ein neuer Film beginnt mit dem Profil
         videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("1080 Bildpunkte"); zurueck(); time.sleep(.6)
         runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); tipp("Profil löschen"); braucht("Profil gelöscht", 6); time.sleep(2.5); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
