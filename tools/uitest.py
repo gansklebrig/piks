@@ -930,6 +930,66 @@ def main():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in ("takt", "drop", "handy", "cuts", "wackel")) + " /sdcard/Movies/Piks/Film_*.mp4"); scan()   # sonst stehen im Raster oben nur noch Testvideos
         neu(); tipp("Alben", True); time.sleep(2); tipp("Feuerinsel"); time.sleep(1.5); tipp("Menü", True); foto("album_menue"); tipp("Alle weitergeben"); foto("weitergeben"); tipp("Als kleines Paket"); braucht(".zip", 60); foto("paket"); zurueck(); time.sleep(1.5)
         if not lebt(): raise RuntimeError("App nach dem Teilen beendet")
+    @schritt("PC: koppeln, abgleichen, hin und her senden")
+    def _():
+        """Gegen das echte PC-Programm (Zweig pc), verbunden über „adb forward“ statt WLAN"""
+        import hashlib, json, urllib.request
+        jar = os.environ.get("PIKS_PC", "")
+        if not os.path.exists(f"{jar}/piks.jar"): raise RuntimeError("PC-Programm fehlt: " + jar)
+        q = f"/data/data/{PKG}/databases/galerie.db"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=90).stdout.strip(); O = "/tmp/pc"
+        def vor_pc(): run("adb forward tcp:47817 tcp:47817")
+        def als_root(sql):
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); vor_pc()
+            try: return geraet(f'sqlite3 {q} "{sql}"')
+            finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30); vor_pc()
+        run(f"rm -rf {O}; mkdir -p {O}/daten {O}/bilder {O}/filme; cp /tmp/m/kam/*.jpg {O}/bilder/"); jetzt = time.strftime("%Y:%m:%d %H:%M:%S")
+        run(f"convert {HIER}/testbilder/see.jpg -flip /tmp/vom-handy.jpg; exiftool -q -overwrite_original '-DateTimeOriginal={jetzt}' /tmp/vom-handy.jpg; adb push /tmp/vom-handy.jpg /sdcard/DCIM/Camera/vom-handy.jpg; ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30:duration=20 -vf noise=alls=40:allf=t -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p {O}/bilder/vom-pc.mp4", 200); scan()
+        json.dump({"ordner": [f"{O}/bilder"], "filmOrdner": f"{O}/filme"}, open(f"{O}/daten/merk.json", "w"))
+        log = open(f"{OUT}/pc.txt", "w"); vor_pc()
+        def pc_an(): return subprocess.Popen(["java", f"-Dpiks.daten={O}/daten", f"-Dpiks.programm={jar}", "-Dpiks.handy=127.0.0.1:47817", "-cp", f"{jar}/piks.jar", "de.gansklebrig.piks.pc.HauptKt", "--kein-fenster", "--port", "8791", "--geheim", "test"], stdout=log, stderr=log)
+        def api(p, **d):
+            with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:8791/api/{p}", json.dumps(d).encode(), {"X-Piks": "test"}), timeout=60) as r: return json.loads(r.read() or b"null")
+        def stand():
+            with urllib.request.urlopen("http://127.0.0.1:8791/strom?g=test", timeout=20) as r:
+                for z in r:
+                    if z.startswith(b"data: "): return json.loads(z[6:])
+        def warte(was, f, t=60):
+            ende = time.time() + t
+            while time.time() < ende:
+                try:
+                    w = f()
+                    if w: return w
+                except OSError: pass
+                time.sleep(1)
+            raise RuntimeError(f"nicht eingetreten: {was}; Stand {json.dumps((stand() or {}).get('handy'), ensure_ascii=False)[:500]}")
+        p = pc_an()
+        try:
+            warte("PC liest seine Ordner", lambda: len(api("bestand")["l"]) >= 20 and not stand()["lesen"], 120); warte("PC hat Gesichter", lambda: api("erkannt")["personen"] and not stand()["erkannt"]["text"], 240); nr = lambda: {x[2]: x[0] for x in api("bestand")["l"]}
+            ids = nr(); api("fav", ids=[ids["berge.jpg"], ids["see.jpg"]], an=True); api("album", name="Vom PC", ids=[ids["berge.jpg"], ids["vom-pc.mp4"]]); neu(); time.sleep(3)
+            tipp("Menü", True); foto("pc_menue"); tipp("Mein PC"); time.sleep(2); foto("pc_code"); code = next(k[1] for k in knoten() if k[1].startswith("Code "))[5:].replace(" ", ""); api("handy/koppeln", code=code, adresse=""); warte("gekoppelt", lambda: stand()["handy"]["da"]); braucht("Verbunden mit", 20); warte("erster Abgleich", lambda: stand()["handy"]["zuletzt"], 90); time.sleep(2); foto("pc_verbunden"); zurueck(); time.sleep(1)
+            # Handy → PC: das neueste Foto schicken
+            bild(); time.sleep(.6); mitte(); tipp("Details", True); braucht("vom-handy.jpg"); zurueck(); time.sleep(.6)
+            if not da("Mehr", 1): mitte()
+            run("adb logcat -c"); tipp("Mehr", True); runter("An den PC senden"); foto("pc_mehr"); tipp("An den PC senden"); z = f"{O}/filme/Vom Handy/vom-handy.jpg"; warte("Foto kommt am PC an", lambda: os.path.exists(z), 90); foto("pc_gesendet")
+            if open(z, "rb").read() != open("/tmp/vom-handy.jpg", "rb").read(): raise RuntimeError("Foto ist nicht Byte für Byte gleich")
+            gemeldet("Eine Datei ist am PC angekommen", 20)
+            # jetzt liegt es auf beiden: Der Favorit vom Handy gilt auch am PC
+            if not da("Favorit", 1): mitte()
+            tipp("Favorit", True); warte("Favorit vom Handy ist am PC", lambda: nr()["vom-handy.jpg"] in api("merk")["fav"], 60)
+            # PC → Handy: ein Video, danach Album und Momente
+            g = os.path.getsize(f"{O}/bilder/vom-pc.mp4"); api("handy/senden", ids=[ids["vom-pc.mp4"], ids["berge.jpg"]]); warte("Video auf dem Handy", lambda: stand()["handy"]["wartet"] == 0, 180); time.sleep(4); foto("pc_empfangen"); s = geraet("sha256sum /sdcard/Movies/Piks/vom-pc.mp4").split(" ")[0]
+            if s != hashlib.sha256(open(f"{O}/bilder/vom-pc.mp4", "rb").read()).hexdigest(): raise RuntimeError("Video ist nicht gleich: " + geraet("ls -la /sdcard/Movies/Piks/"))
+            if "berge" in geraet("ls /sdcard/Pictures/Piks/"): raise RuntimeError("Schon Vorhandenes ist doppelt")
+            api("momente", id=ids["vom-pc.mp4"], l=[{"zeit": 4000, "art": 0, "drop": True, "wo": 0}]); wer = next(x["id"] for x in api("erkannt")["personen"] if ids["p0.jpg"] in x["l"]); vorher = next(x["name"] for x in api("erkannt")["personen"] if x["id"] == wer); api("person/name", id=wer, name="Barack H"); a0 = stand()["handy"]["zuletzt"]; api("handy/jetzt"); warte("zweiter Abgleich", lambda: stand()["handy"]["zuletzt"] > a0 and not stand()["handy"]["text"], 60); time.sleep(3)
+            namen = lambda: als_root("select name from person where weg=0 and name<>''").splitlines(); n = namen(); f = als_root("select count(*) from fav"); al = als_root("select a.name, count(*) from album a join albumbild b on a.id=b.album group by a.id"); m = als_root("select zeit, aufdrop from moment where zeit=4000")
+            if "Vom PC|2" not in al or "4000|1" not in m or int(f) < 3 or "Barack H" not in n: raise RuntimeError(f"am Handy: Alben {al}, Momente {m}, Favoriten {f}, Personen {n}, am PC hieß sie {vorher!r}, Fragen {stand()['handy']['fragen']}")
+            # wieder zurück, damit die anderen Schritte denselben Stand finden; dabei zeigt sich, dass Umbenennen und Wegnehmen wandern
+            warte("wieder verbunden", lambda: stand()["handy"]["verbunden"], 60); api("person/name", id=wer, name="Barack"); api("fav", ids=[ids["berge.jpg"], ids["see.jpg"]], an=False); a0 = stand()["handy"]["zuletzt"]; api("handy/jetzt"); warte("dritter Abgleich", lambda: stand()["handy"]["zuletzt"] > a0 and not stand()["handy"]["text"], 60); time.sleep(3); f2 = als_root("select count(*) from fav"); n2 = namen()
+            if int(f2) != int(f) - 2 or "Barack" not in n2: raise RuntimeError(f"Wegnehmen oder Umbenennen wandert nicht: Favoriten {f} → {f2}, Personen {n2}")
+            # Handy weg und wieder da, dann am Handy trennen
+            warte("wieder verbunden", lambda: stand()["handy"]["verbunden"], 60); adb("input keyevent HOME"); warte("Handy hört nicht mehr zu", lambda: not stand()["handy"]["verbunden"], 30); neu(); warte("von selbst wieder verbunden", lambda: stand()["handy"]["verbunden"], 40); tipp("Menü", True); braucht("Verbunden mit"); tipp("Mein PC"); tipp("Verbindung trennen"); foto("pc_trennen"); tipp("Trennen", True); time.sleep(2); zurueck(0 if da("Galerie", 1) else 1); tipp("Menü", True); tipp("Mein PC"); braucht("Gilt noch"); warte("PC merkt die Trennung", lambda: not stand()["handy"]["da"], 60); return f"am PC hieß sie vorher {vorher!r}, Personen am Handy {n}, Video {g // 1000} kB"
+        finally:
+            p.kill(); log.close(); run(f"cat {O}/daten/*.log {O}/daten/protokoll* >> {OUT}/pc.txt"); run("adb forward --remove tcp:47817"); adb("rm -f /sdcard/Movies/Piks/vom-pc.mp4 /sdcard/DCIM/Camera/vom-handy.jpg"); scan()
     @schritt("OneDrive: Anzeige mit erfundenem Stand (nur im Testbau)")
     def _():
         adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); tipp("Menü", True); time.sleep(1); foto("menue"); tipp("in OneDrive gesichert"); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
@@ -1051,7 +1111,7 @@ def main():
         dienst_aus(d)
     @schritt("Design B")
     def _():
-        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); foto("B_galerie"); bild(); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge"); braucht("Barack")
+        neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); foto("einstellungen"); tipp("Design Passepartout"); time.sleep(4); foto("B_einstellungen"); zurueck(); time.sleep(2); tipp("Menü", True); tipp("Mein PC"); time.sleep(1); foto("B_pc"); zurueck(); time.sleep(1); foto("B_galerie"); bild(); time.sleep(1); foto("B_vollbild"); mitte(); time.sleep(1); foto("B_rahmen"); zurueck(); time.sleep(1); tipp("Alben", True); time.sleep(2); foto("B_wand"); wisch(.5, .8, .5, .2); foto("B_ordner"); tipp("Personen & Dinge", True); time.sleep(3); foto("B_dinge"); braucht("Barack")
     @schritt("Effekte in Design B")
     def _(): videos_waehlen(2); tipp("Effekte", True); time.sleep(1); foto("b_effekte"); runter("Vorlagen"); foto("b_effekte_unten"); tipp("Schnitt", True); runter("Autoschnitt"); foto("b_schnitt"); tipp("Schließen", True); time.sleep(1); videos_waehlen(2, "Videocollage"); foto("b_feld")
     @schritt("OneDrive-Reiter in Design B")

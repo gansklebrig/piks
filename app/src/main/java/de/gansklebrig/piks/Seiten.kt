@@ -144,6 +144,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
             b.zeile(R.drawable.ic_zu, "Diese Person nicht anzeigen") { Analyse.personWeg(person.id); a.schichtAb(this, true) }
         }
         if (art == GALERIE) b.zeile(R.drawable.ic_wolke, "OneDrive", if (Wolke.angemeldet(c)) Wolke.status else "Zeigen, was schon gesichert ist") { a.schichtAuf(WolkeSeite(c)) }
+        if (art == GALERIE) b.zeile(R.drawable.ic_pc, "Mein PC", Verbund.status(c)) { a.schichtAuf(PcSeite(c)) }
         if (art == GALERIE) b.zeile(R.drawable.ic_einst, "Einstellungen") { a.schichtAuf(Einstellungen(c)) }
         b.zeigen()
     }
@@ -174,6 +175,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
                     b.gruppe("Ordnen und sichern") {
                         zeile(R.drawable.ic_stift, "Umbenennen", if (l.size > 1) "Gemeinsamer Name mit Nummer" else "") { Aktionen.umbenennen(a, l, ende) }
                         if (Wolke.darfHochladen(c) && l.any { Wolke.stand(it) != true }) zeile(R.drawable.ic_hoch, "Nach OneDrive hochladen") { Wolke.hochladenStart(a, l.filter { Wolke.stand(it) != true }, Einst.an(c, "hoch_wlan", true)); ende() }
+                        zeile(R.drawable.ic_pc, "An den PC senden", if (Verbund.gekoppelt(c)) "In voller Qualität über dein WLAN" else "Dafür Handy und PC einmal verbinden") { Verbund.senden(a, l); ende() }
                         zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, l, ende) }
                     }
                     b.dazu(c.zeile(R.drawable.ic_info, "Zusammen " + bytes(l.sumOf { it.groesse }))); b.zeigen() }

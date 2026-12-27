@@ -287,6 +287,7 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             if (albumId != null) zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(albumId, listOf(m.id)) }
             zeile(R.drawable.ic_ordner, "In anderen Ordner verschieben") { Aktionen.verschieben(a, listOf(m)) }
             zeile(R.drawable.ic_stift, "Umbenennen") { Aktionen.umbenennen(a, listOf(m)) }
+            if (m.id > 0 && m.datei == null) zeile(R.drawable.ic_pc, "An den PC senden", if (Verbund.gekoppelt(context)) "In voller Qualität über dein WLAN" else "Dafür Handy und PC einmal verbinden") { stopp(); Verbund.senden(a, listOf(m)) }
             zeile(R.drawable.ic_schloss, "In den Tresor legen") { Tresor.hinein(a, listOf(m)) }
         }
         b.zeigen()

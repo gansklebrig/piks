@@ -97,6 +97,24 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Werkzeuge
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libimage-exiftool-perl imagemagick libjpeg-turbo-progs python3-numpy >/dev/null
+      # Handy und PC müssen zusammenpassen: Der erste Emulator spricht mit dem echten PC-Programm
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        if: matrix.teil == 1
+        with:
+          ref: pc
+          path: pcprogramm
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3   # v4
+        if: matrix.teil == 1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: PC-Programm übersetzen
+        if: matrix.teil == 1
+        run: |
+          cd pcprogramm; pc/paket/bauen.sh jar; A="$RUNNER_TEMP/pc"; mkdir -p "$A/netze"
+          cp pc/paket/build/piks.jar "$A/"; cp -r pc/ui "$A/ui"; cp pc/ui.html "$A/ui/"; cp pc/netze/*.tflite app/src/main/assets/gesicht.tflite "$A/netze/"; cp app/src/main/assets/schrift/*.ttf "$A/"
+          echo "PIKS_PC=$A" >> "$GITHUB_ENV"
       - name: Emulator-Test
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2
         env:
