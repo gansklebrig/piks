@@ -846,7 +846,7 @@ def main():
     def _():
         O = "/sdcard/Pictures/Jahr"
         try:
-            run(f"rm -rf /tmp/jahr; mkdir -p /tmp/jahr; for i in $(seq -w 1 108); do convert -size 320x180 xc:'hsl('$((10#$i * 3 % 360))',160,110)' /tmp/jahr/j$i.jpg; done; ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=640x360:r=30:d=6 -pix_fmt yuv420p -g 30 /tmp/jahr/v1.mp4; ffmpeg -y -loglevel error -f lavfi -i testsrc=s=640x360:r=30:d=6 -pix_fmt yuv420p -g 30 /tmp/jahr/v2.mp4; adb push /tmp/jahr {O}", 200); lied("/tmp/Jahreslied.mp3", 124, .37, 150, 48); run("adb push /tmp/Jahreslied.mp3 /sdcard/Music/Jahreslied.mp3"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Jahr"); tipp("Ordner Jahr"); time.sleep(2)
+            run(f"rm -rf /tmp/jahr; mkdir -p /tmp/jahr; for i in $(seq 101 208); do convert -size 320x180 xc:'hsl('$((i * 3 % 360))',160,110)' /tmp/jahr/j$i.jpg; done; ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=640x360:r=30:d=6 -pix_fmt yuv420p -g 30 /tmp/jahr/v1.mp4; ffmpeg -y -loglevel error -f lavfi -i testsrc=s=640x360:r=30:d=6 -pix_fmt yuv420p -g 30 /tmp/jahr/v2.mp4; adb push /tmp/jahr {O}", 200); lied("/tmp/Jahreslied.mp3", 124, .37, 150, 48); run("adb push /tmp/Jahreslied.mp3 /sdcard/Music/Jahreslied.mp3"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Jahr"); tipp("Ordner Jahr"); time.sleep(2)
             tipp("Menü", True); time.sleep(.6); tipp("Auswählen", True); time.sleep(.6); tipp("Alle", True); time.sleep(.8); braucht("110 ausgewählt"); tipp("Mehr", True); time.sleep(.6); braucht("Film schneiden"); braucht("Autoschnitt"); foto("jahr_auswahl"); zurueck(2)
             if not da("Menü", 2): tipp("Ordner Jahr"); time.sleep(2)
             tipp("Menü", True); time.sleep(.6); foto("jahr_menue"); tipp("Film daraus machen"); time.sleep(1); foto("jahr_blatt"); braucht("2 Videos und 108 Bilder"); tipp("Autoschnitt", True); time.sleep(4); erlauben(); time.sleep(1.5); lied_an("Jahreslied"); braucht("Beginnt sofort", 90); foto("jahr_auto"); braucht("das ganze Lied"); runter("Jede Aufnahme zeigen"); braucht("Alle 110 mindestens einmal"); run("adb logcat -c"); tipp("Los", True); braucht("Andere Version", 400); foto("jahr_fertig"); t = finde("Aufnahmen sind drin"); w = (t[0] or t[1]) if t else "?"
@@ -1019,7 +1019,7 @@ def main():
         if not f or f["film"]["format"] != 5 or f["film"]["balken"] != 2 or not f["auto"]["ganz"] or not f["auto"]["ausklang"]: raise RuntimeError(f"Profil falsch gespeichert: {l}")
         return json.dumps(f, ensure_ascii=False)[:600]
     def profil_speichern(name):
-        runter("Profil"); tipp("Profil"); time.sleep(1); foto("profil_blatt"); tipp("Jetzige Einstellungen speichern"); time.sleep(1); adb("input text " + name); time.sleep(.6); foto("profil_name"); tipp("Speichern", True); braucht(f"Profil „{name}“ gespeichert", 10)
+        runter("Profil"); tipp("Profil"); time.sleep(1); foto("profil_blatt"); tipp("Jetzige Einstellungen speichern"); time.sleep(1); adb("input text " + name); time.sleep(.6); foto("profil_name"); tipp("Speichern", True); tipp("Überschreiben", True, 2, muss=False); braucht(f"„{name}“ ", 10)
     @schritt("Autoschnitt mit Profil: speichern, für neue Filme, ganzes Lied, UWQHD")
     def _():
         for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"prof{i}", f, 9, -150 - i)
@@ -1028,7 +1028,7 @@ def main():
         profil_speichern("Feuer"); tipp("Immer nehmen"); braucht("gilt ab jetzt", 6); time.sleep(4); runter("Profil „Feuer“"); braucht("Geladen"); foto("profil_da")
         tipp("Format", True); time.sleep(.8); chip("Quer 16:9", "Hoch 9:16", "Quadrat", "Ultrabreit"); time.sleep(.8); tipp("Schnitt", True); runter("Profil „Feuer“"); braucht("Danach geändert"); tipp("Profil „Feuer“"); time.sleep(1); braucht("auf jetzigen Stand bringen"); foto("profil_geaendert"); tipp("Feuer", True); braucht("ist geladen", 8); time.sleep(9); braucht("Geladen"); tipp("Schließen", True); time.sleep(1.5)
         # Ein neuer Film beginnt mit dem Profil
-        videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("1080 Bildpunkte"); zurueck(); time.sleep(.6)
+        videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("Bildpunkte"); braucht("2560 × 1080"); zurueck(); time.sleep(.6)
         runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); run("adb logcat -c"); tipp("Profil löschen"); gemeldet("Profil gelöscht"); time.sleep(3); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
         videos_waehlen(2); runter("Profil"); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1); return f"{wort}; {j}"
     @schritt("PC: koppeln, abgleichen, hin und her senden")
