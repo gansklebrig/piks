@@ -33,12 +33,12 @@ object AutoSchnitt {
         /** 0 = leise, 1 = so laut wie die lauten Stellen des Lieds */
         fun bei(a: Double, b: Double) = ((10 * Math.log10(roh(a, b) / gross + 1e-4) + 14) / 14).coerceIn(0.0, 1.0) }
 
-    fun machen(h: Takt.Companion.Huelle, t: Takt?, drops: List<Int>, q: List<Quelle>, stil: Int, sekunden: Double, mitDrop: Boolean, muster: IntArray? = null, max: Int = 80, saat: Long = 0, anzahl: Int = 0, lupe: Int = 1, /** schon in einem anderen Feld zu sehen: Quelle, von, bis, dazu die Zeit in der Musik von, bis (alles ms) */ belegt: List<LongArray> = emptyList(), /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean = false, ausklang: Boolean = false): Ergebnis? {
+    fun machen(h: Takt.Companion.Huelle, t: Takt?, drops: List<Int>, q: List<Quelle>, stil: Int, sekunden: Double, mitDrop: Boolean, muster: IntArray? = null, max: Int = 80, saat: Long = 0, anzahl: Int = 0, lupe: Int = 1, /** schon in einem anderen Feld zu sehen: Quelle, von, bis, dazu die Zeit in der Musik von, bis (alles ms) */ belegt: List<LongArray> = emptyList(), /** ruhig beginnen, ruhig ausklingen */ einstieg: Boolean = false, ausklang: Boolean = false, /** jede Aufnahme mindestens einmal, soweit die Musik reicht */ jede: Boolean = false): Ergebnis? {
         if (q.isEmpty() || h.dauer < 1.5) return null; val k = Kraft(h); val z = java.util.Random(saat * 7919 + 17)
         val drop = if (t != null && mitDrop) drops.firstOrNull { t.zeit(it) > 2 } else null
         val p0 = if (t != null) imTakt(h, t, drop, k, stil, sekunden, muster, max, z, saat > 1) else frei(h, k, stil, sekunden, max); if (p0.isEmpty()) return null
-        val wunsch = q.sumOf { it.momente.size }; val soll = maxOf(if (anzahl > 0) anzahl else p0.size, wunsch).coerceAtMost(max); val p1 = if (soll == p0.size) p0 else zaehlen(p0, soll, t, q); val p = if (einstieg || ausklang) rahmen(p1, einstieg, ausklang, wunsch, q) else p1
-        gestalten(p, stil, z, lupe); val v = verteilen(p, q, z, if (saat > 1) .3 else .1, belegt); return Ergebnis(v, p[0].von, if (p.any { it.drop }) t!!.zeit(drop!!) else -1.0, t != null, zuSehen(v, q))
+        val wunsch = maxOf(q.sumOf { it.momente.size }, if (jede) q.size else 0); val soll = maxOf(if (anzahl > 0) anzahl else p0.size, wunsch).coerceAtMost(max); val p1 = if (soll == p0.size) p0 else zaehlen(p0, soll, t, q); val p = if (einstieg || ausklang) rahmen(p1, einstieg, ausklang, wunsch, q) else p1
+        gestalten(p, stil, z, lupe); val v = verteilen(p, q, z, if (saat > 1) .3 else .1, belegt, jede); return Ergebnis(v, p[0].von, if (p.any { it.drop }) t!!.zeit(drop!!) else -1.0, t != null, zuSehen(v, q))
     }
 
     /** Fügt zusammen oder teilt, bis es etwa [soll] Stücke sind. Schnitte bleiben auf den Schlägen, der Drop bleibt ein Anfang. */
@@ -121,15 +121,15 @@ object AutoSchnitt {
     }
 
     // ---------- Welche Stelle wohin ----------
-    private fun verteilen(p: List<Platz>, q: List<Quelle>, z: java.util.Random, streuung: Double, belegt: List<LongArray>): List<Teil> {
+    private fun verteilen(p: List<Platz>, q: List<Quelle>, z: java.util.Random, streuung: Double, belegt: List<LongArray>, jede: Boolean): List<Teil> {
         val wahl = arrayOfNulls<Teil>(p.size); val benutzt = IntArray(q.size); val weg = Array(q.size) { ArrayList<LongArray>() }; val streu = DoubleArray(q.size) { z.nextDouble() * streuung }
         for (b in belegt) if (b[0].toInt() in q.indices) { weg[b[0].toInt()] += longArrayOf(b[1], b[2]) }
-        momenteSetzen(p, q, z, wahl, benutzt, weg)
+        momenteSetzen(p, q, z, wahl, benutzt, weg); var offen = benutzt.count { it == 0 }
         // Zuerst der Drop, dann die lauten, dann der Rest. So landet das Beste dort, wo es zählt.
         for (i in p.indices.sortedWith(compareByDescending<Int> { p[it].drop }.thenByDescending { Math.round(p[it].kraft * 4) }.thenBy { it })) {
             if (wahl[i] != null) continue; val s = p[i]; val brauch = bedarf(s); var best = -1e9; var t: Teil? = null; val versatz = schlagStellen(s)
             for ((n, e) in q.withIndex()) {
-                var grund = streu[n] - .16 * benutzt[n]; if (q.size > 1 && belegt.any { it.size > 4 && it[0].toInt() == n && minOf(it[4] / 1000.0, s.bis) - maxOf(it[3] / 1000.0, s.von) > .3 * s.lang }) grund -= .5;   // gleichzeitig nicht dasselbe Video in zwei Feldern
+                var grund = streu[n] - .16 * benutzt[n]; if (jede && offen > 0 && benutzt[n] > 0) grund -= 9.0; if (q.size > 1 && belegt.any { it.size > 4 && it[0].toInt() == n && minOf(it[4] / 1000.0, s.bis) - maxOf(it[3] / 1000.0, s.von) > .3 * s.lang }) grund -= .5;   // gleichzeitig nicht dasselbe Video in zwei Feldern
                 val nachbar = listOfNotNull(wahl.getOrNull(i - 1), wahl.getOrNull(i + 1)).filter { it.quelle == n }; if (nachbar.isNotEmpty() && q.size > 1) grund -= .7
                 if (!e.video) { val w = grund + .42 - .8 * benutzt[n] - (if (s.lang > 5) .2 else 0.0) - (if (s.drop) .3 else 0.0); if (w > best) { best = w; t = Teil(n, 0, (s.lang * 1000).toLong(), s) }; continue }
                 val frei = e.bis - e.von; val lang = minOf(brauch, frei); if (lang < brauch) grund -= .6 + .5 * (1 - lang / brauch.toDouble())   // sonst bliebe das Bild am Ende stehen
@@ -142,7 +142,7 @@ object AutoSchnitt {
                 val schritt = maxOf(80L, minOf(lang / 3, frei / 60)); var a = e.von
                 while (true) { a = minOf(a, e.bis - lang); ansehen(a, 0.0); if (a >= e.bis - lang) break; a += schritt }
             }
-            val w = t!!; wahl[i] = w; benutzt[w.quelle]++; if (q[w.quelle].video) weg[w.quelle] += longArrayOf(w.von, w.bis)
+            val w = t!!; wahl[i] = w; if (benutzt[w.quelle]++ == 0) offen--; if (q[w.quelle].video) weg[w.quelle] += longArrayOf(w.von, w.bis)
         }
         return wahl.map { it!! }
     }

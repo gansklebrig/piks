@@ -132,6 +132,7 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         if (raster.liste.isNotEmpty() && art != TRESOR) b.zeile(R.drawable.ic_dia, "Diashow") { val s = Betrachter(c, { raster.liste }, raster.liste[0], null); a.schichtAuf(s); s.auf(null); s.diashow() }
         if (art == TRESOR) Tresor.menue(a, b) { neuLesen() }
         if (art == LISTE && raster.liste.isNotEmpty()) {
+            b.zeile(R.drawable.ic_film, "Film daraus machen", "Aus allen ${zahl(raster.liste.size)} Aufnahmen, auf Wunsch von selbst geschnitten") { Aktionen.filmAus(a, name, raster.liste) }
             b.zeile(R.drawable.ic_teilen, "Alle weitergeben", "Einzeln oder als ein Paket") { Aktionen.weitergeben(a, name, raster.liste) }
         }
         ordner?.let { Sicht.zeile(b, a, Sicht.ordnerSchl(it), name) }
@@ -165,9 +166,9 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
                     if (album != null && album.regel == null) b.zeile(R.drawable.ic_zu, "Aus diesem Album nehmen") { Lager.ausAlbum(album.id, l.map { it.id }); ende() }
                     if (person != null) b.zeile(R.drawable.ic_zu, "Das ist nicht $name") { Analyse.nichtDiese(person.id, l.map { it.id }); ende() }
                     b.gruppe("Film und Ton") {
-                        if (l.size <= FilmSeite.MAX && (l.size >= 2 || l.any { it.art == VIDEO })) zeile(R.drawable.ic_film, "Film schneiden", "Kürzen, ordnen, Musik darunterlegen") { ende(); a.schichtAuf(FilmSeite(c, l)) }
-                        if (l.size <= FilmSeite.MAX && l.any { it.art == VIDEO }) zeile(R.drawable.ic_auto, "Autoschnitt", "Piks schneidet die besten Stellen auf ein Lied") { ende(); a.schichtAuf(FilmSeite(c, l, auto = true)) }
-                        if (l.size in 2..FilmSeite.MAX && l.any { it.art == VIDEO }) zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { ende(); a.schichtAuf(FeldSeite(c, l)) }
+                        if ((l.size >= 2 || l.any { it.art == VIDEO })) zeile(R.drawable.ic_film, "Film schneiden", "Kürzen, ordnen, Musik darunterlegen") { ende(); a.schichtAuf(FilmSeite(c, l)) }
+                        if (l.any { it.art == VIDEO }) zeile(R.drawable.ic_auto, "Autoschnitt", "Piks schneidet die besten Stellen auf ein Lied") { ende(); a.schichtAuf(FilmSeite(c, l, auto = true)) }
+                        if (l.size >= 2 && l.any { it.art == VIDEO }) zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { ende(); a.schichtAuf(FeldSeite(c, l)) }
                         if (l.all { it.art == VIDEO }) zeile(R.drawable.ic_ton, "Guter Ton", if (l.size == 1) "Handyton durch eine saubere Aufnahme ersetzen" else "Eine Aufnahme für alle, Piks findet die Stellen") { if (l.size == 1) { ende(); a.schichtAuf(TonSeite(c, l[0])) } else GuterTon.viele(a, l, ende) }
                     }
                     b.gruppe("Bilder verändern") {

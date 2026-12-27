@@ -96,7 +96,7 @@ def erlauben():
 def teil(name):
     """Welcher der drei Emulatoren macht diesen Schritt? 1 = Galerie, OneDrive, Design B · 2 = Video und Film von Hand · 3 = Autoschnitt, Collage, Neues"""
     if name.startswith(("Lichtspur", "Video-Tempo", "Film", "Video beruhigen", "Guter Ton", "Musik von Hand", "Lied wechseln", "Cuts", "Bedienung", "Effekte:")): return "2"
-    return "3" if name.startswith(("Autoschnitt", "Videocollage", "Ränder", "Lied aus", "Medien", "Bearbeiten 1", "Bearbeiten 2", "Bearbeiten 3", "Mixer", "Bildschirm", "Musikauswahl")) else "1"
+    return "3" if name.startswith(("Autoschnitt", "Videocollage", "Ränder", "Lied aus", "Medien", "Bearbeiten 1", "Bearbeiten 2", "Bearbeiten 3", "Mixer", "Bildschirm", "Musikauswahl", "Ganzes Album")) else "1"
 bereit = []
 def schritt(name):
     def deco(f):
@@ -836,12 +836,23 @@ def main():
     def _():
         O = "/sdcard/Music/Sammlung"
         try:
-            run("ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=6 -c:a libmp3lame /tmp/mini.mp3")
-            for o, n in (("Techno/Live", 9), ("Techno/Alben", 22), ("Handpan", 4)): run(f"rm -rf /tmp/ml; mkdir -p '/tmp/ml'; for i in $(seq -w 1 {n}); do cp /tmp/mini.mp3 /tmp/ml/{o.split('/')[-1]}$i.mp3; done; adb shell mkdir -p '{O}/{o}'; adb push /tmp/ml/. '{O}/{o}/'", 90)
-            scan(); farbvideo("wahl", "0x305030", 6, 0); scan(); videos_waehlen(1); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); foto("wahl_quellen"); braucht("Alle Lieder auf dem Handy"); runter("Sammlung"); tipp("Sammlung", True); time.sleep(.8); braucht("Handpan"); tipp("Techno", True); time.sleep(1); foto("wahl_ordner"); braucht("Alles aus „Techno“"); braucht("31"); tipp("Alben", True); time.sleep(1); braucht("22 Lieder"); foto("wahl_lieder"); wisch(.5, .8, .5, .3); time.sleep(.6)
+            run("ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=6 -c:a libmp3lame /tmp/mini.mp3; adb push /tmp/mini.mp3 /sdcard/Music/Einzeln.mp3")
+            for o, n in (("Techno/Live", 9), ("Techno/Vinyl", 22), ("Handpan", 4)): run(f"rm -rf /tmp/ml; mkdir -p '/tmp/ml'; for i in $(seq -w 1 {n}); do cp /tmp/mini.mp3 /tmp/ml/{o.split('/')[-1]}$i.mp3; done; adb shell mkdir -p '{O}/{o}'; adb push /tmp/ml/. '{O}/{o}/'", 90)
+            scan(); farbvideo("wahl", "0x305030", 6, 0); scan(); videos_waehlen(1); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); foto("wahl_quellen"); braucht("Alle Lieder auf dem Handy"); runter("Sammlung"); tipp("Sammlung", True); time.sleep(.8); braucht("Handpan"); tipp("Techno", True); time.sleep(1); foto("wahl_ordner"); braucht("Alles aus „Techno“"); braucht("31"); tipp("Vinyl", True); time.sleep(1); braucht("22 Lieder"); foto("wahl_lieder"); wisch(.5, .8, .5, .3); time.sleep(.6)
             zurueck(); braucht("Alles aus „Techno“"); zurueck(); braucht("Handpan"); zurueck(); braucht("Alle Lieder auf dem Handy"); tipp("Alles durchsuchen"); adb("input text handp"); time.sleep(1.2); foto("wahl_suche"); braucht("Handpan3"); braucht("4 Lieder"); tipp("Nach Name", True); time.sleep(.7); braucht("Neueste zuerst"); tipp("Neueste zuerst", True); time.sleep(.5); tipp("Kürzeste zuerst", True); time.sleep(.5); braucht("Nach Name"); tipp("Handpan2"); time.sleep(2); braucht("Musik beginnt bei")
             tipp("Antippen wählt"); time.sleep(1.5); braucht("Zuletzt benutzt"); foto("wahl_zuletzt"); tipp("Zuletzt benutzt"); time.sleep(1); braucht("Handpan2"); zurueck(2); time.sleep(1); braucht("Musik beginnt bei"); return "Quellen, Ordner, Unterordner, Suche, Reihenfolge, zuletzt benutzt"
-        finally: adb(f"'rm -rf {O}'"); scan(); neu()
+        finally: adb(f"'rm -rf {O} /sdcard/Music/Einzeln.mp3'"); scan(); neu()
+    @schritt("Ganzes Album als Film: 110 Aufnahmen, jede kommt vor")
+    def _():
+        O = "/sdcard/Pictures/Jahr"
+        try:
+            run(f"rm -rf /tmp/jahr; mkdir -p /tmp/jahr; for i in $(seq -w 1 108); do convert -size 320x180 xc:'hsl('$((10#$i * 3 % 360))',160,110)' /tmp/jahr/j$i.jpg; done; ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=640x360:r=30:d=6 -pix_fmt yuv420p -g 30 /tmp/jahr/v1.mp4; ffmpeg -y -loglevel error -f lavfi -i testsrc=s=640x360:r=30:d=6 -pix_fmt yuv420p -g 30 /tmp/jahr/v2.mp4; adb push /tmp/jahr {O}", 200); lied("/tmp/Jahreslied.mp3", 124, .37, 150, 48); run("adb push /tmp/Jahreslied.mp3 /sdcard/Music/Jahreslied.mp3"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Jahr"); tipp("Ordner Jahr"); time.sleep(2)
+            tipp("Menü", True); time.sleep(.6); tipp("Auswählen", True); time.sleep(.6); tipp("Alle", True); time.sleep(.8); braucht("110 ausgewählt"); tipp("Mehr", True); time.sleep(.6); braucht("Film schneiden"); braucht("Autoschnitt"); foto("jahr_auswahl"); zurueck(2)
+            if not da("Menü", 2): tipp("Ordner Jahr"); time.sleep(2)
+            tipp("Menü", True); time.sleep(.6); foto("jahr_menue"); tipp("Film daraus machen"); time.sleep(1); foto("jahr_blatt"); braucht("2 Videos und 108 Bilder"); tipp("Autoschnitt", True); time.sleep(4); erlauben(); time.sleep(1.5); lied_an("Jahreslied"); braucht("Beginnt sofort", 90); foto("jahr_auto"); braucht("das ganze Lied"); runter("Jede Aufnahme zeigen"); braucht("Alle 110 mindestens einmal"); run("adb logcat -c"); tipp("Los", True); braucht("Andere Version", 400); foto("jahr_fertig"); t = finde("Aufnahmen sind drin"); w = (t[0] or t[1]) if t else "?"
+            if "Alle 110 Aufnahmen" not in w: raise RuntimeError("nicht alle Aufnahmen im Film: " + w)
+            time.sleep(12); tipp("Abspielen"); time.sleep(6); foto("jahr_laeuft"); return w if lebt() else "?"
+        finally: adb(f"'rm -rf {O} /sdcard/Music/Jahreslied.mp3'"); scan(); neu()
     @schritt("Autoschnitt auf den Ton eines Videos")
     def _():
         import numpy as np
@@ -866,7 +877,7 @@ def main():
     def _():
         adb("'rm -f /sdcard/DCIM/Camera/*.mp4'"); scan(); farbvideo("mdn0", "0xA01818", 6, -300); farbvideo("mdn1", "0x187818", 6, -301); lied("/tmp/Medienlied.mp3", 124, .37, 40, 16); adb("rm -f /sdcard/Music/*"); run("adb push /tmp/Medienlied.mp3 /sdcard/Music/Medienlied.mp3"); scan()
         videos_waehlen(2); runter("Medien"); braucht("2 Aufnahmen"); foto("medien_zeile"); tipp("Medien", True); time.sleep(1); foto("medien_blatt"); tipp("Medien hinzufügen", True); time.sleep(1.5); bilder(2); braucht("2 ausgewählt"); bilder(2); time.sleep(.5); braucht("Bilder antippen"); bilder(2); foto("medien_wahl"); tipp("Hinzufügen", True); time.sleep(1); foto("medien_wohin"); tipp("Ans Ende", True); time.sleep(1.5); wisch(.5, .62, .5, .9); wisch(.5, .62, .5, .9); braucht("Stück 3 von 4"); foto("medien_drin")
-        runter("Medien"); braucht("4 Aufnahmen"); tipp("Medien", True); time.sleep(1); tipp("Video 1 entfernen", True); time.sleep(1); braucht("Bild 2 entfernen"); foto("medien_weg"); zurueck(); time.sleep(.8); braucht("von 3"); tipp("Rückgängig", True); time.sleep(1.2); braucht("von 4");
+        runter("Medien"); braucht("4 Aufnahmen"); tipp("Medien", True); time.sleep(1); tipp("Video 1 entfernen", True); time.sleep(1); braucht("Bild 2 entfernen"); foto("medien_weg"); zurueck(); time.sleep(.8); wisch(.5, .62, .5, .9); wisch(.5, .62, .5, .9); braucht("von 3"); tipp("Rückgängig", True); time.sleep(1.2); braucht("von 4");
         videos_waehlen(2, "Autoschnitt"); erlauben(); time.sleep(1); lied_an("Medienlied"); braucht("Beginnt sofort", 60); tipp("Los", True); braucht("Andere Version", 240); time.sleep(1); runter("Medien"); tipp("Medien", True); time.sleep(1); tipp("Medien hinzufügen", True); time.sleep(1.5); bilder(1); tipp("Hinzufügen", True); time.sleep(1); tipp("Alles neu schneiden", True); time.sleep(2); braucht("Andere Version", 240); time.sleep(12); runter("Medien"); braucht("3 Aufnahmen"); tipp("Medien", True); time.sleep(1); foto("medien_auto"); tipp("Bild 1 entfernen", True); time.sleep(.6); zurueck(); time.sleep(.6)
         if not da("Neu schneiden", 2): raise RuntimeError("„Neu schneiden“ wird nicht angeboten")
         tipp("Neu schneiden", True); time.sleep(2); braucht("Andere Version", 240); time.sleep(12); runter("Medien"); braucht("2 Aufnahmen")
