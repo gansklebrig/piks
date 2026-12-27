@@ -52,3 +52,4 @@
 - Kotlin-Falle: lokale Funktionen `fun f() = …;` gehen nicht in einer Zeile mit weiteren Anweisungen, dort `{ return … }` schreiben.
 - Prüfen: `java -Dpiks.daten=<leer> -cp piks.jar de.gansklebrig.piks.pc.HauptKt --selbsttest <ordner>` (unter Linux mit `LC_ALL=C.UTF-8`), Bericht `selbsttest.txt`. Oberfläche: `--kein-fenster --port 8765 --geheim test`.
 - Regeln: nur Papierkorb, nie endgültig löschen · Dateien, die nur in OneDrive liegen, nie ungefragt lesen · Original nie überschreiben · Tresor nur im Arbeitsspeicher entschlüsseln · nie ein „latest“-Release für den PC (`make_latest: false`), sonst sieht das Handy es als Update.
+- Nicht in der Galerie: Einstellung `ohne` (`o:<Ordner>` samt Unterordnern, `a:<Album>`), gefiltert nur in `galerieListe()` (`galerie.js`); Suche, Ordner, Alben, Videos und Favoriten zeigen immer alles. Gegenstück am Handy: `Sicht.kt`. Gilt je Gerät.

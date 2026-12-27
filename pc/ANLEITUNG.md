@@ -11,6 +11,7 @@ Links steht die Leiste mit allen Bereichen. Die Taste **?** zeigt überall alle 
 - **Suchen:** etwa „Juli 2025“, „Video 2026“, „14.8.“ oder ein Teil des Namens oder Ordners.
 - Eine **Wolke** heißt: Die Datei liegt nur in OneDrive. Piks lädt sie erst herunter, wenn du zustimmst.
 - **Alben** sammeln Bilder, ohne sie zu bewegen.
+- **Ordner oder Alben aus der Galerie nehmen**, etwa Bildschirmfotos: unter „Ordner“ oder „Alben“ auf die drei Punkte, dann „Nicht in der Galerie zeigen“. Sie fehlen dann nur beim Durchscrollen und sind überall sonst wie gewohnt da. Alle auf einmal wählst du in der Galerie über das Zeichen neben der Suche oder mit der Taste **H**. Unterordner gehören immer dazu.
 - **Löschen** fragt nach und legt die Datei in den Papierkorb von Windows. Auf USB-Sticks und Netzlaufwerken gibt es keinen Papierkorb, dort löscht Piks nichts.
 
 ## Betrachter

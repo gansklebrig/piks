@@ -1,6 +1,5 @@
-Einstellungsprofile
+Ordner und Alben aus der Galerie nehmen
 
-- Ganz oben unter „Ganzer Film“ gibt es jetzt „Profil“: Es merkt sich Format, Autoschnitt, Übergänge, Farben, Lautstärke und alles beim Speichern.
-- Einmal speichern, danach mit zwei Klicks laden, auch mit der Taste P.
-- Ein Profil kann für jeden neuen Film von selbst gelten.
-- Ist das Handy verbunden, stehen dieselben Profile auf beiden Geräten. Dafür braucht es die neueste Fassung von Piks am Handy.
+- Bildschirmfotos oder andere Ordner müssen nicht mehr in der Galerie stehen: Unter „Ordner“ oder „Alben“ auf die drei Punkte klicken, dann „Nicht in der Galerie zeigen“.
+- Versteckt ist damit nichts. Unter „Ordner“, „Alben“, „Videos“, „Favoriten“ und in der Suche bleibt alles da.
+- Alle auf einmal: in der Galerie oben das Zeichen neben der Suche, oder die Taste H.
