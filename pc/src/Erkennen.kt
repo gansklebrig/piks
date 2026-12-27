@@ -53,6 +53,9 @@ object Erkennen {
     @Synchronized private fun zusammenfinden() { var noch = true; while (noch) { noch = false; val l = personen.values.filter { it.n > 0 }.sortedByDescending { it.n }; aussen@ for (a in l) for (b in l) if (a !== b && b.name.isEmpty() && !b.weg && (b.n < a.n || (b.n == a.n && a.id < b.id)) && a.naehe(b) >= ZUSAMMEN) { verlegen(b.id, a.id); noch = true; break@aussen } } }
     private fun verlegen(von: Int, zu: Int) { val z = person(zu); for (e in alle.values) for (g in e.g) if (g.person == von) { g.person = zu; z.dazu(g.v) }; personen.remove(von); schmutzig = true }
 
+    /** Personen mit ihren mittleren Merkmalen, zum Vergleichen mit denen vom Handy */
+    @Synchronized fun fuerEinklang() = personen.values.filter { it.n >= 2 || (it.n > 0 && it.name.isNotEmpty()) }.map { p -> de.gansklebrig.piks.Einklang.Person(p.id.toLong(), p.name, p.weg, p.n, FloatArray(192) { p.m[it] / p.n }) }
+
     // ---------- Für die Oberfläche ----------
     /** Alles auf einmal: Personen mit ihren Bildern, Begriffe mit ihren Bildern */
     @Synchronized fun uebersicht(): Map<String, Any?> { val nach = Bestand.nach; val p = LinkedHashMap<Int, LinkedHashSet<String>>(); val w = HashMap<String, ArrayList<String>>(); val bild = HashMap<Int, Float>()

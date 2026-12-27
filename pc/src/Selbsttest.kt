@@ -45,7 +45,7 @@ class Selbsttest(private val o: File, private val nur: String = "") {
 
     fun alles(): Boolean { o.mkdirs(); Merk.laden(); sag("Piks ${Updater.version}, ${System.getProperty("os.name")}, ${Runtime.getRuntime().availableProcessors()} Kerne, Java ${System.getProperty("java.version")}, ffmpeg ${Ff.ffmpeg}")
         schritt("Bestand und Fotos") { bestand() }; schritt("Takt und Drop") { takt() }; schritt("Schnitte auf dem Schlag") { schnitte() }; schritt("Autoschnitt") { auto() }; schritt("Mixer") { mixer() }; schritt("Übergänge und Tempo") { wirkung() }; schritt("Rückwärts und Bumerang") { umkehr() }; schritt("Formate, Text, Fahrt, Farben") { formate() }
-        schritt("Guter Ton") { guterTon() }; schritt("Lichtspur") { spur() }; schritt("Collage") { collage() }; schritt("Personen und Dinge") { erkennen() }; schritt("Tresor") { tresor() }; schritt("Papierkorb") { papierkorb() }; schritt("Dienst") { dienst() }; schritt("Update") { update() }; schritt("Tempo beim Rechnen") { leistung() }
+        schritt("Guter Ton") { guterTon() }; schritt("Lichtspur") { spur() }; schritt("Collage") { collage() }; schritt("Personen und Dinge") { erkennen() }; schritt("Tresor") { tresor() }; schritt("Papierkorb") { papierkorb() }; schritt("Dienst") { dienst() }; schritt("Handy") { HandyTest(z) { w, g, x -> pruefe(w, g, x) }.run { rechnen(); verbinden() } }; schritt("Update") { update() }; schritt("Tempo beim Rechnen") { leistung() }
         if (windows) schritt("Windows") { pruefe("Ordnerdialog lässt sich anlegen", Fenster.dialogProbe()) }
         sag("\n" + if (schlecht == 0) "ALLES GUT" else "$schlecht FEHLER"); return schlecht == 0 }
 

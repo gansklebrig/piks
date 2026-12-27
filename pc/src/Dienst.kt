@@ -45,7 +45,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
         if (x.requestMethod != "GET") { antwort(x, 405, "text/plain", ByteArray(0)); return }
         try { when (pfad) {
             "/" -> antwort(x, 200, "text/html; charset=utf-8", oberflaeche("ui.html").readText().replace("GEHEIM", geheim).toByteArray())
-            "/ui.css", "/symbole.js", "/ui.js", "/galerie.js", "/betrachter.js", "/foto.js", "/schau.js", "/film.js", "/collage.js", "/extra.js", "/personen.js", "/tresor.js", "/start.js" -> antwort(x, 200, if (pfad.endsWith("css")) "text/css; charset=utf-8" else "text/javascript; charset=utf-8", oberflaeche(pfad.substring(1)).let { f -> if (pfad.endsWith("css")) f.readText().replace("GEHEIM", geheim).toByteArray() else f.readBytes() })
+            "/ui.css", "/symbole.js", "/ui.js", "/galerie.js", "/betrachter.js", "/foto.js", "/schau.js", "/film.js", "/collage.js", "/extra.js", "/personen.js", "/handy.js", "/tresor.js", "/start.js" -> antwort(x, 200, if (pfad.endsWith("css")) "text/css; charset=utf-8" else "text/javascript; charset=utf-8", oberflaeche(pfad.substring(1)).let { f -> if (pfad.endsWith("css")) f.readText().replace("GEHEIM", geheim).toByteArray() else f.readBytes() })
             "/InstrumentSans.ttf", "/Marcellus.ttf" -> antwort(x, 200, "font/ttf", File(Orte.programm, pfad.substring(1)).readBytes(), true)
             "/strom" -> strom(x)
             "/klein" -> antwort(x, 200, "image/jpeg", (if (q["id"]!!.startsWith("u:")) Bildchen.von(ding(q), 0) else Bilder.klein(ding(q))).readBytes(), true)
@@ -82,7 +82,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
     /** Dauerleitung zum Fenster: meldet Fortschritt und Änderungen. Reißt sie ab, ist das Fenster zu. */
     private fun strom(x: HttpExchange) { fenster.incrementAndGet(); letztes = System.currentTimeMillis()
         try { kopf(x, "text/event-stream; charset=utf-8", false); x.sendResponseHeaders(200, 0); val o = x.responseBody; var alt = ""; var ping = 0L; while (!schluss) { val t = Js.text(stand()); val jetzt = System.currentTimeMillis(); if (t != alt) { o.write("data: $t\n\n".toByteArray()); o.flush(); alt = t; ping = jetzt } else if (jetzt - ping > 2500) { o.write(": da\n\n".toByteArray()); o.flush(); ping = jetzt }; Thread.sleep(150) } } finally { fenster.decrementAndGet(); letztes = System.currentTimeMillis() } }
-    private fun stand(): Map<String, Any?> = mapOf("arbeit" to Arbeit.stand(), "bestand" to Bestand.fassung, "lesen" to Bestand.stand, "tresor" to TresorPc.stand(), "leicht" to Leicht.stand, "update" to Updater.bereit?.let { mapOf("name" to it.name, "neu" to it.neu) }, "updateStand" to Updater.stand, "erkannt" to Erkennen.stand())
+    private fun stand(): Map<String, Any?> = mapOf("arbeit" to Arbeit.stand(), "bestand" to Bestand.fassung, "lesen" to Bestand.stand, "tresor" to TresorPc.stand(), "leicht" to Leicht.stand, "update" to Updater.bereit?.let { mapOf("name" to it.name, "neu" to it.neu) }, "updateStand" to Updater.stand, "erkannt" to Erkennen.stand(), "handy" to Handy.stand(), "handyNeu" to Handy.meldungen())
     private fun neuLesen() = Bestand.lesen(Merk.ordner()) { Erkennen.los() }
 
     private fun api(x: HttpExchange, was: String) {
@@ -123,7 +123,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "momente" -> { val m = LinkedHashMap(Merk.hole<Map<String, Any?>>("momente", emptyMap())); if (j.a("l").isEmpty()) m.remove(j.s("id")) else m[j.s("id")] = j.a("l"); Merk.setze("momente", m); return null }
             "einst" -> { Merk.setze("einst", LinkedHashMap(Merk.hole<Map<String, Any?>>("einst", emptyMap())).also { it[j.s("k").take(40)] = j.m["v"] }); return null }
             "zeigen" -> { Fenster.imExplorer(ding(j).datei); return null }
-            "ordnerZeigen" -> { val f = if (j.s("was") == "filme") Merk.filme().apply { mkdirs() } else Orte.daten; Fenster.imExplorer(f); return null }
+            "ordnerZeigen" -> { val f = if (j.s("was") == "filme") Merk.filme().apply { mkdirs() } else if (j.s("was") == "handy") Handy.ordner().apply { mkdirs() } else Orte.daten; Fenster.imExplorer(f); return null }
             "loeschen" -> { val l = dinge(j); val weg = ArrayList<String>(); var grund = ""; for (d in l) try { Fenster.papierkorb(d.datei); weg += d.id } catch (e: Grund) { grund = e.message ?: "" }; Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; return mapOf("weg" to weg, "grund" to grund) }
             "holen" -> { val l = dinge(j).filter { it.fern }; return arbeit("Aus OneDrive holen") { m, ab -> val g = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; for (d in l) { d.datei.inputStream().use { i -> val b = ByteArray(1 shl 18); while (true) { if (ab()) throw InterruptedException("abgebrochen"); val k = i.read(b); if (k < 0) break; n += k; m(d.name, n.toFloat() / g) } }; Bestand.dazu(d.datei) }; if (l.size == 1) "Die Datei liegt jetzt auf dem PC." else "${l.size} Dateien liegen jetzt auf dem PC." } }
             "leicht" -> { val d = ding(j); if (d.fern) throw Grund("Diese Datei liegt nur in OneDrive."); if (d.art != VIDEO) return mapOf("noetig" to false, "da" to false); val n = j.b("sicher") || Leicht.noetig(d); if (n) Leicht.bestellen(d, j.b("eilig")); return mapOf("noetig" to n, "da" to (Leicht.da(d) != null), "kaputt" to Leicht.misslungen(d)) }
@@ -151,6 +151,15 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "entwurf/lesen" -> return Entwuerfe.lesen(j.s("name"))
             "entwurf/sichern" -> { Entwuerfe.sichern(j.s("name"), j.s("titel").take(100), j.m["plan"]); return null }
             "entwurf/weg" -> { Entwuerfe.weg(j.s("name")); return null }
+
+            // ---------- Handy ----------
+            "merk" -> return mapOf("fav" to Merk.hole("fav", emptyList<String>()), "alben" to Merk.alben(), "momente" to Merk.hole<Any?>("momente", null))
+            "handy/koppeln" -> return arbeit("Handy verbinden") { m, ab -> Handy.koppeln(j.s("code"), j.s("adresse"), m, ab) }
+            "handy/trennen" -> { Handy.trennen(); return null }
+            "handy/jetzt" -> { Handy.jetzt(); return null }
+            "handy/senden" -> return mapOf("zahl" to Handy.senden(j.a("ids").filterIsInstance<String>()))
+            "handy/stopp" -> { Handy.nichtMehrSenden(); return null }
+            "handy/antwort" -> { Handy.antwort(j.l("a"), j.l("b"), j.s("name").ifEmpty { null }); return null }
 
             // ---------- Personen und Dinge ----------
             "erkannt" -> return Erkennen.uebersicht()

@@ -26,7 +26,7 @@ Links steht die Leiste mit allen Bereichen. Die Taste **?** zeigt überall alle 
 - **Personen:** Wer auf mehreren Bildern vorkommt, erscheint hier. „Namen vergeben“ geht einen nach dem anderen durch. Gibst du zwei Gruppen denselben Namen, legt Piks sie nach Rückfrage zusammen.
 - Gehört ein Bild nicht dazu: auswählen, dann unter „Mehr“ **Das ist jemand anderes**.
 - **Dinge** sammelt Tiere, Essen, Berge, Instrumente und vieles mehr. Namen und Dinge findest du auch über die Suche.
-- Die Namen vom Handy kommen nicht von selbst herüber.
+- Namen vom Handy kommen herüber, sobald du beide verbindest (siehe „Handy“).
 - Ausschalten und alles vergessen geht unter **Einstellungen**.
 
 ## Foto bearbeiten
@@ -58,6 +58,19 @@ Im Betrachter im Menü **Guter Ton**, oder mehrere Videos auswählen und unter �
 
 ## Lichtspur
 Im Betrachter eines Videos im Menü **Lichtspur**. Feuer und Lichter ziehen Spuren wie bei einer langen Belichtung. Als Foto oder als Video mit Schweif.
+
+## Handy
+
+Handy und PC gleichen Favoriten, Alben, Momente und Namen von Personen ab. Bilder und Videos schickst du in voller Qualität hin und her.
+
+- **Einmal verbinden:** Am Handy in der Galerie das Menü oben rechts, dann „Mein PC“. Dort steht ein Code. Am PC links auf „Handy“ und den Code eintippen. Beide müssen im selben WLAN sein, nicht im Gastnetz.
+- **Danach geht es von selbst**, sobald Piks auf beiden Geräten offen ist.
+- **Vom PC aufs Handy:** Bilder auswählen, „Mehr“, „Aufs Handy“. Ist das Handy gerade nicht da, wartet Piks. Es liegt danach am Handy unter „Piks“.
+- **Vom Handy zum PC:** auswählen, „Mehr“, „An den PC senden“. Es landet im Ordner „Videos, Piks, Vom Handy“.
+- **Abgeglichen** wird nur, was als gleiche Datei auf beiden Geräten liegt (gleicher Name, gleiche Größe).
+- **Nichts wird drüben gelöscht.** Löschst du ein Bild oder löst ein Album auf, bleibt es auf dem anderen Gerät.
+- **Namen:** Sieht jemand auf beiden Geräten gleich aus, heißt aber verschieden, fragt Piks am PC nach.
+- **Sicherheit:** Alles bleibt in deinem WLAN und ist verschlüsselt. Der Tresor bleibt außen vor. Geschickte Bilder behalten ihren Aufnahmeort.
 
 ## Tresor
 - Dateien im Tresor sind verschlüsselt und nur mit deinem Passwort zu sehen. **Schreib es dir auf.** Ohne Passwort sind sie verloren.
