@@ -21,7 +21,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Format:** Quer 16:9 oder 4:3, Hoch 9:16 oder 4:5, Quadrat. Eingepasste Stücke bekommen einen weichen Hintergrund.
 - **Umordnen:** ein Stück gedrückt halten und an die neue Stelle ziehen.
 - **Tempo und Text** gelten je Stück: Zeitlupe nur für den einen Moment, ein Titel über einem Stück oder als eigene Titelkarte davor.
-- **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf.
+- **Im Takt schneiden** (Reiter „Takt“): Piks findet Tempo und Schläge der Musik und legt jeden Schnitt genau darauf. „Zufällig“ mischt kurze und lange Stücke, noch einmal tippen mischt neu; der Film bleibt gleich lang.
   - „Alle Stücke schneiden nach“ gibt allen dieselbe Länge, etwa einen Takt.
   - **Takt aussetzen** lässt das gewählte Stück einen Takt länger laufen. „+ Schlag“ und „− Schlag“ gehen feiner. Auf der Zeitleiste kannst du die goldenen Schnitte auch mit dem Finger von Schlag zu Schlag ziehen.
   - **Mit Klick anhören** spielt die Musik mit Klicks: hoch auf der Eins, besonders hell bei jedem Schnitt.
