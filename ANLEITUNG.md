@@ -35,7 +35,9 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Farben angleichen** (Reiter „Effekte“): alle Aufnahmen sehen aus wie aus einer Kamera.
 - **Musik macht Platz** und **Zweites Lied anhängen** stehen im Reiter „Musik“.
 - **Mixer** (Reiter „Musik“): je ein Regler für Musik und Originalton, ein Tipp auf den Lautsprecher schaltet stumm. „Einzelne Videos“ stellt jedes Video für sich ein, unter „Schnitt“ gibt es „Ton dieses Stücks“ für ein einzelnes Stück. Bis 200 % geht es lauter als aufgenommen. Den Mixer gibt es auch beim Autoschnitt und je Feld in der Videocollage. Stücke in Zeitlupe bleiben ohne Originalton.
-- **Lieder von Bandcamp:** Bei „Musik wählen“ gibt es den Reiter „Bandcamp“ mit deiner Sammlung aus der Mukke-App. Antippen holt das Lied auf das Handy, danach wählst du die Stelle auf der Wellenform. Aufräumen kannst du geholte Lieder in den Einstellungen.
+- **Musik wählen:** Zuerst stehen die Quellen da (zuletzt benutzt, Bandcamp, Ton aus einem Video, alle Lieder), darunter deine Ordner. Antippen öffnet sie, auch mit Unterordnern. Die Suche auf der ersten Seite geht über alles, in einem Ordner nur über diesen. Bei wenigen Liedern stehen sie gleich dort.
+- **Ton aus einem Video:** Der Ton eines Videos läuft durch den ganzen Film, die anderen Aufnahmen werden auf seinen Takt geschnitten und sind stumm. Im Autoschnitt legst du fest, ob das Video selbst nicht, ab und zu oder oft zu sehen ist. Wo es zu sehen ist, passen Bild und Ton genau zusammen, auch nach dem Verschieben. Von Hand: Stück antippen, „Hier das Tonvideo zeigen“.
+- **Lieder von Bandcamp:** Bei „Musik wählen“ steht „Bandcamp-Sammlung“ mit deinen Alben aus der Mukke-App. Antippen holt das Lied auf das Handy, danach wählst du die Stelle auf der Wellenform. Aufräumen kannst du geholte Lieder in den Einstellungen.
 - **Übergänge** (Reiter „Effekte“): Hart, Weich, Zoom, Wischen, Drehen, Blitz, Über Schwarz oder Glut. Für alle Stücke oder nur für eins.
 - **Effekte auf den Schlag:** Zoom-Stoß, Aufblitzen, Wackeln und Standbild, am Schnitt, auf jeden Takt oder jeden Schlag. „Passend zur Musik auswählen“ setzt sie sparsam und nur dort, wo die Musik etwas Neues bringt.
 - **Übergang ansehen** und **Film ansehen** rechnen die Vorschau genau so, wie der Film wird. Die schnelle Vorschau deutet Übergänge nur an.
@@ -70,6 +72,7 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 - Ein **Album** sammelt Bilder, ohne sie zu bewegen. **Verschieben** legt die Datei wirklich in einen anderen Ordner.
 - Alben, die sich selbst füllen: etwas suchen, dann „Als Album behalten“.
 - **Nicht in der Galerie:** Bildschirmfotos oder andere Ordner müssen nicht beim Durchscrollen dabei sein. Ordner oder Album gedrückt halten, dann „Nicht in der Galerie zeigen“. Versteckt ist damit nichts: Unter „Alben“, in der Suche, bei Personen und in Filmen bleibt alles da. Alle Ordner und Alben mit Schaltern: in der Galerie oben rechts Menü, dann „Was hier erscheint“.
+- **Film aus einem ganzen Album oder Ordner:** gedrückt halten oder im geöffneten Album das Menü, dann „Film daraus machen“. Der Autoschnitt sieht sich bis zu 1000 Aufnahmen an; „Jede Aufnahme zeigen“ bringt alle mindestens einmal in den Film, wenn das Lied lang genug ist. Ein Film hat höchstens 500 Stücke.
 
 ## Suchen
 Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen. **Personen benennen** zeigt alle ohne Namen nacheinander: Namen eintippen oder antippen, weiter. Gibt es den Namen schon, fragt Piks vor dem Zusammenlegen nach.

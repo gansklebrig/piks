@@ -35,7 +35,7 @@ object Auge {
 
 /** Macht aus Aufnahmen bewertete [AutoSchnitt.Quelle]n. Einmal Angesehenes bleibt im Speicher. Hintergrund-Thread. */
 object AutoQuellen {
-    private val blicke = object : LinkedHashMap<String, Auge.Blick>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Auge.Blick>?) = size > 200 }
+    private val blicke = object : LinkedHashMap<String, Auge.Blick>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Auge.Blick>?) = size > 1000 }
     /** [q] = (Medium, von, bis) */
     fun holen(c: Context, q: List<Triple<Long, Long, Long>>, medien: List<Medium>, momente: List<List<AutoSchnitt.Moment>>, lf: Rechnet.Lauf, halt: () -> Boolean): List<AutoSchnitt.Quelle> {
         val blick = arrayOfNulls<Auge.Blick>(medien.size); val dran = java.util.concurrent.atomic.AtomicInteger(); val videos = medien.indices.filter { medien[it].art == VIDEO }; val stand = java.util.concurrent.atomic.AtomicIntegerArray(medien.size)

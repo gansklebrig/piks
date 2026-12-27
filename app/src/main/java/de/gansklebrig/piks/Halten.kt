@@ -24,7 +24,7 @@ object Halten {
         zeile(R.drawable.ic_bild, "Titelbild wählen") { a.schichtAuf(RasterSeite(a, "Titelbild wählen", l, RasterSeite.WAHL).also { s -> s.gewaehlt = { m -> a.schichtAb(s, true); Titelbild.setze(art, m.id) } }) }
         if (Titelbild.hat(art)) zeile(R.drawable.ic_zuruecksetzen, "Titelbild wieder automatisch") { Titelbild.setze(art, null) }
         return this }
-    private fun Blatt.weitergeben(a: MainActivity, name: String, l: () -> List<Medium>) = zeile(R.drawable.ic_teilen, "Teilen", "Einzeln oder als ein Paket") { Lager.io.execute { val b = l(); haupt.post { if (b.isEmpty()) Meldung.zeigen(a, "Hier ist noch nichts drin.") else Aktionen.weitergeben(a, name, b) } } }
+    private fun Blatt.weitergeben(a: MainActivity, name: String, l: () -> List<Medium>) = zeile(R.drawable.ic_film, "Film daraus machen", "Aus allen Aufnahmen, auf Wunsch von selbst geschnitten") { Lager.io.execute { val b = l(); haupt.post { Aktionen.filmAus(a, name, b) } } }.zeile(R.drawable.ic_teilen, "Teilen", "Einzeln oder als ein Paket") { Lager.io.execute { val b = l(); haupt.post { if (b.isEmpty()) Meldung.zeigen(a, "Hier ist noch nichts drin.") else Aktionen.weitergeben(a, name, b) } } }
     fun favoriten(a: MainActivity) = Blatt(a).titel("Favoriten").weitergeben(a, "Favoriten") { Lager.favoriten() }.titelbild(a, "fav") { Lager.favoriten() }.zeigen()
     fun album(a: MainActivity, x: Album) = Blatt(a).titel(x.name).also { Sicht.zeile(it, a, Sicht.albumSchl(x.id), x.name) }
         .zeile(R.drawable.ic_stift, "Umbenennen") { Blatt.eingabe(a, "Album umbenennen", x.name, "Name", "Umbenennen") { Lager.albumName(x.id, it) } }
