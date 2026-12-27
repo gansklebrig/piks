@@ -851,7 +851,7 @@ def main():
             if not da("Menü", 2): tipp("Ordner Jahr"); time.sleep(2)
             tipp("Menü", True); time.sleep(.6); foto("jahr_menue"); tipp("Film daraus machen"); time.sleep(1); foto("jahr_blatt"); braucht("2 Videos und 108 Bilder"); tipp("Autoschnitt", True); time.sleep(4); erlauben(); time.sleep(1.5); lied_an("Jahreslied"); braucht("Beginnt sofort", 90); foto("jahr_auto"); braucht("das ganze Lied"); runter("Jede Aufnahme zeigen"); braucht("Alle 110 mindestens einmal"); run("adb logcat -c"); tipp("Los", True); braucht("Andere Version", 400); foto("jahr_fertig"); t = finde("Aufnahmen sind drin"); w = (t[0] or t[1]) if t else "?"
             if "Alle 110 Aufnahmen" not in w: raise RuntimeError("nicht alle Aufnahmen im Film: " + w)
-            time.sleep(12); tipp("Abspielen"); time.sleep(6); foto("jahr_laeuft"); return w if lebt() else "?"
+            time.sleep(12); tipp("Film-Vorschau, antippen"); time.sleep(6); foto("jahr_laeuft"); return w if lebt() else "?"
         finally: adb(f"'rm -rf {O} /sdcard/Music/Jahreslied.mp3'"); scan(); neu()
     @schritt("Autoschnitt auf den Ton eines Videos")
     def _():
