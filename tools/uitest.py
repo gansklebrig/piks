@@ -460,13 +460,28 @@ def main():
         run(f"adb pull /sdcard/Pictures/Piks/{g[0]} '{OUT}/collage.jpg'"); run(f"mogrify -resize 900x '{OUT}/collage.jpg'")
     @schritt("Aufräumen: Serie finden, bestes behalten")
     def _():
-        neu(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); ende = time.time() + 120; time.sleep(1)
+        neu(); tipp("Alben", True); time.sleep(2); runter("fast gleiche und unscharfe"); tipp("fast gleiche und unscharfe"); ende = time.time() + 120; time.sleep(1)
         while time.time() < ende and da("deine Bilder durch", 1): time.sleep(2)
         time.sleep(1); foto("aufraeumen"); tipp("Fast gleiche Bilder", True); time.sleep(2); foto("aehnlich"); tipp("Überall nur das beste"); time.sleep(1); foto("aehnlich_markiert"); k = next((x for x in knoten() if re.fullmatch(r"\d+ löschen", x[0])), None)
         if not k: raise RuntimeError("nichts markiert")
         tippen(k[2]); time.sleep(1); tipp("In den Papierkorb", True); erlauben(); time.sleep(2); tipp("So lassen", True, 2, muss=False); foto("aehnlich_danach"); f = adb("ls /sdcard/DCIM/Camera").split()
         if "serie1.jpg" not in f or "serie2.jpg" in f or "serie3.jpg" in f: raise RuntimeError(f"falsches Bild behalten ({k[0]}): " + str([x for x in f if "serie" in x]))
         zurueck(); foto("aufraeumen2"); return k[0]
+    @schritt("Aufräumen: doppelte Dateien, eine bleibt")
+    def _():
+        o = "/sdcard/Pictures/Doppelt"; k = "/sdcard/DCIM/Camera"; geraet(f"mkdir -p {o}; cp {k}/herbst.jpg '{o}/herbst (1).jpg'; cp {k}/lang.mp4 {o}/lang-kopie.mp4"); run(f"convert {HIER}/testbilder/nebel.jpg -resize 50% /tmp/IMG-WA7.jpg; adb push /tmp/IMG-WA7.jpg {o}/"); geraet("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(8)
+        neu(); tipp("Alben", True); time.sleep(2); runter("fast gleiche und unscharfe"); tipp("fast gleiche und unscharfe"); ende = time.time() + 180; time.sleep(1)
+        while time.time() < ende and da("deine Bilder durch", 1): time.sleep(2)
+        time.sleep(1); foto("doppelt_aufraeumen"); tipp("Doppelte Bilder und Videos", True); time.sleep(2); foto("doppelt"); klein = da("Dasselbe Foto", 2)
+        for _ in range(6):
+            if klein: break
+            wisch(.5, .8, .5, .35, 500); klein = da("Dasselbe Foto", 1)
+        foto("doppelt_klein"); tipp("Überall nur eins"); time.sleep(1); foto("doppelt_markiert"); x = next((x for x in knoten() if re.fullmatch(r"\d+ löschen", x[0])), None)
+        if not x: raise RuntimeError("nichts markiert")
+        tippen(x[2]); time.sleep(1); foto("doppelt_frage"); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); tipp("So lassen", True, 2, muss=False); foto("doppelt_danach"); a = adb(f"ls {k} {o}")
+        gut = {"Original Bild": "\nherbst.jpg" in a, "Original Video": "\nlang.mp4" in a, "Kopie Bild weg": "herbst (1)" not in a, "Kopie Video weg": "lang-kopie" not in a, "kleine Fassung bleibt": "IMG-WA7.jpg" in a, "kleine Fassung gezeigt": klein}
+        if not all(gut.values()): raise RuntimeError(f"{x[0]}: {gut}")
+        return x[0]
     @schritt("Widget auf dem Startbildschirm")
     def _():
         neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); runter("Rückblick auf den Startbildschirm"); tipp("Rückblick auf den Startbildschirm"); time.sleep(2.5); foto("widget_frage"); k = next((x for x in knoten() if re.search(r"add (to|auto)", x[0], re.I)), None)
@@ -1194,7 +1209,7 @@ def main():
         adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); b = next(k for k in knoten() if k[1].endswith("nicht in OneDrive"))[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Mehr", True); runter("Online-Freigabe ausschalten"); foto("freigabe_aus"); tipp("Online-Freigabe ausschalten"); time.sleep(8); tipp("Menü", True); time.sleep(1); foto("menue"); tipp("in OneDrive gesichert"); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
         tipp("Noch nicht gesichert", True); time.sleep(1.5); foto("wolke_offen"); braucht("Bild "); zurueck(); tipp("In OneDrive gesichert", True); time.sleep(1.5); foto("wolke_sicher"); braucht("Bild "); zurueck(); tipp("Im Raster markieren"); zurueck(); time.sleep(1); foto("wolke_ohne_marke")
         if da("nicht in OneDrive", 1): raise RuntimeError("Marke lässt sich nicht abschalten")
-        tipp("Menü", True); time.sleep(1); tipp("in OneDrive gesichert"); time.sleep(1); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
+        tipp("Menü", True); time.sleep(1); tipp("in OneDrive gesichert"); time.sleep(1); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("fast gleiche und unscharfe"); tipp("fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
         tipp("Schon in OneDrive"); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); time.sleep(1.5); braucht("Ziel in OneDrive"); foto("hochladen_frage"); tipp("Alles Fehlende"); braucht("Es fehlt nichts", 120); foto("hochgeladen"); braucht("Ohne Online-Freigabe")   # das gesperrte Bild blieb hier
         tipp("Ohne Online-Freigabe", True); time.sleep(1.5); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
         if da("Bild 2,", 1): raise RuntimeError("mehr gesperrt als gewählt")

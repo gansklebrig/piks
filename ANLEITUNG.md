@@ -47,6 +47,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Anfang und Ende:** Im Autoschnitt beginnt der Film sofort, mit einem ruhigen Einstieg oder mit einem Einstieg samt Titel. Am Ende blendet er aus, klingt ruhig aus oder endet hart auf dem Schlag.
 - **Länge und Schnitte:** Der Regler „Länge“ sagt ungefähr, wie lang der Film wird. Schnittzahl, Zeitlupe, Drop und Vorlage stehen unter „Feiner einstellen“. Alle Schnitte bleiben auf dem Beat.
 - **Look für den ganzen Film** (Reiter „Effekte“): eigene Looks und alle Filter. Ab Android 13 siehst du die Farben gleich in der Vorschau.
+- **Fotos im Autoschnitt:** Gibt es genug Video, kommt jedes Foto höchstens zweimal vor. Reicht das Video nicht für das ganze Lied, dürfen Fotos gleichmäßig öfter kommen. Doppelte Aufnahmen nimmt der Autoschnitt nur einmal.
 - **Mehrere Lieder:** im Autoschnitt oder unter „Musik“. Bis zu acht Lieder sammeln und ordnen, Piks verbindet sie im Takt (zusammen bis 25 Minuten) und schneidet auf alle, auch bei einem Film aus einem ganzen Ordner oder Album. Der Autoschnitt selbst geht bis 15 Minuten.
 - **Profile** (Reiter „Schnitt“, unter „Ganzer Film“): Merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Takt, Autoschnitt, Übergänge und Effekte (auch je Stück), Farben, Lautstärken und die Größe beim Speichern. Aufnahmen und Lied gehören nicht dazu. Hast du Übergänge oder Effekte selbst gewählt, gelten sie auch nach dem Autoschnitt. Einmal speichern, danach mit zwei Tipps laden. „Immer nehmen“ lässt jeden neuen Film gleich damit beginnen. Unter „Profile verwalten“ kannst du umbenennen, löschen und die Voreinstellung ändern. Ist der PC verbunden, stehen dieselben Profile auch dort.
 - **Vorlagen** (Reiter „Effekte“, ganz unten): Merkt sich Rhythmus, Tempo, Übergänge, Effekte und Look eines Films. Du kannst sie auf andere Filme anwenden oder im Autoschnitt auswählen.
@@ -67,6 +68,8 @@ Zwei oder mehr Aufnahmen auswählen → „Mehr“ → **Videocollage**. Oder im
 Gibt es Bilder von heute aus früheren Jahren, steht über der Galerie eine Zeile, höchstens einmal am Tag. Alle Jahre stehen auf der dritten Seite. Unter Einstellungen lässt sich ein Rahmen auf den Startbildschirm legen, der jeden Tag ein altes Bild zeigt.
 
 ## Aufräumen
+
+- **Doppelte Bilder und Videos:** dieselbe Datei an mehreren Stellen, auch unter anderem Namen. „Überall nur eins“ markiert alles bis auf je eine, vor dem Löschen vergleicht Piks Byte für Byte. Behalten wird zuerst, was Favorit, bearbeitet oder in einem Album ist, dann die Aufnahme aus dem Kamera-Ordner. Alben und Herz gehen auf sie über. Dasselbe Foto in kleinerer Fassung, etwa aus WhatsApp, steht mit dabei, wird aber nie von selbst markiert. Gelöschtes liegt 30 Tage im Papierkorb.
 Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, große Videos, alte Bildschirmfotos. Nichts wird von selbst gelöscht, alles geht erst in den Papierkorb.
 
 ## Alben und Ordner

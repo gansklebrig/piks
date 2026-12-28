@@ -42,6 +42,7 @@
   - Ton aus einem Video: `FilmPlan.musik` darf ein Video sein (`tonVideo`). `Clip.gleich` = zeigt es genau an der Stelle, die gerade klingt; die Stelle rechnet nur `FilmPlan.quelle` (über `zumTon`). Der Autoschnitt nimmt das Tonvideo nie als gewöhnliche Aufnahme, sondern setzt es nach `autoSelbst` dazwischen; Schlüssel `selbst` im Profil wie am PC
   - `MusikWahl` = Seiten (`Ebene`): Quellen und Ordner zuerst, bis `WENIG` Lieder stehen sie gleich da; jede Seite merkt sich ihre Rollstelle
   - `Aktionen.filmAus` = Film aus Album, Ordner, Suchergebnis; `FilmSeite.MAX` Stücke (500), `MATERIAL` Aufnahmen für den Autoschnitt (1000). `AutoSchnitt.machen(jede=…)` = jede Aufnahme mindestens einmal
+  - `Doppelt` = dieselbe Datei mehrfach (Größe + quickXorHash aus Tabelle `wolke`, vor dem Löschen Byte für Byte, eine bleibt immer; kleinere Fassungen nur als Hinweis). Der Autoschnitt lässt Doppelte weg (`Quelle.doppelt`), Fotos höchstens `AutoSchnitt.FOTO_HOECHSTENS`-mal, solange das Video reicht. Am PC eigene `pc/src/Doppelt.kt` mit SHA-256
 - Tests laufen auf drei Emulatoren nebeneinander, Aufteilung in `teil()` (`tools/uitest.py`); neue Schritte müssen für sich allein laufen können.
 - Datenbank `galerie.db` Version 10: neue Tabellen nur mit höherer Version und `onUpgrade`; alte Rezepte (JSON) müssen lesbar bleiben. Drehen/Spiegeln immer über `Rezept.umformen`, sonst rutscht Verpixeltes vom Gesicht.
 - Zwei Designs über `Stil.b`: A „Goldfaden“, B „Passepartout“. Immer beide prüfen. Kein Blau.

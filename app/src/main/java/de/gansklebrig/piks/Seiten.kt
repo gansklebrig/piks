@@ -324,7 +324,7 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
         inhalt.addView(c.bereich("Ordner", sorten[sorte], weiter)); zeilen(or)
         if (mu.isNotEmpty()) { inhalt.addView(c.bereich("Ordner mit Musik", if (musikAuf) "Zuklappen" else "${zahl(mu.size)} zeigen") { musikAuf = !musikAuf; Einst.setze(c, "ordner_musik", musikAuf); neu() }); if (musikAuf) zeilen(mu) }
         inhalt.addView(c.bereich("Platz schaffen"))
-        inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
+        inhalt.addView(c.zeile(R.drawable.ic_auto, "Aufräumen", "Doppelte, fast gleiche und unscharfe Bilder, große Videos") { a.schichtAuf(AufraeumSeite(c)) })
         inhalt.addView(c.bereich("Privat und Papierkorb"))
         inhalt.addView(c.zeile(R.drawable.ic_schloss, "Tresor", "Mit eigenem Passwort verschlüsselt") { a.tresorOeffnen() })
         inhalt.addView(c.zeile(R.drawable.ic_muell, "Papierkorb", "Gelöschtes bleibt hier 30 Tage") { a.schichtAuf(RasterSeite(c, "Papierkorb", { runCatching { Lager.abfragen(true) }.getOrDefault(emptyList()).filter { it.art != AUDIO }.sortedBy { it.ablauf }.reversed() }, RasterSeite.PAPIERKORB)) })

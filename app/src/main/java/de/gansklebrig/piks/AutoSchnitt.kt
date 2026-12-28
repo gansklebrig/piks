@@ -9,7 +9,8 @@ object AutoSchnitt {
     /** Ein Video (oder Foto) mit Bewertung: [wert] 0..1 zu den [zeiten] (ms). Genommen wird nur aus [von]..[bis]. */
     class Quelle(val video: Boolean, val von: Long, val bis: Long, val zeiten: LongArray = LongArray(0), val wert: FloatArray = FloatArray(0), val momente: List<Moment> = emptyList(),
                  /** wie gut die Stelle einen ruhigen Einstieg oder Ausklang abgibt, zu denselben Zeiten */ val ruhig: FloatArray = wert,
-                 /** Höhepunkte: Zeit (ms) und Stärke 0..1. Sie kommen möglichst genau auf einen Schlag. */ val spitzen: LongArray = LongArray(0), val staerke: FloatArray = FloatArray(0)) {
+                 /** Höhepunkte: Zeit (ms) und Stärke 0..1. Sie kommen möglichst genau auf einen Schlag. */ val spitzen: LongArray = LongArray(0), val staerke: FloatArray = FloatArray(0),
+                 /** dieselbe Aufnahme gibt es im Material schon: bleibt draußen */ val doppelt: Boolean = false) {
         private fun summe(w: FloatArray) = DoubleArray(w.size + 1).also { for (i in w.indices) it[i + 1] = it[i] + w[i] }
         private val sw = summe(wert); private val sr = if (ruhig === wert) sw else summe(ruhig)
         private fun ab(t: Long): Int { var a = 0; var b = zeiten.size; while (a < b) { val m = (a + b) / 2; if (zeiten[m] < t) a = m + 1 else b = m }; return a }
@@ -24,7 +25,8 @@ object AutoSchnitt {
     class Platz(val von: Double, val bis: Double, val schlaege: Int, val kraft: Double, val drop: Boolean) { var ueber = 0; var fx = 0; var rampe = 0; var tempo = 1f; /** hier liegt ein markierter Moment */ var moment = false; /** ruhiger Einstieg oder Ausklang */ var stillWo = 0; val lang get() = bis - von }
     class Teil(val quelle: Int, val von: Long, val bis: Long, val platz: Platz)
     /** [start]/[drop] in Sekunden der Musik, drop -1 = keiner */
-    class Ergebnis(val teile: List<Teil>, val start: Double, val drop: Double, val takt: Boolean, /** so viele markierte Momente sind zu sehen */ val momente: Int = 0)
+    class Ergebnis(val teile: List<Teil>, val start: Double, val drop: Double, val takt: Boolean, /** so viele markierte Momente sind zu sehen */ val momente: Int = 0, /** so viele doppelte Aufnahmen blieben draußen */ val doppelt: Int = 0)
+    /** So oft darf ein Foto im Film vorkommen, solange es genug Video gibt */ const val FOTO_HOECHSTENS = 2
     const val RUHIG = 0; const val TREIBEND = 1; const val WILD = 2
 
     private class Kraft(h: Takt.Companion.Huelle) { private val n = h.voll.size; private val t = h.takt; private val c = DoubleArray(n + 1); private var gross = 1e-9
@@ -37,8 +39,8 @@ object AutoSchnitt {
         if (q.isEmpty() || h.dauer < 1.5) return null; val k = Kraft(h); val z = java.util.Random(saat * 7919 + 17)
         val drop = if (t != null && mitDrop) drops.firstOrNull { t.zeit(it) > 2 } else null
         val p0 = if (t != null) imTakt(h, t, drop, k, stil, sekunden, muster, max, z, saat > 1) else frei(h, k, stil, sekunden, max); if (p0.isEmpty()) return null
-        val wunsch = maxOf(q.sumOf { it.momente.size }, if (jede) q.size else 0); val soll = maxOf(if (anzahl > 0) anzahl else if (abstand == 1.0) p0.size else maxOf(1, Math.round(p0.size / abstand).toInt()), wunsch).coerceAtMost(max); val p1 = if (soll == p0.size) p0 else zaehlen(p0, soll, t, q); val p = if (einstieg || ausklang) rahmen(p1, einstieg, ausklang, wunsch, q) else p1
-        gestalten(p, stil, z, lupe); val v = verteilen(p, q, z, if (saat > 1) .3 else .1, belegt, jede); return Ergebnis(v, p[0].von, if (p.any { it.drop }) t!!.zeit(drop!!) else -1.0, t != null, zuSehen(v, q))
+        val alleDoppelt = q.all { it.doppelt }; val wunsch = maxOf(q.sumOf { it.momente.size }, if (jede) q.count { !it.doppelt || alleDoppelt } else 0); val soll = maxOf(if (anzahl > 0) anzahl else if (abstand == 1.0) p0.size else maxOf(1, Math.round(p0.size / abstand).toInt()), wunsch).coerceAtMost(max); val p1 = if (soll == p0.size) p0 else zaehlen(p0, soll, t, q); val p = if (einstieg || ausklang) rahmen(p1, einstieg, ausklang, wunsch, q) else p1
+        gestalten(p, stil, z, lupe); val v = verteilen(p, q, z, if (saat > 1) .3 else .1, belegt, jede); return Ergebnis(v, p[0].von, if (p.any { it.drop }) t!!.zeit(drop!!) else -1.0, t != null, zuSehen(v, q), if (alleDoppelt) 0 else q.count { it.doppelt })
     }
 
     /** Fügt zusammen oder teilt, bis es etwa [soll] Stücke sind. Schnitte bleiben auf den Schlägen, der Drop bleibt ein Anfang. */
@@ -124,14 +126,16 @@ object AutoSchnitt {
     private fun verteilen(p: List<Platz>, q: List<Quelle>, z: java.util.Random, streuung: Double, belegt: List<LongArray>, jede: Boolean): List<Teil> {
         val wahl = arrayOfNulls<Teil>(p.size); val benutzt = IntArray(q.size); val weg = Array(q.size) { ArrayList<LongArray>() }; val streu = DoubleArray(q.size) { z.nextDouble() * streuung }
         for (b in belegt) if (b[0].toInt() in q.indices) { weg[b[0].toInt()] += longArrayOf(b[1], b[2]) }
-        momenteSetzen(p, q, z, wahl, benutzt, weg); var offen = benutzt.count { it == 0 }
+        momenteSetzen(p, q, z, wahl, benutzt, weg); val alleDoppelt = q.all { it.doppelt }; val raus = BooleanArray(q.size) { q[it].doppelt && !alleDoppelt }; var offen = q.indices.count { benutzt[it] == 0 && !raus[it] }
+        // Fotos fallen beim zweiten Wiedersehen auf, Videos zeigen jedes Mal eine andere Szene. Reicht das Video nicht für den Rest, dürfen Fotos gleichmäßig öfter.
+        val fotos = q.indices.count { !q[it].video && !raus[it] }; val jeStueck = p.sumOf { bedarf(it) }.toDouble() / p.size; val ausVideo = (q.indices.filter { q[it].video && !raus[it] }.sumOf { q[it].bis - q[it].von } / jeStueck).toInt(); val fotoGrenze = if (fotos == 0) 0 else maxOf(FOTO_HOECHSTENS, (maxOf(0, p.size - ausVideo) + fotos - 1) / fotos)
         // Zuerst der Drop, dann die lauten, dann der Rest. So landet das Beste dort, wo es zählt.
         for (i in p.indices.sortedWith(compareByDescending<Int> { p[it].drop }.thenByDescending { Math.round(p[it].kraft * 4) }.thenBy { it })) {
             if (wahl[i] != null) continue; val s = p[i]; val brauch = bedarf(s); var best = -1e9; var t: Teil? = null; val versatz = schlagStellen(s)
-            for ((n, e) in q.withIndex()) {
+            for ((n, e) in q.withIndex()) { if (raus[n]) continue
                 var grund = streu[n] - .16 * benutzt[n]; if (jede && offen > 0 && benutzt[n] > 0) grund -= 9.0; if (q.size > 1 && belegt.any { it.size > 4 && it[0].toInt() == n && minOf(it[4] / 1000.0, s.bis) - maxOf(it[3] / 1000.0, s.von) > .3 * s.lang }) grund -= .5;   // gleichzeitig nicht dasselbe Video in zwei Feldern
                 val nachbar = listOfNotNull(wahl.getOrNull(i - 1), wahl.getOrNull(i + 1)).filter { it.quelle == n }; if (nachbar.isNotEmpty() && q.size > 1) grund -= .7
-                if (!e.video) { val w = grund + .42 - .8 * benutzt[n] - (if (s.lang > 5) .2 else 0.0) - (if (s.drop) .3 else 0.0); if (w > best) { best = w; t = Teil(n, 0, (s.lang * 1000).toLong(), s) }; continue }
+                if (!e.video) { if (benutzt[n] >= fotoGrenze) grund -= 20.0; val w = grund + .42 - .8 * benutzt[n] - (if (s.lang > 5) .2 else 0.0) - (if (s.drop) .3 else 0.0); if (w > best) { best = w; t = Teil(n, 0, (s.lang * 1000).toLong(), s) }; continue }
                 val frei = e.bis - e.von; val lang = minOf(brauch, frei); if (lang < brauch) grund -= .6 + .5 * (1 - lang / brauch.toDouble())   // sonst bliebe das Bild am Ende stehen
                 fun ansehen(x0: Long, extra: Double) { val a = x0.coerceIn(e.von, e.bis - lang); var g = grund + extra + e.mittel(a, a + lang, s.stillWo != 0); if (g <= best) return
                     for (x in weg[n]) { val u = minOf(x[1], a + lang) - maxOf(x[0], a); if (u > 0) g -= 1.2 * u / lang }; if (weg[n].any { it[1] > a && it[0] < a + lang }) g -= .5

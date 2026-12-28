@@ -36,7 +36,7 @@ object Aufraeumen {
                 lesen(); val offen = Lager.alle.filter { it.art == BILD && !it.gif && werte[it.id]?.geaendert != it.geaendert }; val neu = ArrayList<Pair<Long, Guete>>()
                 fun sichern() { if (neu.isEmpty()) return; val t = ArrayList(neu); neu.clear(); Lager.tat { t.forEach { (id, g) -> Lager.db.execSQL("INSERT OR REPLACE INTO guete VALUES(?,?,?,?)", arrayOf<Any>(id, g.geaendert, g.schaerfe, g.klein)) } } }
                 for ((i, m) in offen.withIndex()) { if (halt) break; runCatching { Vorschau.lesen(m, 400)?.let { messen(it, m.geaendert) } }.getOrNull()?.let { werte[m.id] = it; neu += m.id to it }; if (neu.size >= 100) sichern(); if (i % 10 == 0) haupt.post { this.fort(i, offen.size) } }
-                sichern()
+                sichern(); Doppelt.lesen(Lager.ctx, Sicht.sichtbar, { halt }) { i, n -> if (i % 10 == 0) haupt.post { this.fort(i, n) } }
             } catch (e: Exception) { android.util.Log.w("piks", "Aufräumen", e) }
             laeuft = false; haupt.post { this.fertig() }
         }, "guete").start()
@@ -62,6 +62,16 @@ object Aufraeumen {
         var ab = 0.0; var aa = 0.0; var bb = 0.0; for (i in 0 until 256) { val x = (a[i].toInt() and 255) - ma; val y = (b[i].toInt() and 255) - mb; ab += x * y; aa += x * x; bb += y * y }
         return aa > 256 * 9 && bb > 256 * 9 && ab / Math.sqrt(aa * bb) > .93
     }
+
+    /** Dasselbe Foto in verschiedenen Auflösungen: Hell und Dunkel praktisch deckungsgleich, gleiches Seitenverhältnis, andere Größe. Nur schon gemessene Bilder. */
+    fun gleicheMotive(alle: List<Medium>): List<List<Medium>> { lesen(); class W(val m: Medium, val g: ByteArray, val hell: Double, val v: Double)
+        val l = alle.filter { it.art == BILD && !it.gif && it.breite > 0 && it.hoehe > 0 }.mapNotNull { m -> val g = werte[m.id]?.takeIf { it.geaendert == m.geaendert } ?: return@mapNotNull null; var s = 0.0; for (b in g.klein) s += b.toInt() and 255; W(m, g.klein, s / 256, m.breite.toDouble() / m.hoehe) }.sortedBy { it.hell }
+        val o = ArrayList<List<Medium>>(); val weg = HashSet<Long>()
+        for (i in l.indices) { val a = l[i]; if (a.m.id in weg) continue; var r: ArrayList<Medium>? = null; var j = i + 1; while (j < l.size && l[j].hell - a.hell <= 3) { val b = l[j++]; if (b.m.id in weg || b.m.breite == a.m.breite || Math.abs(a.v / b.v - 1) > .012) continue
+                var d = 0; for (k in 0 until 256) d += Math.abs((a.g[k].toInt() and 255) - (b.g[k].toInt() and 255)); if (d > 256 * 3 || !fastGleich(a.g, b.g)) continue; if (r == null) r = arrayListOf(a.m); r.add(b.m); weg += b.m.id }
+            if (r != null) o += r.sortedByDescending { it.breite.toLong() * it.hoehe } }
+        return o.sortedByDescending { it[0].datum } }
+    private fun fastGleich(a: ByteArray, b: ByteArray): Boolean { var ma = 0.0; var mb = 0.0; for (i in 0 until 256) { ma += a[i].toInt() and 255; mb += b[i].toInt() and 255 }; ma /= 256; mb /= 256; var ab = 0.0; var aa = 0.0; var bb = 0.0; for (i in 0 until 256) { val x = (a[i].toInt() and 255) - ma; val y = (b[i].toInt() and 255) - mb; ab += x * y; aa += x * x; bb += y * y }; return aa > 256 * 9 && bb > 256 * 9 && ab / Math.sqrt(aa * bb) > .995 }
 
     /** Darf nie vorgeschlagen werden: Favoriten und bearbeitete Bilder */
     fun geschuetzt(m: Medium) = m.id in Lager.fav || Lager.original.containsKey(m.id)
@@ -90,10 +100,11 @@ class AufraeumSeite(c: Context) : FrameLayout(c), Schicht {
     }
     private fun los() = Aufraeumen.start({ i, n -> stand.text = "Piks schaut deine Bilder durch: ${zahl(i)} von ${zahl(n)}" }) { if (!weg) { stand.visibility = GONE; bauen() } }
     private fun bauen() = Lager.io.execute {
-        val g = Aufraeumen.gruppen(); val u = Aufraeumen.unscharfe(); val v = Aufraeumen.grosse(); val t = Aufraeumen.alteScreenshots()
+        val dp = Doppelt.gruppen(); val fa = Doppelt.fassungen(); val g = Aufraeumen.gruppen(); val u = Aufraeumen.unscharfe(); val v = Aufraeumen.grosse(); val t = Aufraeumen.alteScreenshots()
         haupt.post { if (weg) return@post; val c = context; val a = c.act; s.removeAllViews()
             fun z(res: Int, n: String, x: String, l: Int, tun: () -> Unit) = s.addView(c.zeile(res, n, if (l == 0) "Nichts gefunden" else x, if (l == 0) "" else zahl(l), if (l == 0) Stil.MATT else Stil.TEXT) { if (l > 0) tun() })
             fun liste(n: String, q: () -> List<Medium>) = a.schichtAuf(RasterSeite(c, n, q)).also { Meldung.zeigen(a, "Lange drücken und weiterziehen wählt mehrere aus.") }
+            z(R.drawable.ic_raster, "Doppelte Bilder und Videos", (if (dp.isEmpty()) "" else "Mehrfach dieselbe Datei, " + bytes(dp.sumOf { r -> r.drop(1).sumOf { it.groesse } }) + " zu holen") + (if (dp.isNotEmpty() && fa.isNotEmpty()) ". " else "") + if (fa.isEmpty()) "" else "${zahl(fa.size)}-mal dasselbe Foto in anderer Größe", dp.size + fa.size) { a.schichtAuf(AehnlichSeite(c, true)) }
             z(R.drawable.ic_album, "Fast gleiche Bilder", "Mehrmals dasselbe fotografiert, zusammen " + bytes(g.sumOf { r -> r.drop(1).sumOf { it.groesse } }) + " zu holen", g.size) { a.schichtAuf(AehnlichSeite(c)) }
             z(R.drawable.ic_filter, "Unscharfe Bilder", bytes(u.sumOf { it.groesse }), u.size) { liste("Unscharfe Bilder") { Aufraeumen.unscharfe() } }
             z(R.drawable.ic_play, "Große Videos", "Über 100 MB, zusammen " + bytes(v.sumOf { it.groesse }), v.size) { liste("Große Videos") { Aufraeumen.grosse() } }
@@ -107,37 +118,41 @@ class AufraeumSeite(c: Context) : FrameLayout(c), Schicht {
 }
 
 /** Fast gleiche Bilder nebeneinander: antippen markiert zum Löschen, lange drücken zeigt groß. Das letzte einer Reihe lässt sich nicht markieren. */
-class AehnlichSeite(c: Context) : FrameLayout(c), Schicht {
+class AehnlichSeite(c: Context, /** dieselbe Datei mehrfach statt ähnlicher Bilder, siehe [Doppelt] */ private val doppelt: Boolean = false) : FrameLayout(c), Schicht {
     override val leisten get() = true
-    private var reihen: List<List<Medium>> = emptyList(); private val weg = LinkedHashSet<Long>(); private val knopf = c.knopf("", true) { loeschen() }; private val liste = ListView(c); private val leer = c.text("Suche …", 16f, Stil.MATT)
+    private var reihen: List<List<Medium>> = emptyList(); /** Reihen mit demselben Foto in anderer Größe */ private var andere: Set<Long> = emptySet(); private val weg = LinkedHashSet<Long>(); private val knopf = c.knopf("", true) { loeschen() }; private val liste = ListView(c); private val leer = c.text("Suche …", 16f, Stil.MATT)
     private val anpasser = object : BaseAdapter() { override fun getCount() = reihen.size; override fun getItem(i: Int) = reihen[i]; override fun getItemId(i: Int) = i.toLong(); override fun getView(i: Int, v: View?, p: ViewGroup): View = reihe(reihen[i]) }
     init {
         setBackgroundColor(Stil.grund); isClickable = true; val s = c.spalte(); addView(s, rahmen())
-        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), Rand.oben, dp(4), 0); addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { zurueck() }); addView(c.titel("Fast gleiche Bilder", 23f)) })
-        s.addView(c.text("Vorn steht jeweils das schärfste. Antippen markiert zum Löschen, lange drücken zeigt groß.", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(8)) })
+        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), Rand.oben, dp(4), 0); addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { zurueck() }); addView(c.titel(if (doppelt) "Doppelte" else "Fast gleiche Bilder", 23f)) })
+        s.addView(c.text((if (doppelt) "Vorn steht, was bleibt. Vor dem Löschen vergleicht Piks Byte für Byte. Dasselbe Foto in kleinerer Fassung steht mit dabei, wird aber nie von selbst markiert. " else "Vorn steht jeweils das schärfste. ") + "Antippen markiert zum Löschen, lange drücken zeigt groß.", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(8)) })
         val k = FrameLayout(c); k.addView(liste.apply { divider = null; selector = android.graphics.drawable.ColorDrawable(0); adapter = anpasser }, rahmen()); k.addView(leer, rahmen(INHALT, INHALT, Gravity.CENTER)); s.addView(k, lin(VOLL, 0, 1f))
-        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(10) + Rand.unten); addView(c.knopf("Überall nur das beste") { for (r in reihen) nurBestes(r); neu() }, lin(0, INHALT, 1f)); addView(knopf, lin(0, INHALT, 1f).apply { marginStart = dp(10) }) }); neu(); lesen()
+        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(10) + Rand.unten); addView(c.knopf(if (doppelt) "Überall nur eins" else "Überall nur das beste") { for (r in reihen) if (r[0].id !in andere) nurBestes(r); neu() }, lin(0, INHALT, 1f)); addView(knopf, lin(0, INHALT, 1f).apply { marginStart = dp(10) }) }); neu(); lesen()
     }
     private fun nurBestes(r: List<Medium>) { r.forEachIndexed { i, m -> if (i == 0 || Aufraeumen.geschuetzt(m)) weg -= m.id else weg += m.id } }
-    private fun lesen() = Lager.io.execute { val g = Aufraeumen.gruppen(); haupt.post { reihen = g; val da = g.flatten().map { it.id }.toHashSet(); weg.retainAll(da); leer.visibility = if (g.isEmpty()) VISIBLE else GONE; leer.text = "Keine fast gleichen Bilder"; neu() } }
+    private fun lesen() = Lager.io.execute { val f = if (doppelt) Doppelt.fassungen() else emptyList(); val g = if (doppelt) Doppelt.gruppen() + f else Aufraeumen.gruppen(); haupt.post { andere = f.mapTo(HashSet()) { it[0].id }; reihen = g; val da = g.flatten().map { it.id }.toHashSet(); weg.retainAll(da); leer.visibility = if (g.isEmpty()) VISIBLE else GONE; leer.text = if (doppelt) "Nichts Doppeltes" else "Keine fast gleichen Bilder"; neu() } }
     private fun neu() { knopf.text = if (weg.isEmpty()) "Nichts markiert" else "${zahl(weg.size)} löschen"; knopf.alpha = if (weg.isEmpty()) .4f else 1f; anpasser.notifyDataSetChanged() }
-    private fun loeschen() { val l = reihen.flatten().filter { it.id in weg }; if (l.isEmpty()) return; val t = bytes(l.sumOf { it.groesse }); Blatt.frage(context, if (l.size == 1) "1 Bild löschen?" else "${zahl(l.size)} Bilder löschen?", "Zusammen $t. Sie liegen noch 30 Tage im Papierkorb.", "In den Papierkorb") { Aktionen.loeschen(context.act, l) { weg.clear(); neu() } } }
+    private fun loeschen() { val l = reihen.flatten().filter { it.id in weg }; if (l.isEmpty()) return; val t = bytes(l.sumOf { it.groesse }); Blatt.frage(context, if (l.size == 1) (if (doppelt) "1 Datei löschen?" else "1 Bild löschen?") else "${zahl(l.size)} ${if (doppelt) "Dateien" else "Bilder"} löschen?", "Zusammen $t. Sie liegen noch 30 Tage im Papierkorb.", "In den Papierkorb") { if (doppelt) geprueft(l) else Aktionen.loeschen(context.act, l) { weg.clear(); neu() } } }
+    /** Gelöscht wird nur, was mit dem, das bleibt, Byte für Byte übereinstimmt; eine kleinere Fassung nur, wenn die größere noch da ist */
+    private fun geprueft(l: List<Medium>) { val a = context.act; val r = reihen; val an = l.mapTo(HashSet()) { it.id }; val kl = andere
+        Thread { val gut = ArrayList<Pair<Medium, Medium>>(); Rechnet.mit("Piks vergleicht Byte für Byte") { lf -> for ((i, m) in l.withIndex()) { lf.stand(i.toFloat() / l.size); val g = r.firstOrNull { m in it } ?: continue; val bleibt = g.firstOrNull { it.id !in an } ?: continue; if (if (g[0].id in kl) runCatching { a.contentResolver.openInputStream(bleibt.uri)!!.use { it.read() >= 0 } }.getOrDefault(false) else Doppelt.gleich(a, m, bleibt)) gut += m to bleibt } }
+            haupt.post { if (a.isDestroyed) return@post; if (gut.isEmpty()) { Meldung.zeigen(a, "Diese Dateien haben sich geändert. Es wurde nichts gelöscht."); return@post }; Aktionen.loeschen(a, gut.map { it.first }) { Lager.io.execute { gut.forEach { (m, b) -> Doppelt.uebergeben(m, b) }; Lager.neu() }; weg.clear(); neu() } } }.start() }
     private val lagen = HashMap<Long, Int>()
     private fun reihe(r: List<Medium>): View { val c = context; val s = c.spalte()
-        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(6), dp(8), 0); addView(c.text(Tag.voll(r[0].datum), 14f, Stil.MATT), lin(0, INHALT, 1f)); addView(c.text("Nur das beste", 14f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { nurBestes(r); neu() } }) })
+        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(6), dp(8), 0); addView(c.text(if (r[0].id in andere) "Dasselbe Foto, " + r.joinToString(" und ") { "${it.breite} × ${it.hoehe}" } else if (doppelt) "${r.size}-mal, " + r.map { Ordner.schoen(it.pfad.substringAfterLast('/')) }.distinct().joinToString(", ") else Tag.voll(r[0].datum), 14f, Stil.MATT).apply { maxLines = 2 }, lin(0, INHALT, 1f)); addView(c.text(if (doppelt) "Nur eins" else "Nur das beste", 14f, Stil.GOLD, 600).apply { gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { nurBestes(r); neu() } }) })
         s.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(c).apply { setPadding(dp(16), 0, dp(16), dp(8)); r.forEachIndexed { i, m -> addView(Karte(c, m, r, i == 0), lin(dp(128), dp(150)).apply { marginEnd = dp(6) }) } })
             // nach einer Aktion steht die Reihe wieder genau dort, wo sie war
             val k = r[0].id; val x = lagen[k] ?: 0; if (x > 0) addOnLayoutChangeListener(object : View.OnLayoutChangeListener { override fun onLayoutChange(v: View, a: Int, b: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int) { v.removeOnLayoutChangeListener(this); v.scrollTo(x, 0) } }); setOnScrollChangeListener { _, n, _, _, _ -> lagen[k] = n } }); return s }
     private inner class Karte(c: Context, val m: Medium, val r: List<Medium>, val bestes: Boolean) : View(c) {
         private val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        init { val an = m.id in weg; contentDescription = (if (bestes) "Bestes Bild" else "Ähnliches Bild") + if (an) ", wird gelöscht" else ", bleibt"
+        init { val an = m.id in weg; contentDescription = (if (doppelt) (if (bestes) "Erstes" else if (r[0].id in andere) "Kleinere Fassung" else "Doppeltes") else if (bestes) "Bestes Bild" else "Ähnliches Bild") + if (an) ", wird gelöscht" else ", bleibt"
             setOnClickListener { if (m.id in weg) weg -= m.id else if (r.count { it.id !in weg } <= 1) Meldung.zeigen(c.act, "Eines bleibt immer stehen.") else weg += m.id; neu() }
             setOnLongClickListener { val b = Betrachter(c, { r }, m); c.act.schichtAuf(b); b.auf(null); true } }
         override fun onDraw(cv: Canvas) {
             val an = m.id in weg; val e = Vorschau.hole(m, width) ?: run { Vorschau.bitte(m, width, ::invalidate); Vorschau.irgendeine(m) }; val z = Rect(0, 0, width, height); p.alpha = 255
             if (e == null) { p.color = Stil.GOLD_TON; cv.drawRect(z, p) } else { val b = e.bild; val v = width.toFloat() / height; val w = minOf(b.width.toFloat(), b.height * v); val h = w / v; p.alpha = if (an) 90 else 255; cv.drawBitmap(b, Rect(((b.width - w) / 2).toInt(), ((b.height - h) / 2).toInt(), ((b.width + w) / 2).toInt(), ((b.height + h) / 2).toInt()), z, p) }
             p.alpha = 255; p.typeface = Stil.schrift(context, 600); p.textSize = dpf(13f); p.textAlign = Paint.Align.CENTER
-            val t = if (an) "Wird gelöscht" else if (Aufraeumen.geschuetzt(m)) "Geschützt" else if (bestes) "Bestes" else ""; if (t.isNotEmpty()) { p.color = 0xB3000000.toInt(); cv.drawRect(0f, height - dpf(28f), width.toFloat(), height.toFloat(), p); p.color = if (an) Stil.WARN else Stil.GOLD; cv.drawText(t, width / 2f, height - dpf(9f), p) }
+            val t = if (an) "Wird gelöscht" else if (Aufraeumen.geschuetzt(m)) "Geschützt" else if (bestes) (if (doppelt) "Bleibt" else "Bestes") else ""; if (t.isNotEmpty()) { p.color = 0xB3000000.toInt(); cv.drawRect(0f, height - dpf(28f), width.toFloat(), height.toFloat(), p); p.color = if (an) Stil.WARN else Stil.GOLD; cv.drawText(t, width / 2f, height - dpf(9f), p) }
             if (bestes && !an) { p.style = Paint.Style.STROKE; p.strokeWidth = dpf(2f); p.color = Stil.GOLD; cv.drawRect(dpf(1f), dpf(1f), width - dpf(1f), height - dpf(1f), p); p.style = Paint.Style.FILL }
         }
     }

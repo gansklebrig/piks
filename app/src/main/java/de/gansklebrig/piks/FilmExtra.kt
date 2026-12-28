@@ -45,7 +45,8 @@ object AutoQuellen {
             blick[i] = synchronized(blicke) { blicke[k] } ?: Auge.sehen(c, m, a, b, { h() || halt() }) { x -> stand.set(i, (x * 1000).toInt()); var s = 0; for (j in 0 until stand.length()) s += stand.get(j); lf.stand(s / 1000f / maxOf(1, videos.size)) }.also { if (it.zeiten.isNotEmpty()) synchronized(blicke) { blicke[k] = it } }; stand.set(i, 1000) } }
         val zweiter = if (videos.size > 1) Spaeter("auge2") { h -> arbeiten(h) } else null; try { arbeiten { false }; zweiter?.holen(halt) } finally { zweiter?.ende() }
         lf.text = "Der Schnitt entsteht"; lf.stand(-1f); val nr = medien.indices.filter { blick[it] != null && blick[it]!!.zeiten.isNotEmpty() }; val w = AutoSchnitt.bewerten(nr.map { blick[it]!!.werte }, nr.map { blick[it]!!.zeiten }, nr.map { medien[it].dauer })
-        return medien.mapIndexed { i, m -> val x = nr.indexOf(i); if (m.art != VIDEO) AutoSchnitt.Quelle(false, 0, 3500) else { val mo = momente[i].filter { it.zeit in q[i].second..q[i].third }; val bis = minOf(q[i].third, m.dauer); if (x < 0) AutoSchnitt.Quelle(true, q[i].second, bis, momente = mo) else AutoSchnitt.Quelle(true, q[i].second, bis, blick[i]!!.zeiten, w[x].wert, mo, w[x].ruhig, w[x].spitzen, w[x].staerke) } }
+        val dop = Doppelt.schonDa(c, medien, medien.indices.filter { momente[it].isNotEmpty() }.mapTo(HashSet()) { medien[it].id }, halt)
+        return medien.mapIndexed { i, m -> val x = nr.indexOf(i); if (m.art != VIDEO) AutoSchnitt.Quelle(false, 0, 3500, doppelt = m.id in dop) else { val mo = momente[i].filter { it.zeit in q[i].second..q[i].third }; val bis = minOf(q[i].third, m.dauer); if (x < 0) AutoSchnitt.Quelle(true, q[i].second, bis, momente = mo) else AutoSchnitt.Quelle(true, q[i].second, bis, blick[i]!!.zeiten, w[x].wert, mo, w[x].ruhig, w[x].spitzen, w[x].staerke, m.id in dop) } }
     }
 }
 
