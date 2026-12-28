@@ -212,6 +212,12 @@ def schnitte(f):
         else: still += 1
     return w, o, z
 def farbvideo(name, farbe, sek, minuten): run(f"ffmpeg -y -loglevel error -f lavfi -i color={farbe}:size=640x360:rate=30:duration={sek} -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(minuten)} /tmp/{name}.mp4; adb push /tmp/{name}.mp4 /sdcard/DCIM/Camera/{name}.mp4", 60)
+def wlan():
+    """Der Emulator verliert manchmal sein WLAN; dann wartet Piks beim Hochladen zu Recht darauf"""
+    for _ in range(12):
+        if "NOT_METERED" in run("adb shell dumpsys connectivity | grep -m3 'WIFI.*VALIDATED\\|WIFI.*NOT_METERED'"): return True
+        adb("svc wifi enable"); adb("cmd wifi connect-network AndroidWifi open"); time.sleep(5)
+    print("kein WLAN im Emulator", flush=True); return False
 def videos_waehlen(n, was="Film schneiden"):
     neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt")
     for i in range(2, n + 1): tipp(f"Video {i},")
@@ -238,8 +244,8 @@ def schieben(was, anteil):
 def hart():
     """harte Schnitte, kein Auf- und Abblenden: dann lässt sich der Film auf das Bild genau messen"""
     tipp("Effekte", True); tipp("Hart", True); tipp("Hart", True); runter("Film weich beginnen"); tipp("Film weich beginnen")
-def film_holen(ziel, warte=300):
-    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); ende = time.time() + warte; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
+def film_holen(ziel, warte=300, gross=None):
+    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); time.sleep(.8); gross and tipp(gross, True); tipp("Film speichern", True, nr=0); erlauben(); ende = time.time() + warte; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
     while not f and time.time() < ende: time.sleep(2); f = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x.startswith("Film_") and x not in alt]
     if not f: raise RuntimeError("Film nicht gespeichert")
     time.sleep(1); run(f"adb pull '/sdcard/Movies/Piks/{f[0]}' {ziel}", 120)
@@ -263,6 +269,7 @@ def hell(f): return float(run(f"convert '{f}' -resize 100x100! -colorspace Gray 
 def main():
     run("adb wait-for-device", 300); print(run(f"adb install -r '{APK}' 2>&1", 300)); bestand()
     for a in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): adb(f"settings put global {a} 0")
+    [adb(f"pm disable-user --user 0 {x}") for x in ("com.google.android.googlequicksearchbox", "com.android.vending", "com.google.android.youtube")]   # die laden sonst mitten im Test ihre Updates
     adb("settings put secure immersive_mode_confirmations confirmed"); adb("input keyevent WAKEUP"); adb("wm dismiss-keyguard"); adb(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); run("adb logcat -c")
 
     @schritt("Erster Start: Design wählen, Zugriff erlauben")
@@ -534,6 +541,23 @@ def main():
         if not laut or float(laut.group(1)) < -45: raise RuntimeError("Film ist stumm: " + h)
         if abs(a) < .3 or abs(b) < .3 or a * b < 0: raise RuntimeError("Hochkant-Video falsch gedreht: " + h)
         return h
+    def strecken():
+        adb("rm -f /sdcard/DCIM/Camera/str*.mp4"); [farbvideo(f"str{i}", f, 4, -300 - i) for i, f in enumerate(("0xA01818", "0x187818"))]
+        lied("/tmp/Strecklied.mp3", 120, .4, 21); run("adb push /tmp/Strecklied.mp3 /sdcard/Music/Strecklied.mp3"); scan(); videos_waehlen(2); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2.5); lied_an("Strecklied"); time.sleep(2); braucht("Musik beginnt bei")
+        def an(art=""):
+            runter("Film auf die Länge der Musik"); tipp("Film auf die Länge der Musik"); time.sleep(1); foto("strecken")
+            if art: tipp(art, True); time.sleep(.5)
+            tipp("Anpassen", True); braucht("Der Film ist jetzt 0:21", 8); time.sleep(1.5); tipp("Schnitt", True); time.sleep(1); return finde("Stück 1 von ")[0]
+        a = an(); foto("strecken_danach"); tipp("Rückgängig"); time.sleep(1.5); braucht("Stück 1 von 2"); time.sleep(6); tipp("Musik", True); time.sleep(.8); b = an("Wiederholen")
+        if "von 2" in b: raise RuntimeError("Wiederholen hat nichts angehängt: " + b)
+        tipp("Speichern", True); time.sleep(1); tipp("Full HD", True); run("adb logcat -c"); tipp("Film speichern", True); time.sleep(1.5); erlauben(); gemeldet("Film gespeichert", 400); f = adb("ls -t /sdcard/Movies/Piks/Film_*.mp4").split(); run(f"adb pull '{f[0]}' /tmp/streck.mp4", 120)
+        d = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/streck.mp4") or 0)
+        if not 20.7 < d < 21.4: raise RuntimeError(f"Länge falsch: {d}")
+        return f"{a} / {b} / {d:.2f} s"
+    @schritt("Film auf die Länge der Musik: von selbst, Rückgängig, Wiederholen")
+    def _():
+        try: return strecken()
+        finally: adb("rm -f /sdcard/DCIM/Camera/str*.mp4 /sdcard/Music/Strecklied.mp3"); scan()
     @schritt("Film im Takt: Schnitte auf dem Schlag, ein Takt ausgesetzt")
     def _():
         for i, f in enumerate(("0xD02020", "0x20A020", "0xD0D0D0")): farbvideo(f"takt{i}", f, 8, -20 - i)
@@ -1155,18 +1179,18 @@ def main():
         adb("rm -rf /sdcard/Movies/Reihe"); adb("mkdir -p /sdcard/Movies/Reihe")
         for i, f in enumerate(("0xA01818", "0x187818", "0x909090", "0xA08018")): farbvideo(f"mehr{i}", f, 9, -270 - i); adb(f"mv /sdcard/DCIM/Camera/mehr{i}.mp4 /sdcard/Movies/Reihe/")
         L = (("Reiheeins", 124, .37), ("Reihezwei", 100, .81), ("Reihedrei", 140, .22))
-        for n, b, e in L: lied(f"/tmp/{n}.mp3", b, e, 30); run(f"adb push /tmp/{n}.mp3 /sdcard/Music/{n}.mp3")
+        for n, b, e in L: lied(f"/tmp/{n}.mp3", b, e, 22); run(f"adb push /tmp/{n}.mp3 /sdcard/Music/{n}.mp3")
         scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Reihe"); tipp("Ordner Reihe"); time.sleep(1.5); tipp("Menü", True); tipp("Film daraus machen"); time.sleep(1); foto("reihe_film"); tipp("Autoschnitt"); time.sleep(3); erlauben(); time.sleep(1); lied_an("Reiheeins"); braucht("Beginnt sofort", 40); foto("lieder_auto")
         tipp("Mehrere Lieder"); time.sleep(1); braucht("Lieder im Film")
         for n in ("Reihezwei", "Reihedrei"): tipp("Noch ein Lied dazu"); time.sleep(1.5); lied_an(n); time.sleep(1.2)
         foto("lieder_blatt"); braucht("3. Reihedrei"); run("adb logcat -c"); tipp("3 Lieder nehmen"); gemeldet("3 Lieder sind verbunden", 200); braucht("Beginnt sofort", 60); braucht("3 Lieder"); foto("lieder_auto3"); tipp("Los", True); braucht("Andere Version", 400); foto("lieder_fertig"); t = run("adb logcat -d -s piks:I", 30)
         teile = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) bis ([\d.]+)", re.search(r"Liedreihe: (.*)", t).group(1))]; time.sleep(12); run("adb logcat -c")
-        try: film_holen("/tmp/reihe.mp4", 1500)
+        try: film_holen("/tmp/reihe.mp4", 1500, "HD")   # der Emulator braucht je Stück bis zu 20 s
         except Exception as e: z = [x[:210] for x in run("adb logcat -d", 60).splitlines() if re.search(r"codec|c2\.|reclaim|lowmemory|oom|died|fatal|tombstone|killed| [EF] ", x, re.I) and "Accessib" not in x and "chatty" not in x]; open(f"{OUT}/kodierer.txt", "w").write("\n".join(z[-6000:])); raise
         run("true"); a, o, _ = schnitte("/tmp/reihe.mp4")
         # Jeder Schnitt liegt auf einer Bassdrum, die im Film wirklich zu hören ist, auch im zweiten und dritten Lied
         da_ = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/reihe.mp4").split()[0]); neben = [round(1000 * min(abs(x - r) for r in o)) for x in a]
-        if da_ < 60: raise RuntimeError(f"Film reicht nicht über alle Lieder: {da_}")
+        if da_ < 48: raise RuntimeError(f"Film reicht nicht über alle Lieder: {da_}")
         if len(a) < 12 or sorted(neben)[int(len(neben) * .9)] > 45: raise RuntimeError(f"Schnitte neben dem Schlag: {neben}; " + " / ".join(re.findall(r"piks *: (.*)", t + run("adb logcat -d -s piks:I", 30))[-60:]) + f"; {a}")
         adb("rm -rf /sdcard/Movies/Reihe"); scan(); return f"{len(a)} Schnitte über {da_:.0f} s, neben dem Schlag höchstens {max(neben)} ms, Lieder {teile}"
     @schritt("PC: koppeln, abgleichen, hin und her senden")
@@ -1323,7 +1347,7 @@ def main():
         if da("Herausholen", 1): zurueck(); time.sleep(1)
         # Ab Werk wird nichts hochgeladen; eingeschaltet nur Verschlüsseltes
         if d.offen: raise RuntimeError("Tresor wurde ungefragt hochgeladen")
-        tipp("Menü", True); braucht("wird nie hochgeladen"); tipp("Sicherung in OneDrive"); time.sleep(.8); tipp("In einen eigenen Ordner sichern"); braucht("verschlüsselt in OneDrive gesichert", 60); oben = [(x["name"], open(p, "rb").read()) for x, p in d.dinge if "/Piks/Tresor/" in x["parentReference"]["path"]]
+        tipp("Menü", True); braucht("wird nie hochgeladen"); wlan(); tipp("Sicherung in OneDrive"); time.sleep(.8); tipp("In einen eigenen Ordner sichern"); braucht("verschlüsselt in OneDrive gesichert", 90); oben = [(x["name"], open(p, "rb").read()) for x, p in d.dinge if "/Piks/Tresor/" in x["parentReference"]["path"]]
         if len(oben) != 3 or sum(b[:8] == b"PIKSAFE1" for _, b in oben) != 2 or any(w in b for _, b in oben for w in (b"GEHEIMESBILD", b"geheim", b"Feuer1234")): raise RuntimeError(f"Sicherung stimmt nicht: {[(x, len(b)) for x, b in oben]}")
         # Neues Handy: Tresor und Einstellungen weg, dazu eine Datei aus der Zeit vor dem Passwort
         adb(f"am force-stop {PKG}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); los(); tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); braucht("Früheren Tresor zurückholen"); zurueck(1); time.sleep(.8)
@@ -1381,6 +1405,51 @@ def main():
             los(); tipp("Alben", True); time.sleep(2); runter("Ordner Lagerfeuer"); braucht("Ordner Lagerfeuer"); return f"{[n for n, _ in oben]}, zurück: {da_}"
         finally:
             adb(f"am force-stop {PKG}"); adb(f"rm -r {P}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d)
+    @schritt("Tresor-Film: schneiden, bei geschlossenem Tresor fertig rechnen, Entwurf")
+    def _():
+        D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip(); P = "/sdcard/Pictures/Kammer"
+        def als_root(f):
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30)
+            try: return f()
+            finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        def los(): adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez tresor_bild true"); time.sleep(4)
+        def halte(s): b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1.2)
+        def zum(): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); time.sleep(1.5)
+        def auf(): zum(); braucht("Tresor öffnen"); time.sleep(.6); adb("input text Feuer1234"); time.sleep(.6); tipp("Öffnen", True); time.sleep(6)
+        weg_ = f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml"; adb(f"am force-stop {PKG}"); als_root(lambda: geraet(weg_)); adb(f"mkdir -p {P}")
+        for i, (f, t) in enumerate((("0xA01818", 400), ("0x187818", 800), ("0xA88C14", 1600))): run(f"ffmpeg -y -loglevel error -f lavfi -i \"color={f}:size=640x360:rate=30:duration=3\" -f lavfi -i \"sine=frequency={t}:duration=3\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(300 - i)} /tmp/kammer{i}.mp4; adb push /tmp/kammer{i}.mp4 {P}/kammer{i}.mp4", 90)
+        scan(); los()
+        try:
+            zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); braucht("Der Tresor ist leer", 40); time.sleep(3); los(); adb("logcat -c")
+            tipp("Alben", True); time.sleep(2); runter("Ordner Kammer"); halte("Ordner Kammer"); runter("Ganzen Ordner in den Tresor"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False)
+            for _i in range(8):
+                time.sleep(3); erlauben()
+                if not adb(f"find {P} -type f").strip(): break
+            else: foto("tf_liegt"); raise RuntimeError("Die Originale liegen noch in der Galerie: " + str([k[1] for k in knoten()][:25]) + adb("logcat -d -s piks")[-900:])
+            time.sleep(4); los(); auf(); braucht("Kammer, 3"); halte("Kammer, 3"); foto("tf_menue"); tipp("Film daraus machen"); time.sleep(1); tipp("Selbst schneiden"); time.sleep(4); foto("tf_film"); braucht("Stück 3,")
+            adb("logcat -c"); tipp("Stück 1,"); time.sleep(1.5); tipp("Film-Vorschau"); time.sleep(2.5); foto("tf_spielt"); tipp("Film-Vorschau"); time.sleep(1)
+            vorher = adb("ls /sdcard/Movies/Piks/ 2>/dev/null"); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); time.sleep(1.5); foto("tf_rechnet"); adb("input keyevent 3"); ende = time.time() + 300; n = []
+            while time.time() < ende:
+                time.sleep(12); n = als_root(lambda: geraet(f"ls {D}")).split()
+                if sum(x.endswith(".piks") for x in n) == 4: break
+            if sum(x.endswith(".piks") for x in n) != 4: raise RuntimeError("Film kam nicht im Tresor an: " + str(n) + adb("logcat -d -s piks")[-1500:])
+            time.sleep(3); rest = als_root(lambda: geraet(f"ls /data/data/{PKG}/cache; cat /data/data/{PKG}/databases/galerie.db* | strings | grep -E '^.{{0,80}}geheim|kammer[0-9]' | cut -c1-90"))
+            if any(x in rest for x in (".pcm", "film.mp4", "probe")): raise RuntimeError("Offene Reste: " + rest)
+            if "geheim" not in rest: raise RuntimeError("Kein verschlüsselter Entwurf: " + rest)
+            if adb("ls /sdcard/Movies/Piks/ 2>/dev/null") != vorher: raise RuntimeError("Der Film liegt offen in Movies")
+            los(); tipp("Alben", True); time.sleep(2)
+            if da("Angefangene Filme", 1): foto("tf_alben")
+            los(); auf(); braucht("Kammer, 4"); foto("tf_tresor"); tipp("Menü", True); time.sleep(1); tipp("Angefangene Filme"); time.sleep(2); foto("tf_entwurf"); tipp("3 Stücke"); time.sleep(3); braucht("Stück 3,"); zurueck(); time.sleep(1); zurueck(); time.sleep(1)
+            if not da("Kammer, 4", 3): los(); auf()
+            tipp("Kammer, 4"); time.sleep(2); foto("tf_ordner"); halte("Video 1,"); tipp("Herausholen"); time.sleep(6); neu_ = [x.strip() for x in adb("ls -1 /sdcard/Movies/Piks/").splitlines() if x.strip() and x.strip() not in vorher]
+            if len(neu_) != 1: raise RuntimeError(f"Herausgeholt: {neu_}")
+            run(f"adb pull '/sdcard/Movies/Piks/{neu_[0]}' /tmp/tf.mp4", 60); lang = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/tf.mp4").split()[0]); farben = []
+            for t in (1.5, 4.5, 7.5): b = subprocess.run(f"ffmpeg -loglevel error -ss {t} -i /tmp/tf.mp4 -frames:v 1 -vf scale=1:1 -f rawvideo -pix_fmt rgb24 -", shell=True, capture_output=True).stdout; farben.append(tuple(b[:3]))
+            import numpy as np
+            a = mono("/tmp/tf.mp4"); hz = [round(float(np.argmax(np.abs(np.fft.rfft(a[int(t * 48000):int(t * 48000) + 24000])))) * 2) for t in (1.2, 4.2, 7.2)]
+            if abs(lang - 9) > .4 or not all(abs(x - y) < 12 for x, y in zip(hz, (400, 800, 1600))) or any(sum(abs(x - y) for x, y in zip(f, g)) > 60 for f, g in zip(farben, ((160, 24, 24), (24, 120, 24), (168, 140, 20)))): raise RuntimeError(f"Film stimmt nicht: {lang} s, {hz} Hz, {farben}")
+            return f"{lang} s, {hz} Hz, {farben}"
+        finally: adb(f"am force-stop {PKG}"); adb(f"rm -r {P}"); als_root(lambda: geraet(weg_)); scan(); neu()
     @schritt("Mehrere Ordner in den Tresor: ohne Passwort, Titelbild")
     def _():
         D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip()

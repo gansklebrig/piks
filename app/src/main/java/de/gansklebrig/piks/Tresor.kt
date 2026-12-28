@@ -7,6 +7,7 @@ import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.media.MediaDataSource
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.SystemClock
@@ -49,7 +50,28 @@ object Tresor {
     private fun dateien() = ordner().listFiles { f -> f.name.endsWith(Safe.ENDUNG) }?.toList() ?: emptyList()
     fun anzahl() = dateien().size + altZahl() + Eingang.briefe(ordner()).size
     private fun altZahl() = Lager.db.rawQuery("SELECT COUNT(*) FROM tresor", null).use { it.moveToFirst(); it.getInt(0) }
-    fun zu() { if (haupt == null) return; haupt = null; faecher = null; angaben.clear(); Vorschau.leeren() }
+    fun zu() { if (haupt == null) return; haupt = null; faecher = null; angaben.clear(); Vorschau.leeren(); synchronized(leihen) { if (nutzer == 0) leihen.clear() } }
+
+    // ---------- Für Filme ----------
+    /** Nummer → Aufnahme für [Kammer]; bleibt, solange der Tresor offen ist oder ein Film daraus gerechnet wird */
+    private val leihen = HashMap<Long, Medium>(); private var nutzer = 0; private var pfand: ByteArray? = null
+    /** Hält den Schlüssel für eine Rechnung fest: Der Tresor darf sich inzwischen schließen. Beim Anstellen nehmen, danach immer schließen. */
+    class Pfand internal constructor(internal val k: ByteArray) : AutoCloseable { private var da = true; override fun close() { synchronized(leihen) { if (!da) return; da = false; k.fill(0); if (--nutzer == 0) { pfand = null; if (!offen) leihen.clear() } } } }
+    fun pfand(): Pfand { val k = haupt?.clone() ?: throw Arbeit.Grund("Der Tresor ist zu."); synchronized(leihen) { nutzer++; if (pfand == null) pfand = k.clone() }; return Pfand(k) }
+    internal fun oeffnenFuer(kennung: String): Safe.Offen { java.util.UUID.fromString(kennung); val k = haupt ?: synchronized(leihen) { pfand?.clone() } ?: throw Safe.Falsch("Der Tresor ist zu."); return Safe.Offen(k, File(ordner(), kennung + Safe.ENDUNG)) }
+    internal fun art(kennung: String) = synchronized(leihen) { leihen.values.firstOrNull { it.uri.lastPathSegment == kennung }?.mime }
+    /** Dieselben Aufnahmen, wie ein Film sie braucht */
+    fun fuerFilm(l: List<Medium>): List<Medium> = l.filter { it.datei != null && verschlossen(it.datei) }.map { m -> synchronized(leihen) { leihen.getOrPut(m.id) { Medium(m.id, m.art, Uri.parse("content://${Kammer.ADRESSE}/${kenn(m)}"), m.name, "Tresor", m.datum, m.breite, m.hoehe, m.groesse, m.dauer, m.mime, m.geaendert) } } }
+    /** Aus der Galerie oder, solange er offen ist, aus dem Tresor */
+    fun medium(id: Long): Medium? = Lager.nachId[id] ?: synchronized(leihen) { leihen[id] }
+    fun schluesselFuerEntwurf() = haupt?.clone()
+    fun vorschau(m: Medium, px: Int): android.graphics.Bitmap? = if (m.art == VIDEO) MediaMetadataRetriever().let { r -> try { r.setDataSource(quelle(File(ordner(), m.uri.lastPathSegment + Safe.ENDUNG))); r.getScaledFrameAtTime(Vorschau.stelle(r), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() } }
+        else android.graphics.ImageDecoder.decodeBitmap(bild(File(ordner(), m.uri.lastPathSegment + Safe.ENDUNG))) { d, i, _ -> val z = px.toFloat() / minOf(i.size.width, i.size.height); if (z < 1f) d.setTargetSize(maxOf(1, (i.size.width * z).toInt()), maxOf(1, (i.size.height * z).toInt())); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+    /** Der Ordner, aus dem die meisten dieser Aufnahmen kommen */
+    fun filmOrdner(l: List<Medium>): String { val f = faecher(); return l.filter { it.geheim }.groupingBy { f.lage(it.uri.lastPathSegment!!) }.eachCount().maxByOrNull { it.value }?.key ?: "" }
+    /** Der fertige Film: geprüft verschlüsselt ablegen, auch wenn der Tresor inzwischen zu ist */
+    fun filmAblegen(p: Pfand, f: File, name: String, wohin: String, b: Int, h: Int, dauer: Long) { val z = System.currentTimeMillis(); val n = hineinSchreiben(p.k, Medium(0, VIDEO, Uri.EMPTY, name, "Movies/Piks", z, b, h, f.length(), dauer, "video/mp4", z)) { f.inputStream() }
+        if (wohin.isNotEmpty()) runCatching { ordnen(p.k) { it.legen(listOf(n.name.removeSuffix(Safe.ENDUNG)), wohin) } }.onFailure { android.util.Log.w("piks", "Film einordnen", it) }; p(Lager.ctx).edit().putBoolean("film_neu", true).apply() }
 
     // ---------- Lesen ----------
     private fun verschlossen(f: File) = f.name.endsWith(Safe.ENDUNG)
@@ -57,7 +79,7 @@ object Tresor {
     /** Hintergrund-Thread oder kurz: nur die Köpfe der Dateien werden gelesen */
     fun liste(): List<Medium> { val h = haupt ?: return emptyList(); val l = ArrayList<Medium>()
         for (f in dateien()) angaben[f.name]?.let { l += it } ?: runCatching { Safe.Offen(h, f).use { o -> val j = JSONObject(o.angaben); Medium(-(1L shl 41) - (java.util.UUID.fromString(f.name.removeSuffix(Safe.ENDUNG)).mostSignificantBits ushr 24), j.getInt("a"), Uri.fromFile(f), j.getString("n"), j.optString("p"), j.optLong("d"), j.optInt("b"), j.optInt("h"), o.laenge, j.optLong("l"), j.optString("m"), f.lastModified(), f) } }
-            .onSuccess { angaben[f.name] = it; l += it }.onFailure { android.util.Log.w("piks", "Tresordatei nicht lesbar: ${it.message}") }
+            .onSuccess { if (haupt != null) angaben[f.name] = it; l += it }.onFailure { android.util.Log.w("piks", "Tresordatei nicht lesbar: ${it.message}") }
         return (l + Lager.tresor()).sortedByDescending { it.datum } }
     // ---------- Ordner ----------
     @Volatile private var faecher: Faecher? = null
@@ -79,6 +101,7 @@ object Tresor {
         f.ordner.filter { it != hier }.forEach { p -> b.zeile(R.drawable.ic_ordner, schoen(p)) { hin(p) } }; b.zeigen() }
     /** [neu]: der Ordner heißt jetzt so; „“ = es gibt ihn nicht mehr */
     fun fachMenue(a: MainActivity, b: Blatt, p: String, neu: (String) -> Unit = {}) { val n = Ordner.schoen(p.substringAfterLast('/'))
+        b.zeile(R.drawable.ic_film, "Film daraus machen", "Bleibt verschlüsselt im Tresor") { val f = faecher(); Aktionen.filmAus(a, n, fuerFilm(liste().filter { Faecher.unter(f.lage(kenn(it)), p) })) }
         b.zeile(R.drawable.ic_holen, "Ganzen Ordner herausholen", "Erscheint wieder in der Galerie, mit allen Unterordnern") { val f = faecher(); val l = liste().filter { Faecher.unter(f.lage(kenn(it)), p) }; if (l.isEmpty()) Meldung.zeigen(a, "In diesem Ordner liegt nichts.") else heraus(a, l, p) { if (faecher().let { x -> p !in x.ordner }) neu("") } }
         if (faecher().ids(p, true).size > 1) b.zeile(R.drawable.ic_bild, "Titelbild wählen") { a.schichtAuf(RasterSeite(a, "Titelbild wählen", { val f = faecher(); liste().filter { Faecher.unter(f.lage(kenn(it)), p) } }, RasterSeite.WAHL).also { s -> s.gewaehlt = { m -> a.schichtAb(s, true); ordnenDann(a) { it.titel[p] = kenn(m) } } }) }
         if (faecher().titelVon(p) != null) b.zeile(R.drawable.ic_zuruecksetzen, "Titelbild wieder automatisch") { ordnenDann(a) { it.titel -= p } }
@@ -142,7 +165,7 @@ object Tresor {
     /** Bei jedem Öffnen: Altes verschlüsseln und einsortieren, was ohne Passwort hineingelegt wurde */
     fun nachholen(a: MainActivity) { val k = haupt?.clone() ?: return; if (!sortiert.compareAndSet(false, true)) return
         Thread { var schlecht = 0; try { if (altZahl() > 0) { Rechnet.mit("Tresor wird verschlüsselt") { umziehen(k, it) }; Lager.neu() }; Eingang.schloss(k, ordner())
-                if (Eingang.briefe(ordner()).isNotEmpty()) { schlecht = Rechnet.mit("Neues wird einsortiert") { lf -> Eingang.leeren(k, ordner(), { false }, { lf.stand(it) }) { m -> ordnen(k) { f -> m.forEach { (p, i) -> f.legen(i, p) } }; Lager.neu() } }; Lager.neu(); imHaupt(a) { if (wolkeAn(a)) sichern(a, false) } } } catch (e: Exception) { android.util.Log.w("piks", "Tresor nachholen", e) } finally { sortiert.set(false) }
+                if (Eingang.briefe(ordner()).isNotEmpty()) { schlecht = Rechnet.mit("Neues wird einsortiert") { lf -> Eingang.leeren(k, ordner(), { false }, { lf.stand(it) }) { m -> ordnen(k) { f -> m.forEach { (p, i) -> f.legen(i, p) } }; Lager.neu() } }; Lager.neu(); imHaupt(a) { if (wolkeAn(a)) sichern(a, false) } } else if (p(a).getBoolean("film_neu", false)) { p(a).edit().remove("film_neu").apply(); imHaupt(a) { if (wolkeAn(a)) sichern(a, false) } } } catch (e: Exception) { android.util.Log.w("piks", "Tresor nachholen", e) } finally { sortiert.set(false) }
             if (schlecht > 0) imHaupt(a) { Meldung.zeigen(a, if (schlecht == 1) "Eine Datei ist beschädigt und ließ sich nicht einsortieren." else "$schlecht Dateien sind beschädigt und ließen sich nicht einsortieren.") } }.start() }
 
     // ---------- Fingerabdruck ----------

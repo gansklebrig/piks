@@ -16,6 +16,8 @@ object Vorschau {
         override fun sizeOf(k: Long, v: Eintrag) = v.bild.allocationByteCount
     }
     private class Auftrag(val key: Long, val m: Medium, val px: Int) { val fertig = ArrayList<() -> Unit>() }
+    /** Nicht das allererste Bild: Filme beginnen oft im Schwarzen (µs) */
+    fun stelle(r: MediaMetadataRetriever): Long = minOf(1_000_000L, (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) * 333)
     private val stufen = intArrayOf(200, 400, 800, 1280)
     private fun stufe(px: Int) = when { px <= 200 -> 0; px <= 400 -> 1; px <= 800 -> 2; else -> 3 }
     /** Je eine Schlange fürs Handy und für OneDrive, damit langsames Netz die eigenen Bilder nicht aufhält */
@@ -26,7 +28,7 @@ object Vorschau {
             while (true) {
                 val a = synchronized(stapel) { while (stapel.isEmpty()) (stapel as Object).wait(); stapel.removeLast() }
                 val r = runCatching { lesen(a.m, a.px) }; val b = r.getOrNull(); val netz = b == null && a.m.online != null && r.exceptionOrNull() !is Wolke.Fehlt
-                val zu = a.m.datei != null && !Tresor.offen   // der Tresor ist inzwischen verschlossen: nichts Entschlüsseltes behalten, aber auch nicht als kaputt merken
+                val zu = (a.m.datei != null || a.m.geheim) && !Tresor.offen   // der Tresor ist inzwischen verschlossen: nichts Entschlüsseltes behalten, aber auch nicht als kaputt merken
                 if (b != null && !zu) cache.put(a.key, Eintrag(b, a.m.geaendert, SystemClock.uptimeMillis()))
                 val f = synchronized(stapel) { offen.remove(a.key); if (netz) spaeter[a.m.id] = SystemClock.uptimeMillis() + 8000 else if (b == null && !zu) kaputt += a.m.id; ArrayList(a.fertig) }
                 if (netz) haupt.postDelayed({ f.forEach { it() } }, 8200) else haupt.post { f.forEach { it() } }   // kein Netz: später nochmal, nicht aufgeben
@@ -61,6 +63,7 @@ object Vorschau {
     /** Hintergrund-Thread */
     fun lesen(m: Medium, px: Int): Bitmap? {
         if (m.online != null) return Online.vorschau(m, px)
+        if (m.geheim) return Tresor.vorschau(m, px)
         if (m.datei == null) return Lager.ctx.contentResolver.loadThumbnail(m.uri, Size(px, px), null)
         return if (m.art == VIDEO) videoBild(m.datei, px) else ImageDecoder.decodeBitmap(Tresor.bild(m.datei)) { d, i, _ ->
             val f = px.toFloat() / maxOf(i.size.width, i.size.height); if (f < 1) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt()))
@@ -68,7 +71,7 @@ object Vorschau {
     }
     private fun videoBild(f: File, px: Int): Bitmap? {
         val r = MediaMetadataRetriever()
-        return try { r.setDataSource(Tresor.quelle(f)); r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() }
+        return try { r.setDataSource(Tresor.quelle(f)); r.getScaledFrameAtTime(Vorschau.stelle(r), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() }
     }
     fun leeren() { cache.evictAll() }
 }

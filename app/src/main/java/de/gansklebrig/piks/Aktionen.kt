@@ -146,7 +146,7 @@ object Aktionen {
         val v = l.count { it.art == VIDEO }; val f = l.size - v; val b = Blatt(a).titel("Film aus „$name“", listOf(if (v == 1) "1 Video" else if (v > 0) "${zahl(v)} Videos" else "", if (f == 1) "1 Bild" else if (f > 0) "${zahl(f)} Bilder" else "").filter { it.isNotEmpty() }.joinToString(" und "))
         b.zeile(R.drawable.ic_auto, "Autoschnitt", if (l.size > FilmSeite.VIELE) "Piks schneidet die besten Stellen auf ein Lied oder mehrere. Bei so vielen Aufnahmen dauert das Ansehen beim ersten Mal eine Weile." else "Piks schneidet die besten Stellen auf ein Lied oder mehrere") { a.schichtAuf(FilmSeite(a, l, auto = true)) }
         b.zeile(R.drawable.ic_film, "Selbst schneiden", "Alle hintereinander, nach Datum") { a.schichtAuf(FilmSeite(a, l)) }
-        if (l.size >= 2 && v > 0) b.zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { a.schichtAuf(FeldSeite(a, l)) }; b.zeigen() }
+        if (l.size >= 2 && v > 0 && l.none { it.geheim }) b.zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { a.schichtAuf(FeldSeite(a, l)) }; b.zeigen() }
     fun ordnerName(a: MainActivity, pf: String, neu: String) { val n = neu.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().trim('.'); if (n.isEmpty()) return; val ziel = pf.substringBeforeLast('/') + "/" + n; if (ziel == pf) return
         val l = Lager.alle.filter { it.pfad == pf }; val los = { los(a, l, ziel) { Titelbild.umziehen("ordner:$pf", "ordner:$ziel"); Sicht.umziehen(a, pf, ziel) } }
         if (Lager.alle.any { it.pfad.equals(ziel, true) }) Blatt.frage(a, "„$n“ gibt es schon", "Sollen die Bilder dort hineinziehen?", "Zusammenlegen", los) else los() }

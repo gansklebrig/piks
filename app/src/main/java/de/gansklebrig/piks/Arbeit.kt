@@ -23,7 +23,7 @@ object Arbeit {
     /** Fehler mit einem Satz, den der Nutzer lesen soll */
     class Grund(s: String) : Exception(s)
     /** [name] steht in der Warteschlange, [titel] solange es läuft */
-    class Auftrag(val nr: Int, val titel: String, val name: String, val art: Int, internal val tun: ((String, Float) -> Unit, () -> Boolean) -> String)
+    class Auftrag(val nr: Int, val titel: String, val name: String, val art: Int, /** kam nie dran */ internal val nie: () -> Unit = {}, internal val tun: ((String, Float) -> Unit, () -> Boolean) -> String)
     class Fertiges(val text: String, val ids: List<Long>, val fehler: Boolean)
     @Volatile var stand: Stand? = null; private set
     @Volatile var art = DATEN; private set
@@ -40,10 +40,10 @@ object Arbeit {
 
     /** Beginnt sofort oder gar nicht (false): für Übertragungen, bei denen die Gegenseite wartet. [tun] läuft auf eigenem Thread, meldet Text und Anteil (0..1, unter 0 = unbestimmt) und liefert den Schlusssatz. */
     fun start(c: Context, titel: String, art: Int, tun: (melde: (String, Float) -> Unit, abbruch: () -> Boolean) -> String): Boolean {
-        val x = synchronized(this) { if (laeuft) return false; Auftrag(++zaehler, titel, titel, art, tun).also(::bereiten) }; los(c.applicationContext, x); return true }
+        val x = synchronized(this) { if (laeuft) return false; Auftrag(++zaehler, titel, titel, art, tun = tun).also(::bereiten) }; los(c.applicationContext, x); return true }
     /** Beginnt, sobald alles davor fertig ist. Liefert die Nummer, siehe [platz] und [abbrechen]. */
-    fun anstellen(c: Context, titel: String, art: Int, name: String = titel, tun: (melde: (String, Float) -> Unit, abbruch: () -> Boolean) -> String): Int {
-        val x: Auftrag; val gleich: Boolean; synchronized(this) { x = Auftrag(++zaehler, titel, name, art, tun); gleich = !laeuft; if (gleich) bereiten(x) else reihe += x }
+    fun anstellen(c: Context, titel: String, art: Int, name: String = titel, nie: () -> Unit = {}, tun: (melde: (String, Float) -> Unit, abbruch: () -> Boolean) -> String): Int {
+        val x: Auftrag; val gleich: Boolean; synchronized(this) { x = Auftrag(++zaehler, titel, name, art, nie, tun); gleich = !laeuft; if (gleich) bereiten(x) else reihe += x }
         if (gleich) los(c.applicationContext, x) else melden(stand); return x.nr }
     /** Der Satz dazu: läuft schon oder wartet noch */
     fun wort(nr: Int, laeuft: String): String = platz(nr).let { if (it == 0) laeuft else if (it == 1) "Steht in der Warteschlange und kommt als Nächstes dran." else "Steht in der Warteschlange auf Platz $it und kommt von selbst dran." }
@@ -65,8 +65,8 @@ object Arbeit {
     }
     /** Nur das, was gerade läuft; das Nächste beginnt dann */
     fun abbrechen() { halt = true }
-    fun abbrechen(nr: Int) { val x = synchronized(this) { if (laeuft && stand?.nr == nr) { halt = true; null } else reihe.firstOrNull { it.nr == nr }?.also { reihe.remove(it) } } ?: return; melden(Stand(x.titel, "Aus der Warteschlange genommen", 1f, false, true, x.nr)); melden(stand) }
-    fun allesAb() { synchronized(this) { reihe.clear(); halt = true } }
+    fun abbrechen(nr: Int) { val x = synchronized(this) { if (laeuft && stand?.nr == nr) { halt = true; null } else reihe.firstOrNull { it.nr == nr }?.also { reihe.remove(it); it.nie() } } ?: return; melden(Stand(x.titel, "Aus der Warteschlange genommen", 1f, false, true, x.nr)); melden(stand) }
+    fun allesAb() { synchronized(this) { reihe.forEach { it.nie() }; reihe.clear(); halt = true } }
     /** Was fertig geworden ist und noch niemand gesehen hat */
     fun abholen(): List<Fertiges> = synchronized(this) { val l = fertige.toList(); fertige.clear(); if (!laeuft) stand = null; l }
     private fun melden(s: Stand?) { if (s != null) haupt.post { hoerer.forEach { it(s) } } }

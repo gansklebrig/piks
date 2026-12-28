@@ -175,7 +175,8 @@ class MainActivity : Activity() {
     fun tresorOeffnen() = Tresor.aufschliessen(this) { Tresor.geheim(this, true); schichtAuf(RasterSeite(this, "Tresor", { Tresor.liste("") }, RasterSeite.TRESOR)); Tresor.nachholen(this) }
     fun fachOeffnen(x: Tresor.Fach) = schichtAuf(RasterSeite(this, x.name, { emptyList() }, RasterSeite.TRESOR, fach = x.pfad))
     /** Beim Verlassen der App schließt sich der Tresor samt allem, was darüber liegt. */
-    private fun tresorZu() { Tresor.zu(); val i = schichten.indexOfFirst { it is RasterSeite && it.art == RasterSeite.TRESOR }; if (i < 0) return; while (schichten.size > i) { val v = schichten.removeAt(schichten.size - 1); wurzel.removeView(v) }; Tresor.geheim(this, false); leistenNeu() }
+    /** Erst die Seiten weg, dann der Schlüssel: Ein angefangener Film aus dem Tresor merkt sich dabei noch verschlüsselt */
+    private fun tresorZu() { try { val i = schichten.indexOfFirst { it is RasterSeite && it.art == RasterSeite.TRESOR }; if (i >= 0) { while (schichten.size > i) { val v = schichten.removeAt(schichten.size - 1); wurzel.removeView(v) }; Tresor.geheim(this, false); leistenNeu() } } finally { Tresor.zu() } }
     fun wolkeAbgleichen() { Meldung.zeigen(this, "OneDrive wird abgeglichen. Das erste Mal kann es etwas dauern."); Wolke.abgleichen(this, {}) { f -> if (!isDestroyed) Meldung.zeigen(this, f ?: Wolke.status); dinge?.neu() } }
 
     // ---------- Erlaubnis von Android für Änderungen an Dateien ----------

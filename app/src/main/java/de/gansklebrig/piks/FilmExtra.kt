@@ -21,12 +21,12 @@ object Auge {
     class Blick(val zeiten: LongArray, val werte: Array<FloatArray>)
     private const val TON_BIS = 4 * 60_000L
     fun sehen(c: Context, m: Medium, von: Long, bis: Long, ab: () -> Boolean, fort: (Float) -> Unit): Blick {
-        val f = File(File(c.cacheDir, "blicke").apply { mkdirs() }, "${m.id}_${m.geaendert}_${m.groesse}_${von}_${bis}_1"); lesen(f)?.let { return it }
+        val f = File(File(c.cacheDir, "blicke").apply { mkdirs() }, "${m.id}_${m.geaendert}_${m.groesse}_${von}_${bis}_1"); if (!m.geheim) lesen(f)?.let { return it }
         val t0 = android.os.SystemClock.elapsedRealtime(); val n = ((bis - von) / 100).toInt(); val ton = if (n in 5..(TON_BIS / 100).toInt()) Spaeter("augeton") { h -> lautheit(c, m, von, n) { h() || ab() } } else null
         try { var s: Sehen? = null
             Beruhigen.ansehen(c, m, von, bis, ab, fort, { b, h -> s = Sehen(b, h) }) { t, g, w -> s!!.bild(t, g, w) }
-            val (z, w) = s!!.fertig(ton?.holen(ab) ?: FloatArray(0), von); android.util.Log.i("piks", "Auge: ${m.dauer} ms Video, ${z.size} Bilder in ${android.os.SystemClock.elapsedRealtime() - t0} ms"); return Blick(z, w).also { if (z.isNotEmpty()) ablegen(f, it) }
-        } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Auge ${m.name}", e); return Blick(LongArray(0), emptyArray()) } finally { ton?.ende() }
+            val (z, w) = s!!.fertig(ton?.holen(ab) ?: FloatArray(0), von); android.util.Log.i("piks", "Auge: ${m.dauer} ms Video, ${z.size} Bilder in ${android.os.SystemClock.elapsedRealtime() - t0} ms"); return Blick(z, w).also { if (z.isNotEmpty() && !m.geheim) ablegen(f, it) }
+        } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Auge ${if (m.geheim) "Tresor" else m.name}", e); return Blick(LongArray(0), emptyArray()) } finally { ton?.ende() }
     }
     private fun lautheit(c: Context, m: Medium, von: Long, n: Int, ab: () -> Boolean): FloatArray { val je = Takt.RATE / 10; val o = FloatArray(n); var k = 0; var s = 0.0; FilmTon.lesen(c, m.uri, von * 1000, n * (FilmTon.RATE / 10).toLong(), FilmTon.Mono { p, l -> for (i in 0 until l) { s += p[i] * p[i]; if (++k % je == 0) { val q = k / je - 1; if (q < n) o[q] = Math.sqrt(s / je).toFloat(); s = 0.0 } } }, abbruch = ab); return if (o.all { it < 1e-5f }) FloatArray(0) else o }
     private fun lesen(f: File): Blick? { if (!f.exists()) return null; return runCatching { val b = java.nio.ByteBuffer.wrap(f.readBytes()); val n = b.int; require(n in 1..100_000); val z = LongArray(n) { b.long }; val w = Array(n) { FloatArray(AutoSchnitt.SPALTEN) { b.float } }; require(!b.hasRemaining()); f.setLastModified(System.currentTimeMillis()); Blick(z, w) }.getOrElse { f.delete(); null } }
