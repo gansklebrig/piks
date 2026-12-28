@@ -1462,6 +1462,8 @@ def main():
         def zum(): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); time.sleep(1.5)
         def auf(n): los(); zum(); braucht("Tresor öffnen"); time.sleep(.6); adb(f"input text {W}"); time.sleep(.6); tipp("Öffnen", True); time.sleep(6); braucht(f"Kammer, {n}"); tipp(f"Kammer, {n}"); time.sleep(2)
         def eins(n): auf(n); k = [k for k in knoten() if re.match(r"Video \d+, ", k[1] or k[0]) and "0:03" in (k[1] or k[0])]; tippen((k or [finde("Video 1,")])[-1][2]); time.sleep(1.5); mitte(); time.sleep(1); mitte()
+        def zwei():   # die Nummern zählen Bilder mit
+            v = [k for k in knoten() if re.match(r"Video \d+, ", k[1] or k[0])]; halte((v[0][1] or v[0][0]).split(",")[0] + ","); tippen(v[-1][2]); time.sleep(1); braucht("2 ausgewählt")
         def rechnet(s, t=20): run("adb logcat -c"); tipp("Speichern", True); return s and gemeldet(s, t)
         weg_ = f"rm -rf {D} /data/data/{PKG}/files/umkehr /data/data/{PKG}/shared_prefs/tresor.xml"; adb(f"am force-stop {PKG}"); als_root(lambda: geraet(weg_)); adb(f"mkdir -p {P}")
         for i, f in enumerate(("0xA01818", "0x187818")): run(f"ffmpeg -y -loglevel error -f lavfi -i \"color={f}:size=640x360:rate=30:duration=3\" -f lavfi -i \"sine=frequency={400 + 400 * i}:duration=3\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(300 - i)} /tmp/werk{i}.mp4; adb push /tmp/werk{i}.mp4 {P}/werk{i}.mp4", 90)
@@ -1485,13 +1487,13 @@ def main():
             if not da("Mehr", 2): mitte()
             tipp("Mehr", True); time.sleep(1); tipp("Musik dazu"); time.sleep(1.5); erlauben(); time.sleep(2); lied_an("Kammerlied"); braucht("Zu hören: 0:00,0"); foto("tw_musik"); rechnet(None); erlauben(); gemeldet("Das Video mit Musik liegt", 120); n += 1
             # 3. Film mit einem Stück rückwärts
-            auf(n); foto("tw_ordner"); halte("Video 1,"); tipp("Video 2,"); braucht("2 ausgewählt"); tipp("Mehr", True); time.sleep(1); foto("tw_auswahl"); tipp("Film schneiden"); time.sleep(4); tipp("Stück 1,"); time.sleep(1); tipp("Tempo", True); time.sleep(.7); tipp("Rückwärts", True); braucht(", rückwärts", 90); foto("tw_rueck")
+            auf(n); foto("tw_ordner"); zwei(); tipp("Mehr", True); time.sleep(1); foto("tw_auswahl"); tipp("Film schneiden"); time.sleep(4); tipp("Stück 1,"); time.sleep(1); tipp("Tempo", True); time.sleep(.7); tipp("Rückwärts", True); braucht(", rückwärts", 90); foto("tw_rueck")
             tipp("Speichern", True); time.sleep(.8); run("adb logcat -c"); tipp("Film speichern", True, nr=0); erlauben(); gemeldet("Der Film liegt", 300); n += 1
             u = als_root(lambda: geraet(f"ls /data/data/{PKG}/files/umkehr; ls /data/data/{PKG}/cache"))
             if "g-" not in u or any(x in u for x in (".mp4", ".pcm", ".vor", ".roh")): raise RuntimeError("Zwischenfilm: " + u)
             auf(n); zurueck(); time.sleep(1); tipp("Menü", True); time.sleep(1); tipp("Angefangene Filme"); time.sleep(2); foto("tw_entwurf"); tipp("2 Stücke"); time.sleep(3); braucht(", rückwärts")
             # 4. Videocollage
-            auf(n); halte("Video 1,"); tipp("Video 2,"); braucht("2 ausgewählt"); tipp("Mehr", True); time.sleep(1); tipp("Videocollage"); time.sleep(4); foto("tw_collage"); tipp("Speichern", True); time.sleep(1); tipp("HD", True, muss=False); run("adb logcat -c"); tipp("Film speichern", True); erlauben(); gemeldet("Die Videocollage liegt", 300); n += 1
+            auf(n); zwei(); tipp("Mehr", True); time.sleep(1); tipp("Videocollage"); time.sleep(4); foto("tw_collage"); tipp("Speichern", True); time.sleep(1); tipp("HD", True, muss=False); run("adb logcat -c"); tipp("Film speichern", True); erlauben(); gemeldet("Die Videocollage liegt", 300); n += 1
             auf(n); foto("tw_fertig"); adb(f"am force-stop {PKG}"); jetzt = offen()
             if jetzt != vorher: raise RuntimeError("Liegt offen in der Galerie: " + str([x for x in jetzt if x not in vorher]))
             rest = als_root(lambda: geraet(f"ls /data/data/{PKG}/cache; ls {D} | grep -c piks; cat /data/data/{PKG}/databases/galerie.db* | strings | grep -E 'werk[0-9]' | cut -c1-90"))
