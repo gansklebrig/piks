@@ -53,8 +53,8 @@ class Collage {
     }
 
     /** Füllt alle Felder mit den besten Stellen, auf das Lied geschnitten */
-    fun fuellen(quellen: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mischen: Boolean, versetzt: Boolean, ton: Float, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, melde: (String, Float) -> Unit, ab: () -> Boolean) {
-        val mu = musik ?: throw Grund("Wähle zuerst ein Lied."); if (quellen.isEmpty()) throw Grund("Es sind keine Videos oder Bilder da.")
+    fun fuellen(alle: List<Ding>, stil: Int, sek: Double, anzahl: Int, lupe: Int, mischen: Boolean, versetzt: Boolean, ton: Float, saat: Long, momente: Map<String, List<AutoSchnitt.Moment>>, melde: (String, Float) -> Unit, ab: () -> Boolean) {
+        val mu = musik ?: throw Grund("Wähle zuerst ein Lied."); if (alle.isEmpty()) throw Grund("Es sind keine Videos oder Bilder da."); val quellen = Doppelt.einmal(alle, momente.keys, ab)
         melde("Piks hört sich das Lied an", -1f); val h = Lied.hoeren(mu); val t = h.takt ?: throw Grund("In diesem Lied ist kein Takt zu hören."); val q = Auge.quellen(quellen, momente, melde, ab); melde("Der Schnitt entsteht", -1f); val belegt = ArrayList<LongArray>(); var grund = 0
         val neu = (0 until zahl).map { i ->
             // Entweder schöpft jedes Feld aus allem (aber nie zweimal dieselbe Stelle), oder es bekommt eigene Videos. Markierte Momente kommen genau einmal vor.

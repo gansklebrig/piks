@@ -1,0 +1,25 @@
+package de.gansklebrig.piks.pc
+
+import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+
+/** Dieselbe Datei mehrfach: gleiche Größe und gleiche SHA-256, vor dem Löschen noch einmal Byte für Byte verglichen. Was nur in OneDrive liegt, wird nie dafür heruntergeladen. */
+object Doppelt {
+    private val summen = ConcurrentHashMap<String, String>(); @Volatile private var letzte: List<List<String>> = emptyList()
+    private fun summe(d: Ding, ab: () -> Boolean): String? { val k = "${d.id}/${d.groesse}/${d.geaendert}"; summen[k]?.let { return it }
+        return try { val m = MessageDigest.getInstance("SHA-256"); d.datei.inputStream().use { i -> val b = ByteArray(1 shl 18); while (true) { if (ab()) throw InterruptedException("abgebrochen"); val n = i.read(b); if (n < 0) break; m.update(b, 0, n) } }; m.digest().joinToString("") { "%02x".format(it) }.also { summen[k] = it } } catch (e: java.io.IOException) { null } }
+    /** Vorn steht, was bleiben soll: Favoriten und was in einem Album liegt, dann das Älteste */
+    fun gruppen(l: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean): List<List<Ding>> { val g = l.filter { !it.fern && it.groesse > 0 && it.art != AUDIO }.groupBy { it.art to it.groesse }.values.filter { it.size > 1 }; val n = g.sumOf { it.size }; var i = 0; val fav = Merk.hole("fav", emptyList<String>()).toHashSet(); val alben = Merk.alben().values.flatten().toHashSet()
+        return g.flatMap { x -> x.groupBy { d -> melde("Vergleicht gleich große Dateien, $i von $n", i++.toFloat() / maxOf(1, n)); summe(d, ab) ?: "?${d.id}" }.values.filter { it.size > 1 } }
+            .map { x -> x.sortedWith(compareByDescending<Ding> { it.id in fav }.thenByDescending { it.id in alben }.thenBy { it.geaendert }.thenBy { it.name.length }) }.sortedByDescending { it[0].datum }.also { r -> letzte = r.map { x -> x.map { it.id } } } }
+    /** Für den Autoschnitt: jede Aufnahme nur einmal; [wichtig] = mit markierten Momenten, die bleiben */
+    fun einmal(l: List<Ding>, wichtig: Set<String>, ab: () -> Boolean): List<Ding> { val raus = HashSet<String>(); for (x in l.filter { !it.fern && it.groesse > 0 }.groupBy { it.art to it.groesse }.values.filter { it.size > 1 }) for (g in x.groupBy { summe(it, ab) ?: "?${it.id}" }.values) { if (g.size < 2) continue; val eins = g.firstOrNull { it.id in wichtig } ?: g[0]; g.forEach { if (it !== eins && it.id !in wichtig) raus += it.id } }; return if (raus.isEmpty()) l else l.filter { it.id !in raus } }
+    private fun gleich(a: File, b: File) = runCatching { a.length() == b.length() && Files.mismatch(a.toPath(), b.toPath()) == -1L }.getOrDefault(false)
+    /** Löscht nur, was mit einer Datei übereinstimmt, die stehen bleibt; Alben und Herz gehen auf diese über */
+    fun loeschen(ids: List<String>): Pair<List<String>, String> { val an = ids.toHashSet(); val weg = ArrayList<String>(); var grund = ""
+        for (id in ids) { val d = Bestand.nach[id] ?: continue; val b = letzte.firstOrNull { id in it }?.firstOrNull { it !in an }?.let { Bestand.nach[it] }; if (b == null || !gleich(d.datei, b.datei)) { grund = "Manche Dateien haben sich geändert und bleiben darum stehen."; continue }
+            try { Fenster.papierkorb(d.datei); weg += id; if (id in Merk.hole("fav", emptyList<String>())) Merk.favorit(listOf(b.id), true); for ((n, l) in Merk.alben()) if (id in l) Merk.album(n, (l.map { if (it == id) b.id else it }).distinct()) } catch (e: Grund) { grund = e.message ?: "" } }
+        Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; return weg to grund }
+}

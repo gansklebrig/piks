@@ -1,5 +1,7 @@
-Warteschlange für Filme, Ordner im Tresor
+Doppelte finden, Warteschlange für Filme
 
+- Neu links: „Doppelte“ findet dieselben Bilder und Videos an mehreren Stellen. Eine bleibt immer, der Rest kommt in den Papierkorb.
+- Autoschnitt: Fotos kommen höchstens zweimal vor, solange genug Video da ist. Doppelte Aufnahmen nimmt er nur einmal.
 - Mehrere Lieder: Im Autoschnitt und unter „Musik“ hängst du bis zu acht Lieder aneinander. Piks verbindet sie im Takt und schneidet auf alle, auch bei Filmen aus einem ganzen Ordner.
 - Profile merken sich jetzt auch Übergänge und Effekte je Stück, den Takt und die Lautstärke der Stücke, nicht nur die Grundwerte.
 - Mehrere Filme und Collagen nacheinander speichern: Was dazukommt, stellt sich hinten an. Währenddessen kannst du das nächste Projekt schneiden, auch mit Autoschnitt.

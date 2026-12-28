@@ -51,6 +51,10 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.
 - Piks merkt sich jeden Schnitt von selbst unter **Angefangene Filme**.
 
+### Fotos im Autoschnitt
+
+Gibt es genug Video, kommt jedes Foto höchstens zweimal vor. Reicht das Video nicht für das ganze Lied, dürfen Fotos gleichmäßig öfter kommen. Doppelte Aufnahmen nimmt der Autoschnitt nur einmal.
+
 ### Mehrere Lieder
 
 Im Autoschnitt „Auf mehrere Lieder schneiden“ oder unter „Musik“ auf „Mehrere Lieder“. Du sammelst bis zu acht Lieder und ordnest sie, Piks verbindet sie von Takt zu Takt mit weichem Übergang. Leise Anfänge und Enden fallen an den Übergängen weg. Das geht bei jedem Film, auch bei einem aus einem ganzen Ordner oder Album.
@@ -103,6 +107,7 @@ Handy und PC gleichen Favoriten, Alben, Momente und Namen von Personen ab. Bilde
 ## Tresor
 - Dateien im Tresor sind verschlüsselt und nur mit deinem Passwort zu sehen. **Schreib es dir auf.** Ohne Passwort sind sie verloren.
 - Beim Hineinlegen prüft Piks die verschlüsselte Kopie und legt das Original in den Papierkorb. **Leere danach den Papierkorb**, sonst ist es dort noch zu sehen.
+- **Doppelte:** links in der Leiste, dann „Suchen“. Piks findet dieselbe Datei an mehreren Stellen, auch unter anderem Namen. „Überall nur eins“ markiert alles bis auf je eine, vor dem Löschen vergleicht Piks Byte für Byte, Gelöschtes liegt im Papierkorb. Alben und Herz gehen auf die über, die bleibt. Was nur in OneDrive liegt, wird nicht verglichen.
 - **Ordner im Tresor:** Unter „Ordner“ oder „Alben“ auf die drei Punkte, dann „Ganzen Ordner in den Tresor“, Unterordner kommen mit. Im Tresor holst du ihn über die drei Punkte mit „Ganzen Ordner herausholen“ zurück, auf Wunsch an den alten Platz. Eigene Ordner: „Neuer Ordner“, oder Dateien auswählen und „In einen Ordner“.
 - **Herausholen:** Liegt der Zielordner in OneDrive, fragt Piks vorher nach, denn Windows lädt dort alles von selbst hoch.
 - Der Tresor schließt sich, wenn du ihn verlässt, das Fenster kleinmachst oder einige Minuten nichts tust.
