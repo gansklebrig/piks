@@ -160,6 +160,9 @@ object Wolke {
             laeuft = false; Lager.neu(); haupt.post { melden(); fertig(e.exceptionOrNull()?.let { (it as? Fehler)?.message ?: "Der Abgleich ist fehlgeschlagen." }) }
         }, "wolke").start()
     }
+    /** Prüfsumme einer Datei, gemerkt, solange sie sich nicht ändert. Hintergrund-Thread */
+    fun pruefsumme(c: Context, m: Medium): String? = Lager.db.rawQuery("SELECT hash FROM wolke WHERE id=? AND groesse=? AND geaendert=?", arrayOf(m.id.toString(), m.groesse.toString(), m.geaendert.toString())).use { if (it.moveToFirst()) it.getString(0) else null } ?: summe(c, m)?.also { Lager.db.execSQL("INSERT OR REPLACE INTO wolke VALUES(?,?,?,?)", arrayOf<Any>(m.id, m.groesse, m.geaendert, it)) }
+    fun summen(): Map<Long, Triple<Long, Long, String>> { val h = HashMap<Long, Triple<Long, Long, String>>(); Lager.db.rawQuery("SELECT id, groesse, geaendert, hash FROM wolke", null).use { while (it.moveToNext()) h[it.getLong(0)] = Triple(it.getLong(1), it.getLong(2), it.getString(3)) }; return h }
     private fun summe(c: Context, m: Medium): String? = runCatching {
         val u = Exif.original(c, m); val q = QuickXor(); var n = 0L
         c.contentResolver.openInputStream(u)!!.use { i -> val b = ByteArray(1 shl 17); while (true) { val k = i.read(b); if (k < 0) break; q.update(b, 0, k); n += k } }

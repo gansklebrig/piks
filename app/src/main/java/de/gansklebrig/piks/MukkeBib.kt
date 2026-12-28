@@ -52,6 +52,9 @@ object Lieder {
     fun taktMerken(m: Medium, t: Takt) { File(m.datei!!.path + ".takt").writeText("${t.bpm} ${t.eins} ${t.proTakt} " + t.spur!!.joinToString(" ")) }
     /** Das gemerkte Raster eines zusammengefügten Lieds */
     fun gemerkt(m: Medium?): Takt? { val f = m?.datei?.let { File(it.path + ".takt") } ?: return null; if (!f.exists()) return null; return runCatching { val s = f.readText().split(' '); val z = s.drop(3).map { it.toDouble() }.toDoubleArray(); Takt(s[0].toDouble(), z[0], z, false, s[1].toInt(), s[2].toInt()) }.getOrNull() }
+    /** Woraus eine Reihe besteht ([LiedFolge.reihe]); ein gewöhnliches Lied nur aus sich selbst */
+    fun teile(m: Medium): List<Medium> { if (m.id > AB) return listOf(m); val q = Lager.db.rawQuery("SELECT quelle FROM lied WHERE id=?", arrayOf((AB - m.id).toString())).use { if (it.moveToFirst()) it.getString(0) else null } ?: return listOf(m); if (!q.startsWith("reihe:")) return listOf(m)
+        val da = (Lager.audio + alle()).associateBy { it.id }; val l = q.substring(6).split(',').map { da[it.toLongOrNull() ?: 0] ?: return listOf(m) }; return l }
     /** Das Taktraster eines Lieds */
     fun takt(m: Medium?, h: Takt.Companion.Huelle): Takt? = gemerkt(m) ?: Takt.finden(h)
     fun da(quelle: String): Medium? = Lager.db.rawQuery("SELECT id FROM lied WHERE quelle=?", arrayOf(quelle)).use { if (it.moveToFirst()) it.getLong(0) else null }?.let { id -> alle().firstOrNull { it.id == AB - id } }
