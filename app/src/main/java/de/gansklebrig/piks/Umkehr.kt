@@ -56,7 +56,7 @@ object LiedFolge {
     fun reihe(c: Context, l: List<Medium>, lf: Rechnet.Lauf, ab: () -> Boolean): Medium {
         val name = "reihe:" + l.joinToString(",") { it.id.toString() }; Lieder.da(name)?.takeIf { it.datei?.exists() == true }?.let { return it }
         if (l.sumOf { it.dauer } > 25 * 60_000) throw Arbeit.Grund("Zusammen sind die Lieder zu lang. Bis 25 Minuten geht es.")
-        val g = l.mapIndexed { i, m -> hoeren(c, m, ab).let { (h, t) -> lf.stand(.4f * (i + 1) / l.size); LiedReihe.Lied(m.dauer / 1000.0, h, t) } }; val p = LiedReihe.planen(g) ?: throw Arbeit.Grund("Eines der Lieder ist dafür zu kurz.")
+        val g = l.mapIndexed { i, m -> hoeren(c, m, ab).let { (h, t) -> lf.stand(.4f * (i + 1) / l.size); LiedReihe.Lied(m.dauer / 1000.0, h, t) } }; val p = LiedReihe.planen(g) ?: throw Arbeit.Grund("Eines der Lieder ist dafür zu kurz."); g.forEachIndexed { i, x -> android.util.Log.i("piks", "Lied $i: ${x.dauer} s, Takt ${x.takt?.bpm} ab ${x.takt?.zeit(0)}, Teil ${p.teile[i].von}") }
         val r = FilmTon.RATE; val h = Math.round(LiedReihe.HALB * r); val grenze = LongArray(l.size + 1); var z = 0.0; for (i in l.indices) { z += p.teile[i].lang; grenze[i + 1] = Math.round(z * r) }; val n = grenze[l.size]
         if (c.cacheDir.usableSpace < n * 10 + (50L shl 20)) throw Arbeit.Grund("Auf dem Handy ist nicht genug Platz.")
         val fm = File.createTempFile("folge_m", ".pcm", c.cacheDir); val teil = File.createTempFile("folge", ".m4a", c.cacheDir)

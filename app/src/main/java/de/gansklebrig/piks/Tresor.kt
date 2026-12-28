@@ -47,7 +47,7 @@ object Tresor {
     fun eingerichtet() = schluesselDatei().exists()
     private fun kennung() = Safe.Huelle.lies(schluesselDatei().readText()).kennung
     private fun dateien() = ordner().listFiles { f -> f.name.endsWith(Safe.ENDUNG) }?.toList() ?: emptyList()
-    fun anzahl() = dateien().size + altZahl()
+    fun anzahl() = dateien().size + altZahl() + Eingang.briefe(ordner()).size
     private fun altZahl() = Lager.db.rawQuery("SELECT COUNT(*) FROM tresor", null).use { it.moveToFirst(); it.getInt(0) }
     fun zu() { if (haupt == null) return; haupt = null; faecher = null; angaben.clear(); Vorschau.leeren() }
 
@@ -69,7 +69,7 @@ object Tresor {
     /** Was genau in diesem Ordner liegt; „“ = lose im Tresor */
     fun liste(fach: String): List<Medium> { val f = faecher(); return liste().filter { f.lage(kenn(it)) == fach } }
     class Fach(val pfad: String, val anzahl: Int, val bild: Medium?) { val name get() = Ordner.schoen(pfad.substringAfterLast('/')) }
-    fun faecherIn(fach: String): List<Fach> { val f = faecher(); val l = liste(); return f.kinder(fach).map { p -> val d = l.filter { Faecher.unter(f.lage(kenn(it)), p) }; Fach(p, d.size, d.firstOrNull()) }.sortedBy { it.name.lowercase() } }
+    fun faecherIn(fach: String): List<Fach> { val f = faecher(); val l = liste(); return f.kinder(fach).map { p -> val d = l.filter { Faecher.unter(f.lage(kenn(it)), p) }; Fach(p, d.size, f.titelVon(p)?.let { t -> d.firstOrNull { kenn(it) == t } } ?: d.firstOrNull()) }.sortedBy { it.name.lowercase() } }
     private fun schoen(p: String) = p.split('/').joinToString(" › ") { Ordner.schoen(it) }
     fun neuesFach(a: MainActivity, oben: String, fertig: (String) -> Unit = {}) = Blatt.eingabe(a, "Neuer Ordner im Tresor", "", "Name des Ordners", "Anlegen") { t -> val n = Faecher.sauber(t); if (n.isEmpty()) Meldung.zeigen(a, "Dieser Name geht nicht.") else { val p = Faecher.dazu(oben, n); ordnenDann(a, { fertig(p) }) { it.anlegen(p) } } }
     fun verschieben(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}) { val f = faecher(); val hier = l.map { f.lage(kenn(it)) }.distinct().singleOrNull()
@@ -80,6 +80,8 @@ object Tresor {
     /** [neu]: der Ordner heißt jetzt so; „“ = es gibt ihn nicht mehr */
     fun fachMenue(a: MainActivity, b: Blatt, p: String, neu: (String) -> Unit = {}) { val n = Ordner.schoen(p.substringAfterLast('/'))
         b.zeile(R.drawable.ic_holen, "Ganzen Ordner herausholen", "Erscheint wieder in der Galerie, mit allen Unterordnern") { val f = faecher(); val l = liste().filter { Faecher.unter(f.lage(kenn(it)), p) }; if (l.isEmpty()) Meldung.zeigen(a, "In diesem Ordner liegt nichts.") else heraus(a, l, p) { if (faecher().let { x -> p !in x.ordner }) neu("") } }
+        if (faecher().ids(p, true).size > 1) b.zeile(R.drawable.ic_bild, "Titelbild wählen") { a.schichtAuf(RasterSeite(a, "Titelbild wählen", { val f = faecher(); liste().filter { Faecher.unter(f.lage(kenn(it)), p) } }, RasterSeite.WAHL).also { s -> s.gewaehlt = { m -> a.schichtAb(s, true); ordnenDann(a) { it.titel[p] = kenn(m) } } }) }
+        if (faecher().titelVon(p) != null) b.zeile(R.drawable.ic_zuruecksetzen, "Titelbild wieder automatisch") { ordnenDann(a) { it.titel -= p } }
         b.zeile(R.drawable.ic_stift, "Umbenennen") { Blatt.eingabe(a, "Ordner umbenennen", n, "Name", "Umbenennen") { t -> val s = Faecher.sauber(t); if (s.isEmpty()) Meldung.zeigen(a, "Dieser Name geht nicht.") else { var z = p; ordnenDann(a, { neu(z) }) { z = it.umbenennen(p, s) } } } }
         b.zeile(R.drawable.ic_zu, "Ordner auflösen", "Die Bilder bleiben im Tresor, eine Ebene höher") { ordnenDann(a, { neu("") }) { it.aufloesen(p) } } }
     fun fachHalten(a: MainActivity, x: Fach) { val b = Blatt(a).titel(x.name); fachMenue(a, b, x.pfad); b.zeigen() }
@@ -136,7 +138,12 @@ object Tresor {
             imHaupt(a) { val k = e.getOrNull(); if (k == null) { if (eingerichtet()) Meldung.zeigen(a, "Ein Teil der Bilder wartet noch auf die Verschlüsselung. Öffne den Tresor noch einmal.") else Meldung.zeigen(a, e.exceptionOrNull()?.message ?: "Das ging nicht.") } else { haupt = k; offen(); if (fingerMoeglich(a)) Meldung.zeigen(a, "Tresor angelegt. Künftig auch mit Fingerabdruck öffnen?", "Ja", 9000) { fingerAn(a) } } } }.start() }
     /** Bilder aus der Zeit vor dem Passwort: verschlüsseln, gegenprüfen, erst dann die alte Datei löschen */
     private fun umziehen(k: ByteArray, lf: Rechnet.Lauf) { val l = Lager.tresor(); for ((i, m) in l.withIndex()) { lf.stand(i.toFloat() / l.size); hineinSchreiben(k, m) { m.datei!!.inputStream() }; Lager.db.execSQL("DELETE FROM tresor WHERE id=?", arrayOf<Any>(-m.id)); m.datei!!.delete() } }
-    fun nachholen(a: MainActivity) { val k = haupt?.clone() ?: return; if (altZahl() == 0) return; Thread { runCatching { Rechnet.mit("Tresor wird verschlüsselt") { umziehen(k, it) } }.onFailure { android.util.Log.w("piks", "Tresor umziehen", it) }; Lager.neu() }.start() }
+    private val sortiert = java.util.concurrent.atomic.AtomicBoolean()
+    /** Bei jedem Öffnen: Altes verschlüsseln und einsortieren, was ohne Passwort hineingelegt wurde */
+    fun nachholen(a: MainActivity) { val k = haupt?.clone() ?: return; if (!sortiert.compareAndSet(false, true)) return
+        Thread { var schlecht = 0; try { if (altZahl() > 0) { Rechnet.mit("Tresor wird verschlüsselt") { umziehen(k, it) }; Lager.neu() }; Eingang.schloss(k, ordner())
+                if (Eingang.briefe(ordner()).isNotEmpty()) { schlecht = Rechnet.mit("Neues wird einsortiert") { lf -> Eingang.leeren(k, ordner(), { false }, { lf.stand(it) }) { m -> ordnen(k) { f -> m.forEach { (p, i) -> f.legen(i, p) } }; Lager.neu() } }; Lager.neu(); imHaupt(a) { if (wolkeAn(a)) sichern(a, false) } } } catch (e: Exception) { android.util.Log.w("piks", "Tresor nachholen", e) } finally { sortiert.set(false) }
+            if (schlecht > 0) imHaupt(a) { Meldung.zeigen(a, if (schlecht == 1) "Eine Datei ist beschädigt und ließ sich nicht einsortieren." else "$schlecht Dateien sind beschädigt und ließen sich nicht einsortieren.") } }.start() }
 
     // ---------- Fingerabdruck ----------
     private const val STARK = BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -158,29 +165,34 @@ object Tresor {
 
     // ---------- Hinein ----------
     fun hinein(a: MainActivity, l: List<Medium>, danach: () -> Unit = {}, ziel: (Medium) -> String = { "" }) { if (l.isEmpty()) { Meldung.zeigen(a, "Hier liegt nichts, was in den Tresor kann."); return }
-        val los = { val war = haupt != null; aufschliessen(a) { schieben(a, l, war, ziel, danach) } }
+        // Ist er zu, geht es ohne Passwort: verschlossen in den Briefkasten, beim nächsten Öffnen einsortiert. Nur ein Tresor von vor dieser Fassung muss dafür einmal geöffnet werden.
+        val los = { val war = haupt != null; val schloss = if (!war && eingerichtet() && altZahl() == 0) Eingang.offen(ordner()) else null; if (schloss != null) schieben(a, l, false, ziel, danach, schloss = schloss) else aufschliessen(a) { schieben(a, l, war, ziel, danach) } }
         if (Einst.an(a, "tresor_erklaert2", false)) los() else Blatt(a).titel("In den Tresor legen?", "Die Bilder verschwinden aus der Galerie, aus Dateimanagern und allen anderen Apps. Sie werden verschlüsselt und sind nur noch mit deinem Passwort zu sehen.\n\n" +
             "Wichtig: Sie liegen dann nur noch in Piks. Wenn du Piks löschst oder das Handy verlierst, sind sie weg, außer du schaltest im Tresor die Sicherung in OneDrive ein.").knoepfe("Verstanden") { Einst.setze(a, "tresor_erklaert2", true); los() }.zeigen()
     }
+    private fun angabe(m: Medium) = JSONObject().put("n", m.name.take(200)).put("p", m.pfad.take(300)).put("d", m.datum).put("m", m.mime).put("a", m.art).put("b", m.breite).put("h", m.hoehe).put("l", m.dauer).toString()
+    private fun briefSchreiben(s: java.security.PublicKey, m: Medium, fach: String, auf: () -> InputStream): File { val (f, n) = auf().use { i -> Eingang.legen(s, ordner(), fach, i) { angabe(m) } }; if (n == 0L || (m.groesse > 0 && n != m.groesse)) { Eingang.weg(f); throw IllegalStateException("Kopie stimmt nicht") }; return f }
+    /** Abgebrochen: Die Originale sind alle noch da */
+    private fun verwerfen(l: List<File>) = l.forEach { if (it.name.endsWith(Eingang.BRIEF)) { Eingang.weg(it); File(it.path.removeSuffix(Eingang.BRIEF) + Safe.ENDUNG).delete() } else it.delete() }
     private fun hineinSchreiben(k: ByteArray, m: Medium, auf: () -> InputStream): File {
         val f = File(ordner(), java.util.UUID.randomUUID().toString() + Safe.ENDUNG); val t = File(ordner(), f.name + ".teil")
-        try { val (n, sha) = auf().use { i -> Safe.schreiben(k, i, t) { JSONObject().put("n", m.name.take(200)).put("p", m.pfad.take(300)).put("d", m.datum).put("m", m.mime).put("a", m.art).put("b", m.breite).put("h", m.hoehe).put("l", m.dauer).toString() } }
+        try { val (n, sha) = auf().use { i -> Safe.schreiben(k, i, t) { angabe(m) } }
             if (n == 0L || (m.groesse > 0 && n != m.groesse) || !Safe.stimmt(k, t, n, sha)) throw IllegalStateException("Kopie stimmt nicht"); if (!t.renameTo(f)) throw IllegalStateException("Speicher"); return f } finally { t.delete() }
     }
     /** [offen]: der Tresor war schon vorher offen und bleibt es. Android löscht je Rückfrage nur begrenzt viele, darum in Teilen; [schon] = so viele liegen bereits drin, [k0] der Schlüssel dafür. */
-    private fun schieben(a: MainActivity, alle: List<Medium>, offen: Boolean, ziel: (Medium) -> String, danach: () -> Unit, schon: Int = 0, k0: ByteArray? = null) {
-        val k = k0 ?: haupt?.clone() ?: return; if (!offen && k0 == null) zu(); val l0 = alle.take(800); val rest = alle.drop(800); val summe = schon + l0.size
+    private fun schieben(a: MainActivity, alle: List<Medium>, offen: Boolean, ziel: (Medium) -> String, danach: () -> Unit, schon: Int = 0, k0: ByteArray? = null, schloss: java.security.PublicKey? = null) {
+        val k = if (schloss != null) null else k0 ?: haupt?.clone() ?: return; if (!offen && k0 == null) zu(); val l0 = alle.take(800); val rest = alle.drop(800); val summe = schon + l0.size
         // Von bearbeiteten Bildern kommt die Bearbeitung hinein; das Original bleibt nicht heimlich liegen.
         val l = (l0 + l0.mapNotNull { m -> Lager.original[m.id]?.let { Lager.nachId[it] } }).distinctBy { it.id }
-        Thread { val neu = ArrayList<File>(); var fehler: String? = null; val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L
-            Rechnet.mit("Wird in den Tresor gelegt") { lf -> for (m in l) try { val q = runCatching { Exif.original(a, m).also { a.contentResolver.openInputStream(it)!!.close() } }.getOrDefault(m.uri); neu += hineinSchreiben(k, m) { a.contentResolver.openInputStream(q)!! }; n += m.groesse; lf.stand(n.toFloat() / gesamt) } catch (e: Exception) { android.util.Log.w("piks", "Tresor", e); fehler = m.name; break } }
-            if (fehler != null) { neu.forEach { it.delete() }; imHaupt(a) { Meldung.zeigen(a, "„$fehler“ ließ sich nicht kopieren. " + if (schon == 0) "Es wurde nichts verändert." else "${zahl(schon)} liegen schon im Tresor, der Rest bleibt in der Galerie.") }; return@Thread }
+        Thread { if (k != null && Eingang.offen(ordner()) == null) runCatching { Eingang.schloss(k, ordner()) }; val neu = ArrayList<File>(); var fehler: String? = null; val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L
+            Rechnet.mit("Wird in den Tresor gelegt") { lf -> for (m in l) try { val q = runCatching { Exif.original(a, m).also { a.contentResolver.openInputStream(it)!!.close() } }.getOrDefault(m.uri); val auf = { a.contentResolver.openInputStream(q)!! }; neu += if (schloss != null) briefSchreiben(schloss, m, ziel(m), auf) else hineinSchreiben(k!!, m, auf); n += m.groesse; lf.stand(n.toFloat() / gesamt) } catch (e: Exception) { android.util.Log.w("piks", "Tresor", e); fehler = m.name; break } }
+            if (fehler != null) { verwerfen(neu); imHaupt(a) { Meldung.zeigen(a, "„$fehler“ ließ sich nicht kopieren. " + if (schon == 0) "Es wurde nichts verändert." else "${zahl(schon)} liegen schon im Tresor, der Rest bleibt in der Galerie.") }; return@Thread }
             val offeneKopien = l.flatMap { Wolke.kopien(a, it) }.distinct()
             // Erst liegt die geprüfte Kopie im Tresor, dann wird das Original gelöscht: Bricht etwas ab, gibt es das Bild lieber doppelt als gar nicht.
             imHaupt(a) { a.bestaetigen({ MediaStore.createDeleteRequest(a.contentResolver, l.map { it.uri }) }) { ok ->
-                if (ok) { val wo = l.map(ziel); if (rest.isEmpty()) danach(); Lager.io.execute { if (wo.any { it.isNotEmpty() }) runCatching { ordnen(k) { f -> wo.zip(neu).groupBy({ it.first }, { it.second.name.removeSuffix(Safe.ENDUNG) }).forEach { (p, x) -> f.legen(x, p) } } }.onFailure { android.util.Log.w("piks", "Tresor-Ordner", it) }; Analyse.vergessen(l.map { it.id }); Spuren.vergessen(l.map { it.id }); Lager.neu(); if (rest.isEmpty()) imHaupt(a) { if (wolkeAn(a)) sichern(a, false) } }; Lager.laden(); Lager.neu()
-                    if (offeneKopien.isNotEmpty()) warnen(a, offeneKopien) else if (rest.isEmpty()) Meldung.zeigen(a, if (summe == 1) "Im Tresor" else "${zahl(summe)} im Tresor"); if (rest.isNotEmpty()) schieben(a, rest, offen, ziel, danach, summe, k) }
-                else { neu.forEach { it.delete() }; Lager.neu(); Meldung.zeigen(a, if (schon == 0) "Abgebrochen – die Bilder bleiben in der Galerie." else "Abgebrochen. ${zahl(schon)} liegen schon im Tresor, der Rest bleibt in der Galerie.") } } } }.start()
+                if (ok) { val wo = l.map(ziel); if (rest.isEmpty()) danach(); Lager.io.execute { if (k != null && wo.any { it.isNotEmpty() }) runCatching { ordnen(k) { f -> wo.zip(neu).groupBy({ it.first }, { it.second.name.removeSuffix(Safe.ENDUNG) }).forEach { (p, x) -> f.legen(x, p) } } }.onFailure { android.util.Log.w("piks", "Tresor-Ordner", it) }; Analyse.vergessen(l.map { it.id }); Spuren.vergessen(l.map { it.id }); Lager.neu(); if (rest.isEmpty()) imHaupt(a) { if (k != null && wolkeAn(a)) sichern(a, false) } }; Lager.laden(); Lager.neu()
+                    if (offeneKopien.isNotEmpty()) warnen(a, offeneKopien) else if (rest.isEmpty()) Meldung.zeigen(a, if (summe == 1) "Im Tresor" else "${zahl(summe)} im Tresor"); if (rest.isNotEmpty()) schieben(a, rest, offen, ziel, danach, summe, k, schloss) }
+                else { verwerfen(neu); Lager.neu(); Meldung.zeigen(a, if (schon == 0) "Abgebrochen – die Bilder bleiben in der Galerie." else "Abgebrochen. ${zahl(schon)} liegen schon im Tresor, der Rest bleibt in der Galerie.") } } } }.start()
     }
     private fun warnen(a: MainActivity, l: List<String>) { val b = Blatt(a).titel(if (l.size == 1) "Eine Kopie liegt offen in OneDrive" else "${zahl(l.size)} Kopien liegen offen in OneDrive", "Im Tresor ist alles geschützt. Diese früher hochgeladenen Kopien kann aber weiter jeder sehen, der in dein OneDrive kommt. Piks löscht dort nie etwas, das machst du selbst.")
         b.dazu(a.text(l.take(12).joinToString("\n") + if (l.size > 12) "\nund ${l.size - 12} weitere" else "", 14f, Stil.MATT).apply { setPadding(a.dp(20), a.dp(4), a.dp(20), a.dp(8)) }); b.knoepfe("OneDrive öffnen", "Später") { val i = a.packageManager.getLaunchIntentForPackage("com.microsoft.skydrive") ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://onedrive.live.com")); runCatching { a.startActivity(i) } }.zeigen() }
