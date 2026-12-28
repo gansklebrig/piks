@@ -35,7 +35,7 @@ def tippen(b): adb(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}")
 def finde(s, genau=False, t=8, nr=0):
     ende = time.time() + t; s = s.casefold()
     while True:
-        h = [k for k in knoten() if any((x.casefold() == s) if genau else (s in x.casefold()) for x in k[:2])]
+        h = [k for k in knoten() if any((x.casefold() == s) if genau else (s in x.casefold()) for x in k[:2]) and (s.startswith("teilen") or not k[1].startswith("Teilen: "))]   # sonst träfe ein Liedname das Teilen-Zeichen in seiner Zeile
         if len(h) > nr: return h[-1 - nr]   # zuletzt gezeichnet = oben
         if time.time() > ende: return None
         time.sleep(.6)
@@ -916,12 +916,13 @@ def main():
         try:
             run(f"ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=4 -c:a libmp3lame /tmp/mini.mp3; rm -rf /tmp/pl; for i in 1 2 3; do mkdir -p /tmp/pl/Scheibe$i; for k in 1 2 3; do cp /tmp/mini.mp3 /tmp/pl/Scheibe$i/klang$i$k.mp3; done; convert -size 200x200 xc:#603020 /tmp/pl/Scheibe$i/cover.jpg; done; adb push /tmp/pl {O}", 90); scan()
             if not huellen(): raise RuntimeError("Die Plattenhüllen stehen schon vorher nicht in der Suche")
-            neu(); tipp("Alben", True); time.sleep(2); tipp("Album oder Ordner finden"); adb("input text huellen"); time.sleep(1.8); adb("input keyevent 111"); time.sleep(.6); b = finde("Ordner Huellen")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Reiner Musikordner"); foto("musikordner_menue"); run("adb logcat -c"); tipp("Reiner Musikordner"); gemeldet("nimmt Piks jetzt nur noch die Musik"); time.sleep(1); foto("musikordner_weg")
+            neu(); tipp("Alben", True); time.sleep(2); tipp("Album oder Ordner finden"); adb("input text huellen"); time.sleep(1.8); braucht("Ordner Huellen"); b = finde("Ordner Huellen")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Reiner Musikordner"); foto("musikordner_menue"); run("adb logcat -c"); tipp("Reiner Musikordner"); gemeldet("nimmt Piks jetzt nur noch die Musik"); time.sleep(1); foto("musikordner_weg")
             if da("Ordner Huellen", 2): raise RuntimeError("Der Musikordner steht noch unter „Alben“")
             if huellen(): raise RuntimeError("Die Suche findet die Plattenhüllen noch")
             neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Musik und Ton"); time.sleep(1.5); erlauben(); time.sleep(1.5); braucht("klang"); foto("musikseite"); tipp("Teilen: klang"); ende = time.time() + 15
             while not auswahl() and time.time() < ende: time.sleep(1)
             foto("lied_teilen")
+            braucht("klang")   # der Name der Datei, nicht nur eine Nummer
             if not auswahl(): raise RuntimeError("Teilen öffnet nichts")
             zurueck(); time.sleep(1.5); tipp("Reine Musikordner", True); time.sleep(1.5); foto("musikordner_wahl"); tipp("Huellen", True); time.sleep(1.5); zurueck(); time.sleep(.5)
             if not huellen(): raise RuntimeError("Ausgeschaltet kommen die Bilder nicht wieder")

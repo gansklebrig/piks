@@ -42,6 +42,8 @@ object Aktionen {
                 val f = if (weg) try { Exif.ohneOrt(a, m, z) } catch (e: Exception) { fehler += m.name; continue } else null
                 uris += when { f != null -> { entfernt++; Teiler.uri(f) }
                     m.datei != null -> { z.mkdirs(); val k = File(z, m.name.replace('/', '_')); m.datei.copyTo(k, true); Teiler.uri(k) }
+                    // Bei Musik zählt der Name: Über die Adresse von Android stünde beim Empfänger sonst nur eine Nummer
+                    m.art == AUDIO && m.groesse < 300L shl 20 -> { z.mkdirs(); val k = File(z, m.name.replace('/', '_')); runCatching { a.contentResolver.openInputStream(m.uri)!!.use { i -> k.outputStream().use { i.copyTo(it) } }; Teiler.uri(k) }.getOrElse { m.uri } }
                     else -> m.uri }
             }
             lf.ende()
