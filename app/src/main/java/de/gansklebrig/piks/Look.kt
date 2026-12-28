@@ -28,6 +28,7 @@ object Looks {
     @Volatile private var laeuft = false
     private fun rechnen(a: MainActivity, l: List<Medium>, f: Farbe, danach: () -> Unit) {
         if (laeuft) { Meldung.zeigen(a, "Es läuft schon ein Look. Einen Moment noch."); return }
+        val pf = if (l.any { it.geheim }) try { Tresor.pfand() } catch (e: Arbeit.Grund) { Meldung.zeigen(a, e.message!!); return } else null   // der Tresor darf sich inzwischen schließen
         laeuft = true; var ab = false; danach()
         fun stand(n: Int) = haupt.post { if (!a.isDestroyed && !ab) Meldung.zeigen(a, "Look: ${zahl(n)} von ${zahl(l.size)}", "Stopp", 120000) { ab = true } }
         stand(0)
@@ -35,7 +36,7 @@ object Looks {
             var gut = 0; var schlecht = 0; val ids = ArrayList<Long>(); val lf = Rechnet.an("Look wird angewendet")
             for ((i, m) in l.withIndex()) { if (ab) break
                 runCatching { val r = Rezept(); if (Lager.original.containsKey(m.id)) Lager.rezept(m.id)?.let { r.lies(it) }; r.farbe.nimm(f); Fotos.schreiben(a.applicationContext, m, r) }.onSuccess { gut++; ids += it }.onFailure { schlecht++; android.util.Log.w("piks", "Look", it) }; lf.stand((i + 1f) / l.size); if (i + 1 < l.size) stand(i + 1) }
-            lf.ende(); laeuft = false; Lager.laden(); haupt.post { if (!a.isDestroyed) Fertig.zeigen(a, (if (gut == 1) "1 Foto fertig" else "${zahl(gut)} Fotos fertig") + (if (schlecht > 0) ", $schlecht ging nicht" else "") + (if (ab) " (gestoppt)" else ""), ids) }
+            lf.ende(); laeuft = false; pf?.close(); Lager.laden(); haupt.post { if (!a.isDestroyed) if (pf != null) Meldung.zeigen(a, (if (gut == 1) "1 Foto liegt" else "${zahl(gut)} Fotos liegen") + " mit dem Look im Tresor" + if (schlecht > 0) ", $schlecht ging nicht" else "") else Fertig.zeigen(a, (if (gut == 1) "1 Foto fertig" else "${zahl(gut)} Fotos fertig") + (if (schlecht > 0) ", $schlecht ging nicht" else "") + (if (ab) " (gestoppt)" else ""), ids) }
         }.start()
     }
 }

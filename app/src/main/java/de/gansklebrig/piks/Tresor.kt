@@ -58,20 +58,37 @@ object Tresor {
     /** Hält den Schlüssel für eine Rechnung fest: Der Tresor darf sich inzwischen schließen. Beim Anstellen nehmen, danach immer schließen. */
     class Pfand internal constructor(internal val k: ByteArray) : AutoCloseable { private var da = true; override fun close() { synchronized(leihen) { if (!da) return; da = false; k.fill(0); if (--nutzer == 0) { pfand = null; if (!offen) leihen.clear() } } } }
     fun pfand(): Pfand { val k = haupt?.clone() ?: throw Arbeit.Grund("Der Tresor ist zu."); synchronized(leihen) { nutzer++; if (pfand == null) pfand = k.clone() }; return Pfand(k) }
-    internal fun oeffnenFuer(kennung: String): Safe.Offen { java.util.UUID.fromString(kennung); val k = haupt ?: synchronized(leihen) { pfand?.clone() } ?: throw Safe.Falsch("Der Tresor ist zu."); return Safe.Offen(k, File(ordner(), kennung + Safe.ENDUNG)) }
-    internal fun art(kennung: String) = synchronized(leihen) { leihen.values.firstOrNull { it.uri.lastPathSegment == kennung }?.mime }
+    internal fun oeffnenFuer(kennung: String): Safe.Offen { val d = datei(kennung); val k = haupt ?: synchronized(leihen) { pfand?.clone() } ?: throw Safe.Falsch("Der Tresor ist zu."); return Safe.Offen(k, d) }
+    /** Wo die verschlüsselte Datei zu dieser Kennung liegt; [Umkehr.VORN] = umgedrehter Zwischenfilm */
+    private fun datei(kennung: String): File { java.util.UUID.fromString(kennung.removePrefix(Umkehr.VORN)); return File(if (kennung.startsWith(Umkehr.VORN)) Umkehr.ordner(Lager.ctx) else ordner(), kennung + Safe.ENDUNG) }
+    internal fun art(kennung: String) = if (kennung.startsWith(Umkehr.VORN)) "video/mp4" else synchronized(leihen) { leihen.values.firstOrNull { it.uri.lastPathSegment == kennung }?.mime }
     /** Dieselben Aufnahmen, wie ein Film sie braucht */
     fun fuerFilm(l: List<Medium>): List<Medium> = l.filter { it.datei != null && verschlossen(it.datei) }.map { m -> synchronized(leihen) { leihen.getOrPut(m.id) { Medium(m.id, m.art, Uri.parse("content://${Kammer.ADRESSE}/${kenn(m)}"), m.name, "Tresor", m.datum, m.breite, m.hoehe, m.groesse, m.dauer, m.mime, m.geaendert) } } }
     /** Aus der Galerie oder, solange er offen ist, aus dem Tresor */
     fun medium(id: Long): Medium? = Lager.nachId[id] ?: synchronized(leihen) { leihen[id] }
     fun schluesselFuerEntwurf() = haupt?.clone()
-    fun vorschau(m: Medium, px: Int): android.graphics.Bitmap? = if (m.art == VIDEO) MediaMetadataRetriever().let { r -> try { r.setDataSource(quelle(File(ordner(), m.uri.lastPathSegment + Safe.ENDUNG))); r.getScaledFrameAtTime(Vorschau.stelle(r), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() } }
-        else android.graphics.ImageDecoder.decodeBitmap(bild(File(ordner(), m.uri.lastPathSegment + Safe.ENDUNG))) { d, i, _ -> val z = px.toFloat() / minOf(i.size.width, i.size.height); if (z < 1f) d.setTargetSize(maxOf(1, (i.size.width * z).toInt()), maxOf(1, (i.size.height * z).toInt())); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+    fun vorschau(m: Medium, px: Int): android.graphics.Bitmap? = if (m.art == VIDEO) MediaMetadataRetriever().let { r -> try { r.setDataSource(quelle(datei(m.uri.lastPathSegment!!))); r.getScaledFrameAtTime(Vorschau.stelle(r), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() } }
+        else android.graphics.ImageDecoder.decodeBitmap(bild(datei(m.uri.lastPathSegment!!))) { d, i, _ -> val z = px.toFloat() / minOf(i.size.width, i.size.height); if (z < 1f) d.setTargetSize(maxOf(1, (i.size.width * z).toInt()), maxOf(1, (i.size.height * z).toInt())); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
     /** Der Ordner, aus dem die meisten dieser Aufnahmen kommen */
     fun filmOrdner(l: List<Medium>): String { val f = faecher(); return l.filter { it.geheim }.groupingBy { f.lage(it.uri.lastPathSegment!!) }.eachCount().maxByOrNull { it.value }?.key ?: "" }
     /** Der fertige Film: geprüft verschlüsselt ablegen, auch wenn der Tresor inzwischen zu ist */
-    fun filmAblegen(p: Pfand, f: File, name: String, wohin: String, b: Int, h: Int, dauer: Long) { val z = System.currentTimeMillis(); val n = hineinSchreiben(p.k, Medium(0, VIDEO, Uri.EMPTY, name, "Movies/Piks", z, b, h, f.length(), dauer, "video/mp4", z)) { f.inputStream() }
+    fun filmAblegen(p: Pfand, f: File, name: String, wohin: String, b: Int, h: Int, dauer: Long, datum: Long = System.currentTimeMillis(), mime: String = "video/mp4") { val n = hineinSchreiben(p.k, Medium(0, if (mime.startsWith("video/")) VIDEO else BILD, Uri.EMPTY, name, if (mime.startsWith("video/")) "Movies/Piks" else "Pictures/Piks", datum, b, h, f.length(), dauer, mime, datum)) { f.inputStream() }
         if (wohin.isNotEmpty()) runCatching { ordnen(p.k) { it.legen(listOf(n.name.removeSuffix(Safe.ENDUNG)), wohin) } }.onFailure { android.util.Log.w("piks", "Film einordnen", it) }; p(Lager.ctx).edit().putBoolean("film_neu", true).apply() }
+    /** Wohin das Ergebnis einer Bearbeitung kommt, wenn etwas aus dem Tresor dabei ist: wieder dorthin, in denselben Ordner. Beim Anstellen holen, danach immer schließen. */
+    class Ablage internal constructor(private val pf: Pfand, private val wohin: String) : AutoCloseable {
+        private fun MediaMetadataRetriever.zahl(k: Int): Long = extractMetadata(k)?.toLongOrNull() ?: 0L
+        fun video(f: File, name: String, datum: Long) { val r = MediaMetadataRetriever(); val b: Int; val h: Int; val d: Long
+            try { r.setDataSource(f.path); val x = r.zahl(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt(); val y = r.zahl(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt(); val quer = r.zahl(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L; b = if (quer) y else x; h = if (quer) x else y; d = r.zahl(MediaMetadataRetriever.METADATA_KEY_DURATION) } finally { r.release() }
+            filmAblegen(pf, f, "$name.mp4", wohin, b, h, d, datum); Lager.neu() }
+        fun foto(f: File, name: String, datum: Long, mime: String = "image/jpeg") { val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeFile(f.path, o); filmAblegen(pf, f, name, wohin, o.outWidth, o.outHeight, 0, datum, mime); Lager.neu() }
+        override fun close() = pf.close()
+    }
+    /** null = nichts davon kommt aus dem Tresor */
+    fun ablage(l: List<Medium>): Ablage? = l.filter { it.geheim }.takeIf { it.isNotEmpty() }?.let { val p = pfand(); try { Ablage(p, filmOrdner(it)) } catch (e: Throwable) { p.close(); throw e } }
+    /** Einen umgedrehten Zwischenfilm verschlüsselt neben die anderen legen */
+    internal fun umkehrAblegen(p: Pfand, f: File, kennung: String) { val z = datei(kennung); val t = File(z.path + ".teil"); try { val (n, sha) = f.inputStream().use { i -> Safe.schreiben(p.k, i, t) { "{}" } }; if (n != f.length() || !Safe.stimmt(p.k, t, n, sha) || !t.renameTo(z)) throw IllegalStateException("Speicher") } finally { t.delete() } }
+    /** Auswahl für ein Projekt: gehört es zum Tresor, stehen auch dessen Aufnahmen da */
+    fun wahl(mit: Boolean): List<Medium> = if (mit && offen) (fuerFilm(liste()) + Sicht.sichtbar).sortedByDescending { it.datum } else Sicht.sichtbar
 
     // ---------- Lesen ----------
     private fun verschlossen(f: File) = f.name.endsWith(Safe.ENDUNG)

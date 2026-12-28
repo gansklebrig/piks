@@ -35,6 +35,8 @@ class FeldPlan {
     val mass get() = FilmPlan().also { it.format = format }
     private val imTakt get() = (0 until zahl).firstNotNullOfOrNull { i -> felder[i]?.takeIf { it.getaktet } }
     val dauer get() = imTakt?.dauer ?: lang
+    /** Etwas darin kommt aus dem Tresor, siehe [FilmPlan.geheim] */
+    val geheim: Boolean get() = felder.any { it?.geheim == true } || musik?.geheim == true
     /** Das kleine Fenster beginnt, wenn es erscheint (µs). Im Takt geschnitten läuft es dagegen mit der Musik, sonst lägen seine Schnitte neben dem Schlag. */
     val schub get() = if (art == Felder.FENSTER && felder[1]?.getaktet != true) pAb * 1000 else 0L
     val musikStart get() = imTakt?.let { it.musikAbUs / 1000 } ?: musikAb
@@ -59,7 +61,7 @@ class FeldPlan {
     companion object {
         fun ist(t: String) = t.startsWith("{\"felder\"")
         fun lies(c: Context, t: String): FeldPlan { val j = JSONObject(t); val p = FeldPlan(); p.art = j.optInt("a", 5).coerceIn(Felder.ARTEN.indices); p.format = j.optInt("fo"); p.rand = j.optInt("ra", 1); p.rund = j.optBoolean("ru"); p.weich = j.optBoolean("we", true); p.musikAb = j.optLong("ma"); p.musikLaut = j.optDouble("ml", .8).toFloat(); j.optJSONArray("la").let { l -> if (l != null) for (i in 0 until minOf(4, l.length())) p.laut[i] = l.optDouble(i, 0.0).toFloat().coerceIn(0f, 2f) else j.optInt("tf", -1).let { if (it in 0..3) p.laut[it] = j.optDouble("tl", 1.0).toFloat() } }; p.lang = j.optLong("l", 15000).coerceAtLeast(1000)
-            p.px = j.optDouble("x", .78).toFloat(); p.py = j.optDouble("y", .76).toFloat(); p.pb = j.optDouble("b", .32).toFloat(); p.form = j.optInt("f"); p.pAb = j.optLong("v"); p.pBis = j.optLong("bi"); if (j.has("mu")) p.musik = Lager.audio.firstOrNull { it.id == j.getLong("mu") } ?: Lager.nachId[j.getLong("mu")]?.takeIf { it.art == VIDEO }
+            p.px = j.optDouble("x", .78).toFloat(); p.py = j.optDouble("y", .76).toFloat(); p.pb = j.optDouble("b", .32).toFloat(); p.form = j.optInt("f"); p.pAb = j.optLong("v"); p.pBis = j.optLong("bi"); if (j.has("mu")) p.musik = Lager.audio.firstOrNull { it.id == j.getLong("mu") } ?: Tresor.medium(j.getLong("mu"))?.takeIf { it.art == VIDEO }
             val a = j.getJSONArray("p"); for (i in 0 until minOf(4, a.length())) if (!a.isNull(i)) p.felder[i] = FilmPlan.lies(c, a.getJSONObject(i).toString()).takeIf { it.clips.isNotEmpty() }; return p }
     }
 }

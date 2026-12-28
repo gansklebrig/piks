@@ -161,7 +161,20 @@ class RasterSeite(c: Context, private var name: String, private val quelle: () -
         when (art) {
             ONLINE -> { k(R.drawable.ic_teilen, "Teilen") { Online.teilen(a, it) }; k(R.drawable.ic_holen, "Aufs Handy") { Online.holen(a, it); ende() }; k(R.drawable.ic_info, "Größe") { l -> Meldung.zeigen(a, "${zahl(l.size)} ausgewählt, zusammen " + bytes(l.sumOf { it.groesse })) } }
             PAPIERKORB -> { k(R.drawable.ic_undo, "Wiederherstellen") { l -> Aktionen.zurueckholen(a, l.map { it.uri }) { ende(); neuLesen() } }; k(R.drawable.ic_muell, "Endgültig löschen") { l -> Aktionen.endgueltig(a, l) { ende(); neuLesen() } } }
-            TRESOR -> { k(R.drawable.ic_film, "Film") { ende(); Aktionen.filmAus(a, name, Tresor.fuerFilm(it)) }; k(R.drawable.ic_teilen, "Teilen") { Tresor.teilen(a, it) }; k(R.drawable.ic_schloss, "Herausholen") { Tresor.heraus(a, it) { ende(); neuLesen() } }; k(R.drawable.ic_ordner, "Ordner") { Tresor.verschieben(a, it) { ende() } }; k(R.drawable.ic_muell, "Löschen") { Tresor.loeschen(a, it) { ende(); neuLesen() } } }
+            TRESOR -> { k(R.drawable.ic_teilen, "Teilen") { Tresor.teilen(a, it) }; k(R.drawable.ic_schloss, "Herausholen") { Tresor.heraus(a, it) { ende(); neuLesen() } }; k(R.drawable.ic_ordner, "Ordner") { Tresor.verschieben(a, it) { ende() } }; k(R.drawable.ic_muell, "Löschen") { Tresor.loeschen(a, it) { ende(); neuLesen() } }
+                k(R.drawable.ic_mehr, "Mehr") { roh -> val l = Tresor.fuerFilm(roh); if (l.isEmpty()) { Meldung.zeigen(a, "Diese Dateien müssen erst verschlüsselt werden. Öffne den Tresor noch einmal."); return@k }; val b = Blatt(c).titel("${zahl(l.size)} ausgewählt", "Was dabei entsteht, kommt wieder in den Tresor.")
+                    b.gruppe("Film und Ton") {
+                        if (l.size >= 2 || l.any { it.art == VIDEO }) zeile(R.drawable.ic_film, "Film schneiden", "Kürzen, ordnen, Musik darunterlegen") { ende(); a.schichtAuf(FilmSeite(c, l)) }
+                        if (l.any { it.art == VIDEO }) zeile(R.drawable.ic_auto, "Autoschnitt", "Piks schneidet die besten Stellen auf ein Lied") { ende(); a.schichtAuf(FilmSeite(c, l, auto = true)) }
+                        if (l.size >= 2 && l.any { it.art == VIDEO }) zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { ende(); a.schichtAuf(FeldSeite(c, l)) }
+                        if (l.all { it.art == VIDEO }) zeile(R.drawable.ic_haken, "Beste Momente markieren", "Sie kommen beim Autoschnitt sicher in den Film") { ende(); a.schichtAuf(MomentSeite(c, l)) }
+                        if (l.all { it.art == VIDEO }) zeile(R.drawable.ic_ton, "Guter Ton", if (l.size == 1) "Handyton durch eine saubere Aufnahme ersetzen" else "Eine Aufnahme für alle, Piks findet die Stellen") { if (l.size == 1) { ende(); a.schichtAuf(TonSeite(c, l[0])) } else GuterTon.viele(a, l, ende) }
+                    }
+                    if (l.any { it.art == BILD }) b.gruppe("Bilder verändern") {
+                        zeile(R.drawable.ic_filter, "Look anwenden", "Eigener Look oder Filter, Originale bleiben") { Looks.anwenden(a, l, ende) }
+                        if (l.size in 2..CollageSeite.MAX) zeile(R.drawable.ic_bild, "Collage im goldenen Rahmen") { a.schichtAuf(CollageSeite(c, l, ende)) }
+                    }
+                    b.zeigen() } }
             else -> {
                 k(R.drawable.ic_teilen, "Teilen") { Aktionen.teilen(a, it) }; k(R.drawable.ic_album, "Album") { Aktionen.insAlbum(a, it, ende) }; k(R.drawable.ic_ordner, "Verschieben") { Aktionen.verschieben(a, it, ende) }; k(R.drawable.ic_muell, "Löschen") { Aktionen.loeschen(a, it, ende) }
                 k(R.drawable.ic_mehr, "Mehr") { l -> val b = Blatt(c).titel("${zahl(l.size)} ausgewählt"); val alleFav = l.all { it.id in Lager.fav }

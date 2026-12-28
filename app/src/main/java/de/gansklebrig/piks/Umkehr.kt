@@ -18,17 +18,29 @@ import java.nio.ByteBuffer
  * in umgekehrter Reihenfolge neu verpackt. Danach ist es ein gewöhnliches Video ohne Ton: Vorschau, Tempo, Cuts und Film brauchen nichts Besonderes.
  */
 object Umkehr {
-    const val VOR = 0; const val RUECK = 1; const val BUMERANG = 2; const val LAENGSTE = 30_000L
+    const val VOR = 0; const val RUECK = 1; const val BUMERANG = 2; const val LAENGSTE = 30_000L; /** So beginnt die Kennung eines Zwischenfilms aus dem Tresor; er liegt verschlüsselt im selben Ordner */ const val VORN = "g-"
     fun ordner(c: Context) = File(c.filesDir, "umkehr").apply { mkdirs() }
     fun medium(f: File, name: String, b: Int, h: Int, dauer: Long) = Medium(-(3L shl 41) - (f.name.hashCode().toLong() and 0xFFFFFFFFL), VIDEO, Uri.fromFile(f), name, "", f.lastModified(), b, h, f.length(), dauer, "video/mp4", f.lastModified(), f)
+    fun geheim(kennung: String, name: String, b: Int, h: Int, dauer: Long): Medium { val f = File(ordner(Lager.ctx), kennung + Safe.ENDUNG); return Medium(-(3L shl 41) - (kennung.hashCode().toLong() and 0xFFFFFFFFL), VIDEO, Uri.parse("content://${Kammer.ADRESSE}/$kennung"), name, "Tresor", f.lastModified(), b, h, f.length(), dauer, "video/mp4", f.lastModified()) }
+    /** aus einem Entwurf; null = den Zwischenfilm gibt es nicht mehr */
+    fun wieder(c: Context, was: String, name: String, b: Int, h: Int, dauer: Long): Medium? = if (was.startsWith(VORN)) was.takeIf { File(ordner(c), was + Safe.ENDUNG).isFile }?.let { geheim(it, name, b, h, dauer) } else File(ordner(c), was).takeIf { it.isFile }?.let { medium(it, name, b, h, dauer) }
     /** Zwischenfilme, die in keinem angefangenen Film mehr stecken und älter als ein Tag sind */
-    private fun aufraeumen(c: Context) { val plaene = Entwuerfe.alle().map { it.plan }; ordner(c).listFiles()?.forEach { f -> if (System.currentTimeMillis() - f.lastModified() > 86_400_000 && plaene.none { it.contains(f.name) }) f.delete() } }
+    private fun aufraeumen(c: Context) { val k = Tresor.schluesselFuerEntwurf(); val plaene = Entwuerfe.alle().map { it.plan } + (if (k != null) Entwuerfe.liste(k).map { it.plan } else emptyList()); ordner(c).listFiles()?.forEach { f -> val geheim = f.name.startsWith(VORN)   // ob einer aus dem Tresor noch gebraucht wird, steht nur in verschlüsselten Entwürfen
+        if (System.currentTimeMillis() - f.lastModified() > 86_400_000 && (!geheim || k != null) && plaene.none { it.contains(f.name.removeSuffix(Safe.ENDUNG)) }) f.delete() } }
     /** Hintergrund-Thread. [von]/[bis] in ms */
     fun machen(c: Context, m: Medium, von: Long, bis: Long, art: Int, lf: Rechnet.Lauf, ab: () -> Boolean): Medium {
+        if (m.geheim) return Tresor.pfand().use { imTresor(c, m, von, bis, art, lf, ab, it) }
         val f = File(ordner(c), "${m.id}_${m.geaendert}_${von}_${bis}_$art.mp4"); runCatching { aufraeumen(c) }; val s = minOf(1f, 1920f / maxOf(1, maxOf(m.breite, m.hoehe))); val b = maxOf(16, (m.breite * s / 2).toInt() * 2); val h = maxOf(16, (m.hoehe * s / 2).toInt() * 2)
         if (!f.exists()) { if (c.filesDir.usableSpace < 400_000_000) throw Arbeit.Grund("Dafür ist zu wenig Speicher frei."); val vor = File(ordner(c), "${f.name}.vor"); val teil = File(ordner(c), "${f.name}.teil"); val roh = File(ordner(c), "${f.name}.roh")
             try { val p = FilmPlan(); p.clips += Clip(m).also { it.von = von; it.bis = bis }; p.feldB = b; p.feldH = h; p.fuellen = true; p.weich = false; p.ueber = Wirkung.HART; p.einzeln = true; FilmBau.nurBild(c, p, vor, ab) { _, x -> lf.stand(maxOf(0f, x) * .92f) }; verpacken(vor, roh, teil, art); if (!teil.renameTo(f)) throw IllegalStateException("umbenennen") } finally { vor.delete(); teil.delete(); roh.delete() } }
         val d = MediaMetadataRetriever().let { r -> try { r.setDataSource(f.path); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() } finally { r.release() } } ?: throw IllegalStateException("Länge"); return medium(f, m.name, b, h, d)
+    }
+    /** Dasselbe mit einer Aufnahme aus dem Tresor: gerechnet wird kurz im eigenen Zwischenspeicher, liegen bleibt nur die verschlüsselte Fassung */
+    private fun imTresor(c: Context, m: Medium, von: Long, bis: Long, art: Int, lf: Rechnet.Lauf, ab: () -> Boolean, pf: Tresor.Pfand): Medium {
+        val kennung = VORN + java.util.UUID.nameUUIDFromBytes("${m.uri.lastPathSegment}_${m.geaendert}_${von}_${bis}_$art".toByteArray()); runCatching { aufraeumen(c) }; val s = minOf(1f, 1920f / maxOf(1, maxOf(m.breite, m.hoehe))); val b = maxOf(16, (m.breite * s / 2).toInt() * 2); val h = maxOf(16, (m.hoehe * s / 2).toInt() * 2); val dauer = (bis - von) * if (art == BUMERANG) 2 else 1
+        if (!File(ordner(c), kennung + Safe.ENDUNG).isFile) { if (c.filesDir.usableSpace < 400_000_000) throw Arbeit.Grund("Dafür ist zu wenig Speicher frei."); val l = listOf(".vor", ".roh", ".mp4").map { File.createTempFile("umkehr", it, c.cacheDir) }
+            try { val p = FilmPlan(); p.clips += Clip(m).also { it.von = von; it.bis = bis }; p.feldB = b; p.feldH = h; p.fuellen = true; p.weich = false; p.ueber = Wirkung.HART; p.einzeln = true; FilmBau.nurBild(c, p, l[0], ab) { _, x -> lf.stand(maxOf(0f, x) * .9f) }; verpacken(l[0], l[1], l[2], art); Tresor.umkehrAblegen(pf, l[2], kennung) } finally { l.forEach { it.delete() } } }
+        val d = MediaMetadataRetriever().let { r -> try { r.setDataSource(c, Uri.parse("content://${Kammer.ADRESSE}/$kennung")); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() } finally { r.release() } } ?: dauer; return geheim(kennung, m.name, b, h, d)
     }
     private class Bild(val ort: Long, val n: Int, val zeit: Long)
     private fun verpacken(vor: File, roh: File, ziel: File, art: Int) { val x = MediaExtractor(); val l = ArrayList<Bild>(); val f: MediaFormat

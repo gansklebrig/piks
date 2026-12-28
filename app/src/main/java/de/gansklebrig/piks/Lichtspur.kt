@@ -192,7 +192,7 @@ class SpurSeite(c: Context, private val m: Medium, private val von: Long, privat
     }
     private fun speichern() {
         val b = bild ?: return; val a = context.act; sichern.alpha = .4f; bild = null
-        Lager.io.execute { val e = runCatching { Neu.foto(a, b, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) }; haupt.post { if (e.isSuccess) { zu(); Lager.laden(); Fertig.zeigen(a, "Lichtspur als neues Foto gespeichert", listOf(e.getOrThrow())) } else { bild = b; sichern.alpha = 1f; Meldung.zeigen(a, "Speichern ging nicht.") } } }
+        Lager.io.execute { val e = runCatching { Neu.foto(a, b, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum, m) }; haupt.post { if (e.getOrNull() == 0L) { zu(); Meldung.zeigen(a, "Die Lichtspur liegt als neues Foto im Tresor") } else if (e.isSuccess) { zu(); Lager.laden(); Fertig.zeigen(a, "Lichtspur als neues Foto gespeichert", listOf(e.getOrThrow())) } else { bild = b; sichern.alpha = 1f; Meldung.zeigen(a, "Speichern ging nicht.") } } }
     }
     private fun video() {
         if (filmt) return
@@ -202,9 +202,9 @@ class SpurSeite(c: Context, private val m: Medium, private val von: Long, privat
     private fun film(schweif: Float) {
         filmt = true; alsVideo.text = "0 %"; val a = context.act; val (g0, g1) = STUFEN[stufe]; Wach.halten(this@SpurSeite, "rechnet", true)
         Thread {
-            val f = File(a.cacheDir, "spur.mp4"); val lf = Rechnet.an("Lichtspur-Video wird gerechnet"); val e = runCatching { Lichtspur.film(a, m, von, bis, dreh, g0, g1, schweif, f, { ab }) { p -> lf.stand(p); haupt.post { if (filmt) alsVideo.text = "${(p * 100).toInt()} %" } }; Neu.video(a, f, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) }
+            val f = File(a.cacheDir, "spur.mp4"); val lf = Rechnet.an("Lichtspur-Video wird gerechnet"); val e = runCatching { val ziel = Tresor.ablage(listOf(m)); try { Lichtspur.film(a, m, von, bis, dreh, g0, g1, schweif, f, { ab }) { p -> lf.stand(p); haupt.post { if (filmt) alsVideo.text = "${(p * 100).toInt()} %" } }; if (ziel != null) ziel.video(f, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) else Neu.video(a, f, m.name.substringBeforeLast('.') + "_Lichtspur", m.datum) } finally { ziel?.close() } }
             lf.ende(); f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Lichtspur-Video", it) }
-            haupt.post { filmt = false; alsVideo.text = "Als Video"; Wach.halten(this@SpurSeite, "rechnet", false); if (e.isSuccess) { Lager.laden(); Meldung.zeigen(a, "Lichtspur als neues Video gespeichert") } else if (!ab) Meldung.zeigen(a, "Das Video ließ sich nicht rechnen.") }
+            haupt.post { filmt = false; alsVideo.text = "Als Video"; Wach.halten(this@SpurSeite, "rechnet", false); if (e.isSuccess) { Lager.laden(); Meldung.zeigen(a, if (m.geheim) "Die Lichtspur liegt als neues Video im Tresor" else "Lichtspur als neues Video gespeichert") } else if (!ab) Meldung.zeigen(a, "Das Video ließ sich nicht rechnen.") }
         }.start()
     }
     private companion object { val STUFEN = listOf(.42f to .72f, .26f to .5f, .12f to .3f) }
@@ -220,9 +220,11 @@ object Neu {
         try { cr.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } catch (e: Exception) { cr.delete(u, null, null); throw e }
         return android.content.ContentUris.parseId(u).also { Lager.datumMerken(it, datum) }
     }
-    fun foto(c: Context, b: Bitmap, name: String, datum: Long): Long {
+    /** [aus]: die Aufnahme dahinter. Kommt sie aus dem Tresor, kommt auch das Foto dorthin (Ergebnis 0). */
+    fun foto(c: Context, b: Bitmap, name: String, datum: Long, aus: Medium? = null): Long {
         val f = File.createTempFile("neu", ".jpg", c.cacheDir); f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         val x = android.media.ExifInterface(f.path); x.setAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL, java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US).format(datum)); x.saveAttributes()
+        if (aus != null) Tresor.ablage(listOf(aus))?.use { z -> try { z.foto(f, "$name.jpg", datum); return 0 } finally { f.delete() } }
         val cr = c.contentResolver; val u = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg"); put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg"); put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Piks"); put(MediaStore.MediaColumns.IS_PENDING, 1) })!!
         try { cr.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } catch (e: Exception) { cr.delete(u, null, null); throw e } finally { f.delete() }
         return android.content.ContentUris.parseId(u).also { Lager.datumMerken(it, datum) }

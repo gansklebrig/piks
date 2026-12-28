@@ -26,7 +26,9 @@ object Aktionen {
     /** Zum Teilen entstehen kurz Kopien, aus dem Tresor sogar unverschlüsselte. Sie sollen nicht liegen bleiben, bis zufällig wieder geteilt wird. */
     fun teilenAufraeumen(c: Context, aelterAls: Long = 15 * 60_000L) { File(c.cacheDir, "teilen").listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > aelterAls) it.deleteRecursively() } }
     /** Reste abgebrochener Rechnungen: Zehn Minuten Rohton sind über 100 MB */
-    fun resteWeg(c: Context) { if (!Arbeit.laeuft) c.cacheDir.listFiles()?.forEach { if (it.isFile && System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L) it.delete() } }
+    private val seit = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime())
+    /** Was vor dem Start dieses Programms liegen blieb, braucht niemand mehr: So überdauert auch nach einem Abbruch nichts Offenes aus dem Tresor */
+    fun resteWeg(c: Context) { c.cacheDir.listFiles()?.forEach { if (it.isFile && it.lastModified() < seit) it.delete() }; if (!Arbeit.laeuft) c.cacheDir.listFiles()?.forEach { if (it.isFile && System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L) it.delete() } }
     fun teilen(a: MainActivity, l: List<Medium>) {
         TeilenWeg.planen(a)
         if (l.isEmpty()) return
@@ -146,7 +148,7 @@ object Aktionen {
         val v = l.count { it.art == VIDEO }; val f = l.size - v; val b = Blatt(a).titel("Film aus „$name“", listOf(if (v == 1) "1 Video" else if (v > 0) "${zahl(v)} Videos" else "", if (f == 1) "1 Bild" else if (f > 0) "${zahl(f)} Bilder" else "").filter { it.isNotEmpty() }.joinToString(" und "))
         b.zeile(R.drawable.ic_auto, "Autoschnitt", if (l.size > FilmSeite.VIELE) "Piks schneidet die besten Stellen auf ein Lied oder mehrere. Bei so vielen Aufnahmen dauert das Ansehen beim ersten Mal eine Weile." else "Piks schneidet die besten Stellen auf ein Lied oder mehrere") { a.schichtAuf(FilmSeite(a, l, auto = true)) }
         b.zeile(R.drawable.ic_film, "Selbst schneiden", "Alle hintereinander, nach Datum") { a.schichtAuf(FilmSeite(a, l)) }
-        if (l.size >= 2 && v > 0 && l.none { it.geheim }) b.zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { a.schichtAuf(FeldSeite(a, l)) }; b.zeigen() }
+        if (l.size >= 2 && v > 0) b.zeile(R.drawable.ic_raster, "Videocollage", "Geteiltes Bild oder kleines Fenster") { a.schichtAuf(FeldSeite(a, l)) }; b.zeigen() }
     fun ordnerName(a: MainActivity, pf: String, neu: String) { val n = neu.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().trim('.'); if (n.isEmpty()) return; val ziel = pf.substringBeforeLast('/') + "/" + n; if (ziel == pf) return
         val l = Lager.alle.filter { it.pfad == pf }; val los = { los(a, l, ziel) { Titelbild.umziehen("ordner:$pf", "ordner:$ziel"); Sicht.umziehen(a, pf, ziel) } }
         if (Lager.alle.any { it.pfad.equals(ziel, true) }) Blatt.frage(a, "„$n“ gibt es schon", "Sollen die Bilder dort hineinziehen?", "Zusammenlegen", los) else los() }

@@ -1450,6 +1450,54 @@ def main():
             if abs(lang - 9) > .4 or not all(abs(x - y) < 12 for x, y in zip(hz, (400, 800, 1600))) or any(sum(abs(x - y) for x, y in zip(f, g)) > 60 for f, g in zip(farben, ((160, 24, 24), (24, 120, 24), (168, 140, 20)))): raise RuntimeError(f"Film stimmt nicht: {lang} s, {hz} Hz, {farben}")
             return f"{lang} s, {hz} Hz, {farben}"
         finally: adb(f"am force-stop {PKG}"); adb(f"rm -r {P}"); als_root(lambda: geraet(weg_)); scan(); neu()
+    @schritt("Tresor-Werkzeuge: Bearbeiten, Lichtspur, Musik, Rückwärts, Collage")
+    def _():
+        D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip(); P = "/sdcard/Pictures/Kammer"; W = "Feuer1234"
+        def als_root(f):
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30)
+            try: return f()
+            finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        def los(): adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez tresor_bild true"); time.sleep(4)
+        def halte(s): b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1.2)
+        def zum(): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); time.sleep(1.5)
+        def auf(n): los(); zum(); braucht("Tresor öffnen"); time.sleep(.6); adb(f"input text {W}"); time.sleep(.6); tipp("Öffnen", True); time.sleep(6); braucht(f"Kammer, {n}"); tipp(f"Kammer, {n}"); time.sleep(2)
+        def eins(n): auf(n); k = [k for k in knoten() if re.match(r"Video \d+, ", k[1] or k[0]) and "0:03" in (k[1] or k[0])]; tippen((k or [finde("Video 1,")])[-1][2]); time.sleep(1.5); mitte(); time.sleep(1); mitte()
+        def rechnet(s, t=20): run("adb logcat -c"); tipp("Speichern", True); return s and gemeldet(s, t)
+        weg_ = f"rm -rf {D} /data/data/{PKG}/files/umkehr /data/data/{PKG}/shared_prefs/tresor.xml"; adb(f"am force-stop {PKG}"); als_root(lambda: geraet(weg_)); adb(f"mkdir -p {P}")
+        for i, f in enumerate(("0xA01818", "0x187818")): run(f"ffmpeg -y -loglevel error -f lavfi -i \"color={f}:size=640x360:rate=30:duration=3\" -f lavfi -i \"sine=frequency={400 + 400 * i}:duration=3\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(300 - i)} /tmp/werk{i}.mp4; adb push /tmp/werk{i}.mp4 {P}/werk{i}.mp4", 90)
+        run("ffmpeg -y -loglevel error -f lavfi -i anoisesrc=color=pink:duration=30:seed=5:amplitude=0.5 -c:a libmp3lame -b:a 192k -metadata title=Kammerlied /tmp/Kammerlied.mp3; adb push /tmp/Kammerlied.mp3 /sdcard/Music/Kammerlied.mp3"); scan(); los()
+        offen = lambda: sorted(adb("find /sdcard/Movies /sdcard/Pictures /sdcard/DCIM -type f").split("\n"))
+        try:
+            zum(); tipp("mindestens 6 Zeichen"); adb(f"input text {W}"); time.sleep(.6); tipp("Noch einmal"); adb(f"input text {W}"); time.sleep(.6); tipp("Tresor anlegen", True); braucht("Der Tresor ist leer", 40); time.sleep(3); los()
+            tipp("Alben", True); time.sleep(2); runter("Ordner Kammer"); halte("Ordner Kammer"); runter("Ganzen Ordner in den Tresor"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False)
+            for _i in range(8):
+                time.sleep(3); erlauben()
+                if not adb(f"find {P} -type f").strip(): break
+            else: raise RuntimeError("Die Originale liegen noch in der Galerie")
+            time.sleep(4); vorher = offen(); n = 2
+            # 1. Video bearbeiten: Einzelbild, Lichtspur, Schwarzweiß
+            eins(n); foto("tw_leiste"); tipp("Bearbeiten", True); time.sleep(3); foto("tw_schnitt"); run("adb logcat -c"); tipp("Einzelbild", True); gemeldet("Das Einzelbild liegt", 40); n += 1
+            tipp("Lichtspur", True); time.sleep(3); ende = time.time() + 90
+            while time.time() < ende and da("entsteht", 1): time.sleep(2)
+            foto("tw_spur"); rechnet("Die Lichtspur liegt als neues Foto", 40); n += 1; time.sleep(1.5); tipp("Farbe", True); filterwahl("Schwarzweiß"); rechnet("Das neue Video liegt im Tresor", 240); n += 1; time.sleep(1); foto("tw_danach")
+            # 2. Musik dazu und die übrigen Seiten
+            eins(n); foto("tw_eins"); tipp("Mehr", True); time.sleep(1); foto("tw_mehr"); tipp("Beste Momente"); time.sleep(3); foto("tw_moment"); zurueck(); time.sleep(1.5)
+            if not da("Mehr", 2): mitte()
+            tipp("Mehr", True); time.sleep(1); tipp("Musik dazu"); time.sleep(1.5); erlauben(); time.sleep(2); lied_an("Kammerlied"); braucht("Zu hören: 0:00,0"); foto("tw_musik"); rechnet(None); erlauben(); gemeldet("Das Video mit Musik liegt", 120); n += 1
+            # 3. Film mit einem Stück rückwärts
+            auf(n); foto("tw_ordner"); halte("Video 1,"); tipp("Video 2,"); braucht("2 ausgewählt"); tipp("Mehr", True); time.sleep(1); foto("tw_auswahl"); tipp("Film schneiden"); time.sleep(4); tipp("Stück 1,"); time.sleep(1); tipp("Tempo", True); time.sleep(.7); tipp("Rückwärts", True); braucht(", rückwärts", 90); foto("tw_rueck")
+            tipp("Speichern", True); time.sleep(.8); run("adb logcat -c"); tipp("Film speichern", True, nr=0); erlauben(); gemeldet("Der Film liegt", 300); n += 1
+            u = als_root(lambda: geraet(f"ls /data/data/{PKG}/files/umkehr; ls /data/data/{PKG}/cache"))
+            if "g-" not in u or any(x in u for x in (".mp4", ".pcm", ".vor", ".roh")): raise RuntimeError("Zwischenfilm: " + u)
+            auf(n); zurueck(); time.sleep(1); tipp("Menü", True); time.sleep(1); tipp("Angefangene Filme"); time.sleep(2); foto("tw_entwurf"); tipp("2 Stücke"); time.sleep(3); braucht(", rückwärts")
+            # 4. Videocollage
+            auf(n); halte("Video 1,"); tipp("Video 2,"); braucht("2 ausgewählt"); tipp("Mehr", True); time.sleep(1); tipp("Videocollage"); time.sleep(4); foto("tw_collage"); tipp("Speichern", True); time.sleep(1); tipp("HD", True, muss=False); run("adb logcat -c"); tipp("Film speichern", True); erlauben(); gemeldet("Die Videocollage liegt", 300); n += 1
+            auf(n); foto("tw_fertig"); adb(f"am force-stop {PKG}"); jetzt = offen()
+            if jetzt != vorher: raise RuntimeError("Liegt offen in der Galerie: " + str([x for x in jetzt if x not in vorher]))
+            rest = als_root(lambda: geraet(f"ls /data/data/{PKG}/cache; ls {D} | grep -c piks; cat /data/data/{PKG}/databases/galerie.db* | strings | grep -E 'werk[0-9]' | cut -c1-90"))
+            if any(x in rest for x in (".pcm", ".mp4", ".tmp", ".jpg", "werk")): raise RuntimeError("Offene Reste: " + rest)
+            return f"{n} Dateien im Tresor, nichts davon in der Galerie"
+        finally: adb(f"am force-stop {PKG}"); adb(f"rm -r {P} /sdcard/Music/Kammerlied.mp3"); als_root(lambda: geraet(weg_)); scan(); neu()
     @schritt("Mehrere Ordner in den Tresor: ohne Passwort, Titelbild")
     def _():
         D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip()

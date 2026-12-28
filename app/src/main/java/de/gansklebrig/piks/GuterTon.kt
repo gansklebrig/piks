@@ -77,17 +77,18 @@ object GuterTon {
         } finally { fo.delete(); fm.delete() }
     }
     private fun wert(b: ByteArray, i: Int) = ((b[i].toInt() and 255) or (b[i + 1].toInt() shl 8)).toShort() / 32768f
-    fun sichern(c: Context, m: Medium, s: Ausschnitt, handy: Float, versatz: Float, abbruch: () -> Boolean, fort: (Float) -> Unit): Long {
-        val f = File(c.cacheDir, "guterton.mp4"); try { schreiben(c, m, s, f, 0, Long.MAX_VALUE, handy, versatz, abbruch, fort); return Neu.video(c, f, m.name.substringBeforeLast('.') + "_Ton", m.datum, if (m.pfad.substringBefore('/') in listOf("DCIM", "Movies")) m.pfad else "Movies/Piks") } finally { f.delete() }
+    fun sichern(c: Context, m: Medium, s: Ausschnitt, handy: Float, versatz: Float, abbruch: () -> Boolean, ziel: Tresor.Ablage? = null, fort: (Float) -> Unit): Long {
+        val f = File(c.cacheDir, "guterton.mp4"); try { schreiben(c, m, s, f, 0, Long.MAX_VALUE, handy, versatz, abbruch, fort); if (ziel != null) { ziel.video(f, m.name.substringBeforeLast('.') + "_Ton", m.datum); return 0 }; return Neu.video(c, f, m.name.substringBeforeLast('.') + "_Ton", m.datum, if (m.pfad.substringBefore('/') in listOf("DCIM", "Movies")) m.pfad else "Movies/Piks") } finally { f.delete() }
     }
     /** Mehrere Videos vom selben Auftritt auf einmal. Gespeichert wird nur, was sicher passt. */
     fun viele(a: MainActivity, l: List<Medium>, danach: () -> Unit) = a.mitAudio { a.schichtAuf(MusikWahl(a, "Aufnahme wählen") { au ->
         val app = a.applicationContext; a.notizRecht()
-        val nr = Arbeit.anstellen(a, "Guter Ton", Arbeit.MEDIEN) { melde, ab -> val auf = anhoeren(app, au, ab) { melde("Piks hört sich die Aufnahme an", it * .4f) }; var gut = 0; val ids = ArrayList<Long>()
+        val ziel = try { Tresor.ablage(l) } catch (e: Arbeit.Grund) { Meldung.zeigen(a, e.message!!); return@MusikWahl }
+        val nr = Arbeit.anstellen(a, "Guter Ton", Arbeit.MEDIEN, nie = { ziel?.close() }) { melde, ab -> val auf = anhoeren(app, au, ab) { melde("Piks hört sich die Aufnahme an", it * .4f) }; var gut = 0; val ids = ArrayList<Long>()
             try { l.forEachIndexed { i, m -> val p = { t: Float -> melde("Video ${i + 1} von ${l.size}", .4f + .6f * (i + t) / l.size) }; p(0f)
-                try { val f = finden(app, m, auf, ab).firstOrNull(); if (f?.sicher == true) { val s = holen(app, m, au, f, ab); try { ids += sichern(app, m, s, 0f, 0f, ab, p) } finally { s.weg() }; gut++ } } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton ${m.name}", e) } } } finally { auf.weg() }
+                try { val f = finden(app, m, auf, ab).firstOrNull(); if (f?.sicher == true) { val s = holen(app, m, au, f, ab); try { ids += sichern(app, m, s, 0f, 0f, ab, ziel.takeIf { m.geheim }, p) } finally { s.weg() }; gut++ } } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton ${if (m.geheim) "im Tresor" else m.name}", e) } } } finally { auf.weg(); ziel?.close() }
             if (gut == 0) throw Arbeit.Grund("Kein Video passte sicher zu dieser Aufnahme. Einzeln kannst du die Stelle selbst wählen.")
-            Arbeit.ergebnis = ids; (if (gut == 1) "1 Video hat" else "$gut Videos haben") + " jetzt den guten Ton, als Kopie" + (l.size - gut).let { if (it > 0) ". $it passten nicht sicher." else "" } }; danach(); Meldung.zeigen(a, Arbeit.wort(nr, "Piks vergleicht die Videos mit der Aufnahme. Das läuft im Hintergrund weiter."), ms = 5000) }) }
+            Arbeit.ergebnis = ids.filter { it > 0 }; (if (gut == 1) "1 Video hat" else "$gut Videos haben") + " jetzt den guten Ton, als Kopie" + (l.size - gut).let { if (it > 0) ". $it passten nicht sicher." else "" } }; danach(); Meldung.zeigen(a, Arbeit.wort(nr, "Piks vergleicht die Videos mit der Aufnahme. Das läuft im Hintergrund weiter."), ms = 5000) }) }
 }
 
 /** Ein Video, eine Aufnahme: finden, anhören, nachstellen, speichern */
@@ -160,7 +161,8 @@ class TonSeite(c: Context, private val m: Medium) : FrameLayout(c), Schicht {
     private fun speichern() {
         val a = context.act; val s = aus; if (speichert) return; if (s == null) { Meldung.zeigen(a, if (medium == null) "Wähl erst eine Aufnahme." else "Piks sucht noch die Stelle. Einen Moment."); return }
         lauf++; still(); val app = a.applicationContext; val h = handy; val v = schub; a.notizRecht()
-        speichert = true; val nr = Arbeit.anstellen(a, "Guter Ton", Arbeit.MEDIEN, "Guter Ton: ${m.name}") { melde, ab -> try { Arbeit.ergebnis = listOf(GuterTon.sichern(app, m, s, h, v, ab) { melde("Video wird gespeichert", it) }); "Video mit gutem Ton gespeichert, das Original ist noch da" } catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton", e); throw Arbeit.Grund("Der Ton ließ sich nicht austauschen.") } finally { s.weg() } }
+        val ziel = try { Tresor.ablage(listOf(m)) } catch (e: Arbeit.Grund) { Meldung.zeigen(a, e.message!!); return }
+        speichert = true; val nr = Arbeit.anstellen(a, "Guter Ton", Arbeit.MEDIEN, if (ziel != null) "Guter Ton" else "Guter Ton: ${m.name}", { ziel?.close(); s.weg() }) { melde, ab -> try { Arbeit.ergebnis = listOf(GuterTon.sichern(app, m, s, h, v, ab, ziel) { melde("Video wird gespeichert", it) }).filter { it > 0 }; if (ziel != null) "Das Video mit gutem Ton liegt jetzt im Tresor" else "Video mit gutem Ton gespeichert, das Original ist noch da" } catch (e: Arbeit.Grund) { throw e } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Guter Ton", e); throw Arbeit.Grund("Der Ton ließ sich nicht austauschen.") } finally { s.weg(); ziel?.close() } }
         aus = null; a.schichtAb(this, true); if (Arbeit.platz(nr) > 0) Meldung.zeigen(a, Arbeit.wort(nr, ""), ms = 5000)
     }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); weg = true; Wach.weg(this); haupt.removeCallbacks(ende); still(); if (!speichert) aus?.weg(); arbeiter.execute { auf?.weg(); probe.delete() }; arbeiter.shutdown() }
