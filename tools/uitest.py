@@ -238,8 +238,8 @@ def schieben(was, anteil):
 def hart():
     """harte Schnitte, kein Auf- und Abblenden: dann lässt sich der Film auf das Bild genau messen"""
     tipp("Effekte", True); tipp("Hart", True); tipp("Hart", True); runter("Film weich beginnen"); tipp("Film weich beginnen")
-def film_holen(ziel):
-    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); ende = time.time() + 300; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
+def film_holen(ziel, warte=300):
+    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); ende = time.time() + warte; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
     while not f and time.time() < ende: time.sleep(2); f = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x.startswith("Film_") and x not in alt]
     if not f: raise RuntimeError("Film nicht gespeichert")
     time.sleep(1); run(f"adb pull '/sdcard/Movies/Piks/{f[0]}' {ziel}", 120)
@@ -469,7 +469,7 @@ def main():
         zurueck(); foto("aufraeumen2"); return k[0]
     @schritt("Aufräumen: doppelte Dateien, eine bleibt")
     def _():
-        o = "/sdcard/Pictures/Doppelt"; k = "/sdcard/DCIM/Camera"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=90).stdout; geraet(f"mkdir -p {o}; cp {k}/herbst.jpg '{o}/herbst (1).jpg'; cp {k}/lang.mp4 {o}/lang-kopie.mp4"); run(f"convert {HIER}/testbilder/nebel.jpg -resize 50% /tmp/IMG-WA7.jpg; adb push /tmp/IMG-WA7.jpg {o}/"); scan(); time.sleep(5)
+        o = "/sdcard/Pictures/Doppelt"; k = "/sdcard/DCIM/Camera"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=90).stdout; geraet(f"mkdir -p {o}; cp {k}/feuer1.jpg '{o}/feuer1 (1).jpg'; cp {k}/lang.mp4 {o}/lang-kopie.mp4"); run(f"convert {HIER}/testbilder/nebel.jpg -resize 50% /tmp/IMG-WA7.jpg; adb push /tmp/IMG-WA7.jpg {o}/"); scan(); time.sleep(5)
         neu(); tipp("Alben", True); time.sleep(2); runter("fast gleiche und unscharfe"); tipp("fast gleiche und unscharfe"); ende = time.time() + 180; time.sleep(1)
         while time.time() < ende and da("deine Bilder durch", 1): time.sleep(2)
         time.sleep(1); foto("doppelt_aufraeumen"); tipp("Doppelte Bilder und Videos", True); time.sleep(2); foto("doppelt"); klein = da("Dasselbe Foto", 2)
@@ -479,8 +479,8 @@ def main():
         foto("doppelt_klein"); tipp("Überall nur eins"); time.sleep(1); foto("doppelt_markiert"); x = next((x for x in knoten() if re.fullmatch(r"\d+ löschen", x[0])), None)
         if not x: raise RuntimeError("nichts markiert")
         tippen(x[2]); time.sleep(1); foto("doppelt_frage"); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); tipp("So lassen", True, 2, muss=False); foto("doppelt_danach"); a = adb(f"ls {k} {o}")
-        gut = {"Original Bild": "\nherbst.jpg" in a, "Original Video": "\nlang.mp4" in a, "Kopie Bild weg": "herbst (1)" not in a, "Kopie Video weg": "lang-kopie" not in a, "kleine Fassung bleibt": "IMG-WA7.jpg" in a, "kleine Fassung gezeigt": klein}
-        if not all(gut.values()): raise RuntimeError(f"{x[0]}: {gut}")
+        gut = {"Original Bild": "\nfeuer1.jpg" in a, "Original Video": "\nlang.mp4" in a, "Kopie Bild weg": "feuer1 (1)" not in a, "Kopie Video weg": "lang-kopie" not in a, "kleine Fassung bleibt": "IMG-WA7.jpg" in a, "kleine Fassung gezeigt": klein}
+        if x[0] != "2 löschen" or not all(gut.values()): raise RuntimeError(f"{x[0]}: {gut}")
         return x[0]
     @schritt("Widget auf dem Startbildschirm")
     def _():
@@ -1017,7 +1017,7 @@ def main():
         n = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/hauptfilm.mp4").split()[0]); run("ffmpeg -y -loglevel error -ss 9.95 -i /tmp/hauptfilm.mp4 -frames:v 1 /tmp/hauptbild.png"); bild = float(run("convert /tmp/hauptbild.png -gravity center -crop 40x40+0+0 +repage -colorspace Gray -format '%[fx:mean]' info:"))
         w = dict(laenge=round(n, 2), davor=round(laut(.5, 3.5), 4), hz6=round(hz(5.9, 6.1)), hz10=round(hz(9.9, 10.1)), danach=round(hz(n - 3, n - 1)), fremd=round(anteil(4.5, 15, 3000), 3), hell10=round(bild, 2))
         if i != 2 or not 19 < n < 21 or w["davor"] > .003 or abs(w["hz6"] - 700) > 15 or abs(w["hz10"] - 900) > 15 or abs(w["danach"] - 5000) > 30 or w["fremd"] > .05 or abs(bild - 10 / 16) > .06: raise RuntimeError(f"Stück {i}: {w}")
-        tipp("Stück 2,"); time.sleep(1.2); runter("Hauptvideo, läuft genau"); tipp("Hauptvideo, läuft genau"); time.sleep(1.5); foto("haupt_getrennt"); braucht("Cuts"); runter("Ton"); tipp("Ton", True); time.sleep(1); tipp("Kein Hauptvideo mehr"); time.sleep(1.5); foto("haupt_aus"); tipp("Musik", True); time.sleep(1); braucht("Hauptvideo festlegen")
+        videos_waehlen(3); tipp("Stück 2,"); time.sleep(1.2); runter("Ton"); tipp("Ton", True); time.sleep(1); tipp("Zum Hauptvideo machen"); time.sleep(8); tipp("Stück 2,"); time.sleep(1.2); runter("Hauptvideo, läuft genau"); tipp("Hauptvideo, läuft genau"); time.sleep(1.5); foto("haupt_getrennt"); braucht("Cuts"); runter("Ton"); tipp("Ton", True); time.sleep(1); tipp("Kein Hauptvideo mehr"); time.sleep(1.5); foto("haupt_aus"); tipp("Musik", True); time.sleep(1); braucht("Hauptvideo festlegen")
         return str(w)
     @schritt("Datenbank der Vorfassung wird übernommen")
     def _():
@@ -1155,7 +1155,7 @@ def main():
         tipp("Mehrere Lieder"); time.sleep(1); braucht("Lieder im Film")
         for n in ("Reihezwei", "Reihedrei"): tipp("Noch ein Lied dazu"); time.sleep(1.5); lied_an(n); time.sleep(1.2)
         foto("lieder_blatt"); braucht("3. Reihedrei"); run("adb logcat -c"); tipp("3 Lieder nehmen"); gemeldet("3 Lieder sind verbunden", 200); braucht("Beginnt sofort", 60); braucht("3 Lieder"); foto("lieder_auto3"); tipp("Los", True); braucht("Andere Version", 400); foto("lieder_fertig"); t = run("adb logcat -d -s piks:I", 30)
-        teile = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) bis ([\d.]+)", re.search(r"Liedreihe: (.*)", t).group(1))]; time.sleep(12); film_holen("/tmp/reihe.mp4"); a, o, _ = schnitte("/tmp/reihe.mp4")
+        teile = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) bis ([\d.]+)", re.search(r"Liedreihe: (.*)", t).group(1))]; time.sleep(12); film_holen("/tmp/reihe.mp4", 1200); a, o, _ = schnitte("/tmp/reihe.mp4")
         # Jeder Schnitt liegt auf einer Bassdrum, die im Film wirklich zu hören ist, auch im zweiten und dritten Lied
         da_ = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/reihe.mp4").split()[0]); neben = [round(1000 * min(abs(x - r) for r in o)) for x in a]
         if da_ < 60: raise RuntimeError(f"Film reicht nicht über alle Lieder: {da_}")
