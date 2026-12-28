@@ -94,5 +94,7 @@ void main() { vec3 p = vec3(gl_FragCoord.xy - 0.5, 1.0), c = vec3(0.0);
         try { marke.writeText(Updater.version); val (n, wort) = FilmBau.glProbe(); name = n; geht = wort.isEmpty(); grund = wort; protokoll("Effekte auf der Karte: $n, ${wort.ifEmpty { "geht" }}") } catch (e: Throwable) { grund = "Diese Grafikkarte kann die Effekte nicht rechnen."; protokoll("Effekte auf der Karte", e) } finally { marke.delete() }
         return geht }
     fun aus(e: Throwable) { protokoll("Effekte auf der Karte ausgefallen", e); synchronized(this) { geht = false; grund = "Die Karte ist beim Malen ausgestiegen. Bis zum Neustart malt der Prozessor." } }
+    /** Für den Bauplatz: Die nachgebaute Karte muss geladen sein, bevor Javas Schrift die von Windows holt */
+    internal fun vorladen() { runCatching { lib("opengl32") } }
     internal fun neu() = synchronized(this) { geprueft = false; geht = false; grund = ""; name = "" }
 }
