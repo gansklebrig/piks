@@ -47,7 +47,10 @@ class Spur(val fps: Double, val hdr: String, val matrix: String, val codec: Stri
 }
 
 /** Bildrechnung auf allen Kernen. Die zweite Stufe rechnet dasselbe wie `NACH_PUNKT` am Handy: verschieben, vergrößern, drehen, verwischen, am Rand gespiegelt. */
-private class Maler(val w: Int, val h: Int) {
+private class Maler(val w: Int, val h: Int, /** Effekte darf die Grafikkarte malen */ mitKarte: Boolean = false) : AutoCloseable {
+    private var karte: Gl.Flaeche? = null; private var fragen = mitKarte
+    override fun close() { karte?.close(); karte = null; fragen = false }
+    internal constructor(w: Int, h: Int, k: Gl.Flaeche) : this(w, h) { karte = k }
     private val teile = min(h, 32)
     /** [q] (Größe [qb]×[qh]) um die Filmmitte gelegt, Faktor [z], verschoben um [vx]/[vy] Bildpunkte; außerhalb bleibt [ziel], wie es ist */
     fun legen(ziel: IntArray, q: IntArray, qb: Int, qh: Int, z: Double, vx: Double, vy: Double) {
@@ -76,6 +79,8 @@ private class Maler(val w: Int, val h: Int) {
         for (i in 0 until n) for (f in 0 until lagen) { val r = if (n == 1) 0.0 else (i + .5) / n; val z = l.zoom - l.wZoom * r; val wi = l.winkel - l.wWinkel * r; val x = l.x - l.wX * r + (if (lagen == 3) (1 - f) * farbe else 0.0); val y = l.y - l.wY * r; val c = cos(wi) / z; val si = sin(wi) / z; val o = (i * lagen + f) * 6
             a[o] = c * 65536; a[o + 1] = si / seite * w / h * 65536; a[o + 2] = ((((.5 / w - .5 - x) * seite * c - (.5 - .5 / h - y) * si) / seite + .5) * w - .5) * 65536
             a[o + 3] = -si * seite * h / w * 65536; a[o + 4] = c * 65536; a[o + 5] = ((.5 - ((.5 / w - .5 - x) * seite * si + (.5 - .5 / h - y) * c)) * h - .5) * 65536 }
+        if (fragen) { fragen = false; karte = Gl.fuer(w, h) }
+        karte?.let { k -> try { k.malen(ziel, s, if (ueber) alt else null, a, n, lagen, deck0(l), l.glut, licht, hl); return } catch (e: Throwable) { Gl.aus(e); k.close(); karte = null } }
         val glut = l.glut; val deck = l.deck; val mw = (w - 1) shl 16; val mh = (h - 1) shl 16; val einfach = !ueber && licht <= 0; val mal = (hl * 65536 / n).toInt()
         viele(teile) { t -> val rot = IntArray(w); val gr = IntArray(w); val bl = IntArray(w)
             for (py in h * t / teile until h * (t + 1) / teile) {
@@ -100,6 +105,7 @@ private class Maler(val w: Int, val h: Int) {
                     if (m > 0) { fr += (1f - fr) * m; fg += (.985f - fg) * m; fb += (.95f - fb) * m }
                     ziel[z0 + px] = (min(255, (fr * hm + .5f).toInt()) shl 16) or (min(255, (fg * hm + .5f).toInt()) shl 8) or min(255, (fb * hm + .5f).toInt()) } } } }
     }
+    private fun deck0(l: Lage) = l.deck
     private fun zeile(s: IntArray, rot: IntArray, gr: IntArray, bl: IntArray, u0: Int, v0: Int, du: Int, dv: Int) { var u = u0 + 32768; var v = v0 + 32768; val w = w
         if (v0 + 32768 ushr 16 == (v0 + dv.toLong() * (w - 1) + 32768 ushr 16).toInt()) { val z = (v ushr 16) * w; for (px in 0 until w) { val c = s[z + (u ushr 16)]; rot[px] += c ushr 16 and 255; gr[px] += c ushr 8 and 255; bl[px] += c and 255; u += du } }
         else for (px in 0 until w) { val c = s[(v ushr 16) * w + (u ushr 16)]; rot[px] += c ushr 16 and 255; gr[px] += c ushr 8 and 255; bl[px] += c and 255; u += du; v += dv } }
@@ -198,6 +204,18 @@ object FilmBau {
         override fun close() = q.close()
     }
 
+    /** Malt die Karte dasselbe wie der Prozessor, und ist sie schneller? Name der Karte und, was dagegen spricht */
+    internal fun glProbe(): Pair<String, String> { val w = 1280; val h = 720; val r = java.util.Random(4); val s = IntArray(w * h); val alt = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) { val k = if ((x / 40 + y / 40) % 2 == 0) 40 else 200; s[y * w + x] = ((x * 255 / w) shl 16) or ((y * 255 / h) shl 8) or k; alt[y * w + x] = ((255 - x * 255 / w) shl 16) or (k shl 8) or (y * 255 / h) }
+        repeat(60) { val x = r.nextInt(w - 60); val y = r.nextInt(h - 60); val c = r.nextInt(0xFFFFFF); for (j in 0 until 50) for (i in 0 until 50) s[(y + j) * w + x + i] = c }
+        val f = Gl.Flaeche(w, h); val name = f.karte
+        if (System.getProperty("piks.gl") == null && listOf("GDI Generic", "llvmpipe", "softpipe", "SwiftShader", "Basic Render").any { name.contains(it, true) }) { f.close(); return name to "Dieser PC hat keine nutzbare Grafikkarte." }
+        Maler(w, h, f).use { k -> Maler(w, h).use { p -> val a = IntArray(w * h); val b = IntArray(w * h); var tk = 0L; var tp = 0L; var schlecht = 0.0; var viele = 0.0
+            fun lage(i: Int) = Lage(1 + .1 * (i % 3), .02 * (i % 4), -.015 * (i % 2), .03 * (i % 3 - 1)).also { l -> if (i % 2 == 1) { l.wX = .06; l.wZoom = .05 }; if (i % 4 == 2) l.farbe = .006; if (i % 5 == 3) l.weiss = .4; l.hell = 1 - .1 * (i % 3); if (i >= 6) { l.deck = .15 * (i - 5); l.glut = i % 2 == 0 } }
+            for (i in 0 until 12) { val t0 = System.nanoTime(); k.nach(a, s, alt, lage(i), 1.0); val t1 = System.nanoTime(); p.nach(b, s, alt, lage(i), 1.0); val t2 = System.nanoTime(); if (i > 1) { tk += t1 - t0; tp += t2 - t1 }
+                var d = 0L; var n = 0; for (j in a.indices) { val x = a[j]; val y = b[j]; val e = max(abs((x ushr 16 and 255) - (y ushr 16 and 255)), max(abs((x ushr 8 and 255) - (y ushr 8 and 255)), abs((x and 255) - (y and 255)))); d += e; if (e > 6) n++ }; schlecht = max(schlecht, d / a.size.toDouble()); viele = max(viele, n / a.size.toDouble()) }
+            protokoll("Effekte: Karte ${dez(tk / 1e7, 1)} ms, Prozessor ${dez(tp / 1e7, 1)} ms je Bild, Unterschied im Mittel ${dez(schlecht, 2)}, deutlich an ${dez(viele * 100, 2)} %")
+            return name to if (schlecht > 1.2 || viele > .02) "Die Karte malt die Effekte anders als der Prozessor." else if (tk > tp && System.getProperty("piks.gl") == null) "Der Prozessor malt die Effekte schneller." else "" } } }
     fun schrift(gr: Float): Font = grund.deriveFont(gr)
     private val grund: Font by lazy { runCatching { Font.createFont(Font.TRUETYPE_FONT, File(Orte.programm, "InstrumentSans.ttf")) }.getOrElse { Font(Font.SANS_SERIF, Font.BOLD, 12) } }
 
@@ -218,9 +236,9 @@ object FilmBau {
             Bildfelder.waehrend { while (true) try { val kod = karte ?: if (stumm) listOf("-c:v", "libx264", "-preset", "ultrafast", "-crf", if (genau) "10" else "20", "-g", "$fps") else if (h265) listOf("-c:v", "libx265", "-preset", "fast", "-crf", "23", "-tag:v", "hvc1", "-x265-params", "log-level=error" + if (viele > 1) ":pools=${Zugleich.kerne / viele}" else "") else listOf("-c:v", "libx264", "-preset", if (genau) "medium" else "ultrafast", "-crf", if (genau) "18" else "25", "-profile:v", "high")
                     val dicht = if (stumm) emptyList() else listOf("-g", if (genau) "${fps * 4}" else "15"); val fd = if (karte == null && viele > 1) listOf("-threads", "${maxOf(2, Zugleich.kerne / viele)}") else emptyList()
                     val t0 = System.nanoTime(); zusammen(p, g, rand, gewinn, ziel, wav.takeIf { mitTon }, w, h, fps, n, viele, kod + dicht + fd + listOf("-pix_fmt", if (karte != null) "nv12" else "yuv420p"), h265, halt) { x -> val s = (System.nanoTime() - t0) / 1e9; val noch = s / x * (1 - x); melde((if (genau) "Film wird gerechnet$wer" else "Vorschau wird gerechnet") + if (genau && !stumm && s > 8 && x > .02f && noch >= 5) ", noch etwa " + (if (noch < 90) "${(noch / 5).toInt() * 5 + 5} Sekunden" else "${Math.round(noch / 60)} Minuten") else "", x) }
-                    if (genau && !stumm) { val s = (System.nanoTime() - t0) / 1e9; protokoll("${w}x$h, $n Bilder in ${dez(s, 1)} s, ${if (karte != null) "Grafikkarte" else "Prozessor"}${if (liest) ", gelesen auf der Karte" else ""}, $viele zugleich"); if (n > 90) Merk.setze("rechnung", "Letzter Film: $w × $h, ${dez(n / s, 0)} Bilder je Sekunde, verpackt ${if (karte != null) "von der Grafikkarte" else "vom Prozessor"}, eingelesen ${if (liest) "von der Grafikkarte" else "vom Prozessor"}, $viele ${if (viele == 1) "Abschnitt" else "Abschnitte"} zugleich, ${Zugleich.kerne} Kerne.") }; break
+                    if (genau && !stumm) { val s = (System.nanoTime() - t0) / 1e9; protokoll("${w}x$h, $n Bilder in ${dez(s, 1)} s, ${if (karte != null) "Grafikkarte" else "Prozessor"}${if (liest) ", gelesen auf der Karte" else ""}, $viele zugleich"); if (n > 90) Merk.setze("rechnung", "Letzter Film: $w × $h, ${dez(n / s, 0)} Bilder je Sekunde, verpackt ${if (karte != null) "von der Grafikkarte" else "vom Prozessor"}, Effekte ${if (Gl.bereit()) "von der Grafikkarte" else "vom Prozessor"}, eingelesen ${if (liest) "von der Grafikkarte" else "vom Prozessor"}, $viele ${if (viele == 1) "Abschnitt" else "Abschnitte"} zugleich, ${Zugleich.kerne} Kerne.") }; break
                 } catch (e: OutOfMemoryError) { protokoll("Speicher knapp bei $viele zugleich", e); if (viele == 1) throw Grund("Für diese Größe reicht der Arbeitsspeicher nicht. Nimm eine Stufe kleiner."); viele = 1
-                } catch (e: Kodierfehler) { protokoll("Kodieren, ${if (karte != null) "Grafikkarte" else "Prozessor"}, $viele zugleich", e); if (karte != null) { Karte.weg(w, h, h265); karte = null; viele = Zugleich.zahl(w, h, quelle, false, liest) } else if (viele > 1) viele = 1 else throw if (Orte.temp.usableSpace < 300L shl 20 || (ziel.absoluteFile.parentFile?.usableSpace ?: 0) < 300L shl 20) Grund("Der Film ließ sich nicht schreiben. Auf der Festplatte ist kein Platz mehr.") else e } }
+                } catch (e: Kodierfehler) { protokoll("Kodieren, ${if (karte != null) "Grafikkarte" else "Prozessor"}, $viele zugleich", e); if (karte != null && viele > Karte.SICHER) viele = Karte.SICHER else if (karte != null) { Karte.weg(w, h, h265); karte = null; viele = Zugleich.zahl(w, h, quelle, false, liest) } else if (viele > 1) viele = 1 else throw if (Orte.temp.usableSpace < 300L shl 20 || (ziel.absoluteFile.parentFile?.usableSpace ?: 0) < 300L shl 20) Grund("Der Film ließ sich nicht schreiben. Auf der Festplatte ist kein Platz mehr.") else e } }
         } finally { ende = true; tonFaden.join(5000); wav.delete() }
     }
     private class Kodierfehler(t: String, e: Throwable? = null) : IllegalStateException(t, e)
@@ -253,7 +271,7 @@ object FilmBau {
 
     /** Rechnet die Bilder [von] bis vor [bis] in eine eigene Datei ohne Ton */
     private fun abschnitt(p: Plan, g: LongArray, rand: List<Rand>, farben: (String) -> IntArray?, ziel: File, von: Long, bis: Long, w: Int, h: Int, fps: Int, kod: List<String>, faeden: Int, ab: () -> Boolean, eins: () -> Unit) {
-        val log = File.createTempFile("ffm", ".txt", Orte.temp); var en: Process? = null; val offen = HashMap<Int, Quelle>(); val randOffen = HashMap<Rand, RandBild>(); var ende = false; var schreiber: Thread? = null; val eigene = ArrayList<IntArray>(); fun feld() = Bildfelder.hole(w * h).also { eigene += it }
+        val log = File.createTempFile("ffm", ".txt", Orte.temp); var en: Process? = null; val offen = HashMap<Int, Quelle>(); val randOffen = HashMap<Rand, RandBild>(); var ende = false; var maler: Maler? = null; var schreiber: Thread? = null; val eigene = ArrayList<IntArray>(); fun feld() = Bildfelder.hole(w * h).also { eigene += it }
         try {
             val rohr = Rohr.auf(log) { u -> listOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${w}x$h", "-r", "$fps", "-i", u, "-map", "0:v", "-vf", Karte.FARBEN) + kod + listOf("-video_track_timescale", "${fps * 512}", ziel.path) }; en = rohr.p
             // Schreiben läuft neben dem Malen her
@@ -263,7 +281,7 @@ object FilmBau {
             fun abgeben(z: IntArray) { while (!fertig.offer(z, 100, TimeUnit.MILLISECONDS)) { schreibFehler?.let { throw kaputt(it) }; if (ab()) throw InterruptedException("abgebrochen") } }
             fun quelle(i: Int): Quelle { return offen.getOrPut(i) { Quelle(p, i, g, w, h, fps, faeden) } }
 
-            val m = Maler(w, h); var i = -1; var szene = feld(); var alt: IntArray? = null; var frei: IntArray? = null; var hinter: IntArray? = null; var randAb = 0; var wi: Wirkung.Stueck? = null; val l1 = Lage(); val l2 = Lage(); var tab: IntArray? = null
+            val m = Maler(w, h, true); maler = m; var i = -1; var szene = feld(); var alt: IntArray? = null; var frei: IntArray? = null; var hinter: IntArray? = null; var randAb = 0; var wi: Wirkung.Stueck? = null; val l1 = Lage(); val l2 = Lage(); var tab: IntArray? = null
             // Beginnt der Abschnitt mit einer Überblendung, braucht er das letzte Bild des vorigen Stücks
             var start = 0; while (start + 1 < p.l.size && von * 1_000_000 / fps + 1 >= g[start + 1]) start++; val vor = von > 0 && blendet(p, start); val letztes = if (bis * 1_000_000 / fps + 1 >= g.last()) p.l.size - 1 else { var k = start; while (k + 1 < p.l.size && (bis - 1) * 1_000_000 / fps + 1 >= g[k + 1]) k++; k }
             for (f in (if (vor) von - 1 else von) until bis) {
@@ -288,7 +306,7 @@ object FilmBau {
             abgeben(IntArray(0)); while (!en.waitFor(100, TimeUnit.MILLISECONDS)) { schreibFehler?.let { throw kaputt(it) }; if (ab()) throw InterruptedException("abgebrochen") }
             if (en.exitValue() != 0) throw Kodierfehler("Kodieren: " + log.readText().take(800))
         } catch (e: java.io.IOException) { throw Kodierfehler("Kodieren: " + log.readText().take(800), e) }
-        finally { ende = true; offen.values.forEach { it.close() }; randOffen.values.forEach { it.close() }; en?.let { if (it.isAlive) it.destroyForcibly().waitFor(5, TimeUnit.SECONDS) }; schreiber?.join(3000); if (schreiber?.isAlive != true) eigene.forEach { Bildfelder.gib(it) }; log.delete() }
+        finally { ende = true; maler?.close(); offen.values.forEach { it.close() }; randOffen.values.forEach { it.close() }; en?.let { if (it.isAlive) it.destroyForcibly().waitFor(5, TimeUnit.SECONDS) }; schreiber?.join(3000); if (schreiber?.isAlive != true) eigene.forEach { Bildfelder.gib(it) }; log.delete() }
     }
     private fun text(z: IntArray, k: Stueck, w: Int, h: Int, t: Double, lang: Double, hell: Double) {
         val a = (min(1.0, min(t / .3, (lang - t) / .3)).coerceIn(0.0, 1.0) * hell).toFloat(); if (a <= 0) return

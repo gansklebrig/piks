@@ -17,7 +17,7 @@ object Karte {
     /** Zweiter Versuch ohne Wünsche ans Profil steckt im Rückfall auf den Prozessor; hier wird nur die Datenrate eingesetzt */
     private fun mass(l: List<String>, w: Int, h: Int, klein: Boolean) = l.map { if (it == "RATE") "${w.toLong() * h * (if (klein) 4 else 7)}" else it }
     private class Fund(val art: Art?, val grund: String); private val funde = ConcurrentHashMap<String, Fund>()
-    /** mehr gleichzeitige Filme erlauben ältere Treiber nicht */ const val ZUGLEICH = 3
+    /** so viele Filme nimmt eine heutige Karte zugleich an; ältere Treiber nur [SICHER], dann geht es damit weiter */ const val ZUGLEICH = 6; const val SICHER = 3
     val an: Boolean get() = Merk.hole<Map<String, Any?>>("einst", emptyMap())["karte"] != false
     fun fuer(w: Int, h: Int, klein: Boolean): List<String>? = if (!an) null else finde(w, h, klein).art?.let { mass(if (klein) it.h265 else it.h264, w, h, klein) }
     @Synchronized private fun finde(w: Int, h: Int, klein: Boolean): Fund = funde.getOrPut("$w/$h/$klein") { var alt = ""
@@ -29,7 +29,7 @@ object Karte {
         Fund(null, alt.ifEmpty { "Keine passende Grafikkarte gefunden. Der Prozessor rechnet." }) }
     /** Mitten im Film ausgefallen: in dieser Größe bis zum Neustart nicht mehr */
     fun weg(w: Int, h: Int, klein: Boolean) { funde["$w/$h/$klein"] = Fund(null, "Die Grafikkarte ist beim Rechnen ausgestiegen. Bis zum Neustart rechnet der Prozessor.") }
-    fun stand(): Map<String, Any?> = if (!an) mapOf("name" to "", "grund" to "") else finde(1920, 1080, false).let { mapOf("name" to (it.art?.name ?: ""), "grund" to it.grund, "lesen" to Leser.stand(), "letzter" to Merk.hole("rechnung", "")) }
+    fun stand(): Map<String, Any?> = if (!an) mapOf("name" to "", "grund" to "") else finde(1920, 1080, false).let { mapOf("name" to (it.art?.name ?: ""), "grund" to it.grund, "lesen" to Leser.stand(), "malen" to (if (Gl.bereit()) Gl.name.substringBefore('/') else ""), "letzter" to Merk.hole("rechnung", "")) }
     const val FARBEN = "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
 }
 
@@ -72,7 +72,7 @@ object Zugleich {
     fun zahl(w: Int, h: Int, quelle: Long, karte: Boolean, /** die Karte liest auch: Dann liegen die großen Bilder dort und nicht im Arbeitsspeicher */ liest: Boolean = false): Int { System.getProperty("piks.zugleich")?.toIntOrNull()?.let { return it }
         val os = java.lang.management.ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean; val ganz = os?.totalMemorySize ?: (8L shl 30); val frei = os?.freeMemorySize ?: (2L shl 30)
         val eigen = w.toLong() * h * 4 * 22; val je = eigen + quelle * 3 / 2 * 3 * (if (liest) 3 else faeden(1) + 6) + (if (karte) 300L shl 20 else (300L shl 20) + w.toLong() * h * 3 / 2 * 60)
-        return minOf(if (liest) kerne / 3L else kerne / 4L, minOf(ganz / 4, frei / 2) / je, Runtime.getRuntime().maxMemory() * 3 / 5 / eigen, if (karte) Karte.ZUGLEICH.toLong() else 6L).toInt().coerceAtLeast(1) }
+        return minOf(if (liest) kerne / 3L else kerne / 4L, minOf(ganz / 2, frei * 3 / 5, 22L shl 30) / je, Runtime.getRuntime().maxMemory() * 3 / 5 / eigen, if (karte) Karte.ZUGLEICH.toLong() else 6L).toInt().coerceAtLeast(1) }
     /** Fäden je lesendem ffmpeg: ohne Grenze nähme es so viele wie Kerne, und jeder hält eigene Bilder im Speicher */
     fun faeden(zugleich: Int) = (kerne / zugleich / 2).coerceIn(2, 6)
 }
