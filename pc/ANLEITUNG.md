@@ -12,6 +12,7 @@ Links steht die Leiste mit allen Bereichen. Die Taste **?** zeigt überall alle 
 - Eine **Wolke** heißt: Die Datei liegt nur in OneDrive. Piks lädt sie erst herunter, wenn du zustimmst.
 - **Alben** sammeln Bilder, ohne sie zu bewegen.
 - **Ordner und Alben** haben oben eine Suche und die Reihenfolge Neueste, Name oder Anzahl. Ordner mit Musik, in denen nur Plattenhüllen liegen, stehen unten für sich und lassen sich aufklappen.
+- **Titelbild wählen:** Bei einem Ordner oder Album auf die drei Punkte, dann „Titelbild wählen“. Das geht auch bei Ordnern im Tresor. „Titelbild wieder automatisch“ nimmt es zurück.
 - **Ordner oder Alben aus der Galerie nehmen**, etwa Bildschirmfotos: unter „Ordner“ oder „Alben“ auf die drei Punkte, dann „Nicht in der Galerie zeigen“. Die Bilder bleiben dann für sich, wie im Tresor, nur ohne Passwort: Zu finden sind sie ausschließlich in diesem Ordner oder Album, nicht in Galerie, Suche, Personen, Dingen, Videos oder Favoriten. Ist es ein Album, fehlen sie auch in ihrem Ordner. Alle auf einmal wählst du in der Galerie über das Zeichen neben der Suche oder mit der Taste **H**. Unterordner gehören immer dazu.
 - **Löschen** fragt nach und legt die Datei in den Papierkorb von Windows. Auf USB-Sticks und Netzlaufwerken gibt es keinen Papierkorb, dort löscht Piks nichts.
 
