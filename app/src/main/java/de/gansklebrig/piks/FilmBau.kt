@@ -335,7 +335,7 @@ object FilmTon {
     /** Mischt die [stimmen] und die Musik (Rohdateien mit bis zu [n] Abtastpaaren) und liefert die fertige AAC-Spur. */
     fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null, /** Lautstärke der Musik je Abschnitt, siehe [Clip.haupt] */ grund: Stimme? = null): Spur {
         // Ist das Handy voll ausgelastet, bleibt der Kodierer manchmal stehen. Mit einem frischen geht es weiter; die Rohdateien sind ja noch da.
-        for (v in 0..1) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: MediaCodec.CodecException) { android.util.Log.w("piks", "Tonkodierer", e) }
+        for (v in 0..2) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: MediaCodec.CodecException) { android.util.Log.w("piks", "Tonkodierer", e); Thread.sleep(1500L * (v + 1)) }
         return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund)
     }
     private class Steht : IllegalStateException("Ton: es geht nicht weiter")
@@ -631,7 +631,7 @@ object FilmBau {
             }
             for (k in plan.clips) {
                 if (abbruch()) throw InterruptedException("abgebrochen")
-                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; titelZ = if (k.titel?.takt == true) plan.schlaege(nr) else DoubleArray(0); titelN = -1; g.stueckAnfang(); g.titelLaden(k.titel, if (k.titel?.takt == true) 0 else -1); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
+                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; titelZ = if (k.titel?.takt == true) plan.schlaege(nr) else DoubleArray(0); titelN = -1; g.stueckAnfang(); g.titelLaden(k.titel, if (k.titel?.takt == true) 0 else -1); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
                 g.stueckEnde(gemalt); nr++
             }
             if (letzte < 0) throw Arbeit.Grund("Keines der Stücke ließ sich lesen.")
