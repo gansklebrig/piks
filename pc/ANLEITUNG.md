@@ -33,7 +33,11 @@ Links steht die Leiste mit allen Bereichen. Die Taste **?** zeigt überall alle 
 - Ausschalten und alles vergessen geht unter **Einstellungen**.
 
 ## Foto bearbeiten
-Taste E oder der Stift. Licht, Farbe, acht Einzelfarben, Filter und Zuschnitt. Doppelklick auf einen Regler stellt den Grundwert ein, das Mausrad verstellt fein. „Vorher“ gedrückt halten zeigt das Original. Gespeichert wird immer ein neues Foto daneben. **Look anwenden** gibt vielen Fotos auf einmal denselben Filter.
+Taste E oder der Stift. Licht, Farbe, acht Einzelfarben, Filter und Zuschnitt. Doppelklick auf einen Regler stellt den Grundwert ein, das Mausrad verstellt fein. „Vorher“ gedrückt halten zeigt das Original. **Zauberstab** gleicht Licht und Farben aus und rückt einen schiefen Horizont gerade.
+
+Unter **Zeichnen**: Stift, Text (schreiben, dann ins Bild klicken), **Verpixeln** von Hand oder alle Gesichter auf einmal, und **Entfernen**: Störendes übermalen, Piks füllt die Stelle aus der Umgebung. Prüf nach der Gesichtssuche immer selbst, ob eines fehlt.
+
+ Gespeichert wird immer ein neues Foto daneben. **Look anwenden** gibt vielen Fotos auf einmal denselben Filter.
 
 ## Film schneiden
 Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.

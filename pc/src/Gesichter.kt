@@ -29,11 +29,12 @@ class Blick {
             o += Fund(u(0), v(1), r[p + 2] / 256 * k, r[p + 3] / 256 * k, u(4), v(5), u(6), v(7), u(8), s) } }
     private fun gleich(a: Fund, b: Fund): Boolean { val w = min(a.x + a.b / 2, b.x + b.b / 2) - max(a.x - a.b / 2, b.x - b.b / 2); val h = min(a.y + a.h / 2, b.y + b.h / 2) - max(a.y - a.h / 2, b.y - b.h / 2); if (w <= 0 || h <= 0) return false; val s = w * h; return s / (a.b * a.h + b.b * b.h - s) > .3f || s / min(a.b * a.h, b.b * b.h) > .6f }
 
-    /** Gesichter, groß genug zum Wiedererkennen und nicht zu weit zur Seite gedreht */
-    fun gesichter(b: BufferedImage): List<Gesicht> { val o = ArrayList<Fund>(); val w = b.width.toFloat(); val h = b.height.toFloat(); val lang = max(w, h); suchen(b, (w - lang) / 2, (h - lang) / 2, lang, .6f, o)
+    /** Gesichter, groß genug zum Wiedererkennen und nicht zu weit zur Seite gedreht; [alle] = auch kleine und schräge, ohne Merkmale (fürs Verpixeln) */
+    fun gesichter(b: BufferedImage, alle: Boolean = false): List<Gesicht> { val o = ArrayList<Fund>(); val w = b.width.toFloat(); val h = b.height.toFloat(); val lang = max(w, h); suchen(b, (w - lang) / 2, (h - lang) / 2, lang, .6f, o)
         // Kleinere Gesichter sieht das Netz erst aus der Nähe
         if (lang >= 600) { val k = min(min(w, h), lang * .55f); val nx = max(1, ceil((w - k * .2f) / (k * .8f)).toInt()); val ny = max(1, ceil((h - k * .2f) / (k * .8f)).toInt()); if (nx * ny > 1) for (j in 0 until ny) for (i in 0 until nx) suchen(b, if (nx == 1) 0f else (w - k) * i / (nx - 1), if (ny == 1) 0f else (h - k) * j / (ny - 1), k, .75f, o) }
         val l = ArrayList<Fund>(); for (f in o.sortedByDescending { it.wert }) if (l.none { gleich(it, f) }) l += f
+        if (alle) return l.map { f -> Gesicht((f.x - f.b / 2) / w, (f.y - f.h / 2) / h, f.b / w, f.h / h, FloatArray(0)) }
         return l.mapNotNull { f -> val auge = hypot(f.lx - f.rx, f.ly - f.ry); if (f.b < max(44f, lang * .034f) || auge < f.b * .2f) return@mapNotNull null
             // Sitzt die Nase nicht mehr zwischen den Augen, ist das Gesicht zu weit gedreht
             val t = ((f.nx - f.rx) / (f.lx - f.rx).let { if (abs(it) < 1) 1f else it }); if (abs(f.ly - f.ry) < auge * .7f && (t < -.1f || t > 1.1f)) return@mapNotNull null

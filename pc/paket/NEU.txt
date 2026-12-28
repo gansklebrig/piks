@@ -1,26 +1,7 @@
-Filme aus dem Tresor, Hineinlegen ohne Passwort, mehrere Ordner zugleich
+Fotos: Zauberstab, Zeichnen, Verpixeln, Entfernen
 
-- In den Tresor legen geht jetzt ohne Passwort. Gefragt wirst du nur noch beim Öffnen. Einmal musst du ihn nach dem Update noch mit Passwort öffnen, ab dann gilt das.
-- Filme aus Aufnahmen im Tresor: dort Bilder auswählen oder bei einem Ordner auf die drei Punkte, dann „Film schneiden“ oder „Autoschnitt“. Der fertige Film und der Entwurf liegen verschlüsselt im Tresor, nichts davon kommt offen auf die Festplatte.
-- Titelbild für Ordner und Alben selbst wählen: über die drei Punkte, auch bei Ordnern im Tresor. Oder im Ordner ein Bild auswählen, „Mehr“, „Als Titelbild nehmen“.
-- Effekte und Übergänge malt jetzt die Grafikkarte, wenn sie dieselben Bilder liefert wie der Prozessor. Das prüft Piks einmal selbst.
-- Mit Grafikkarte rechnet Piks bis zu sechs Abschnitte eines Films zugleich und nutzt dafür mehr Arbeitsspeicher.
-- Mehrere Ordner oder Alben auf einmal: den Kreis oben links anklicken, dann alle zusammen in den Tresor legen, aus der Galerie nehmen oder zu einem Film machen.
-- „Was in der Galerie erscheint“: Ausgenommenes steht jetzt für sich und nicht mehr zwischen den anderen, auch beim Suchen. Ganze Ordner mit allen Unterordnern lassen sich mit einem Klick ausschalten.
-- Hauptvideo: Am Stück unter „Ton“ auf „Zum Hauptvideo machen“. Sein Ton läuft durch den ganzen Film, die anderen sind still, bis du sie einzeln einschaltest. Der Ton lässt sich an jedem Stück herausschneiden, später beginnen oder früher beenden und vom Bild trennen.
-- Die Grafikkarte verpackt fertige Filme und liest Videos ein, wenn das bei dir schneller geht. Piks probiert es beim ersten Film selbst aus. Beim Speichern steht dabei, ob sie mitrechnet.
-- Ist der Grafiktreiber zu alt, versucht Piks es zusätzlich über Windows.
-- Neu links: „Doppelte“ findet dieselben Bilder und Videos an mehreren Stellen. Eine bleibt immer, der Rest kommt in den Papierkorb.
-- Autoschnitt: Fotos kommen höchstens zweimal vor, solange genug Video da ist. Doppelte Aufnahmen nimmt er nur einmal.
-- Mehrere Lieder: Im Autoschnitt und unter „Musik“ hängst du bis zu acht Lieder aneinander. Piks verbindet sie im Takt und schneidet auf alle, auch bei Filmen aus einem ganzen Ordner.
-- Profile merken sich jetzt auch Übergänge und Effekte je Stück, den Takt und die Lautstärke der Stücke, nicht nur die Grundwerte.
-- Mehrere Filme und Collagen nacheinander speichern: Was dazukommt, stellt sich hinten an. Währenddessen kannst du das nächste Projekt schneiden, auch mit Autoschnitt.
-- Ganze Ordner und Alben lassen sich mit einem Klick in den Tresor legen und wieder an ihren alten Platz zurückholen, samt Unterordnern.
-- Im Tresor gibt es eigene Ordner: anlegen, umbenennen, Dateien hineinlegen.
-- Das Fenster war bei vielen Ordnern oben abgeschnitten. Jetzt bleiben Überschrift und „Fertig“ stehen, dazu gibt es eine Suche, und Ausgeblendetes steht ganz oben.
-- Holst du etwas aus dem Tresor in einen Ordner, der in OneDrive liegt, warnt Piks vorher: Windows würde es dort hochladen.
-- „Nicht in der Galerie zeigen“ wirkt jetzt überall: Diese Bilder sind nur noch in ihrem Album oder Ordner zu finden, nicht bei Personen, Dingen, Videos, Favoriten oder in der Suche.
-- Ordner mit Musik (dort liegen meist nur Plattenhüllen) stehen jetzt in einem eigenen Abschnitt, der zugeklappt ist.
-- Oben gibt es eine Suche und die Reihenfolge: Neueste, Name oder Anzahl. Das gilt auch für „Alben“.
-- Mehrere Bilder ausgewählt und aus Versehen daneben geklickt? Strg Z oder „Rückgängig“ holt die Auswahl zurück.
-- Autoschnitt: „Länge der Stücke“ schneidet viel seltener oder öfter, Stücke bis zwölfmal so lang.
+- Zauberstab: gleicht Licht und Farben mit einem Klick aus und rückt einen schiefen Horizont gerade.
+- Neuer Reiter „Zeichnen“ beim Bearbeiten: mit dem Stift malen, Text ins Bild setzen.
+- Verpixeln von Hand oder alle Gesichter auf einmal. Schau danach kurz, ob eines fehlt.
+- Entfernen: Störendes übermalen, Piks füllt die Stelle aus der Umgebung.
+- Alles bleibt beim Drehen und Zuschneiden an seinem Platz, und Strg Z nimmt es zurück. Gespeichert wird wie immer ein neues Foto.

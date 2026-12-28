@@ -14,18 +14,32 @@ fun px(b: BufferedImage): IntArray = (b.raster.dataBuffer as DataBufferInt).data
 fun viele(n: Int, tun: (Int) -> Unit) = IntStream.range(0, n).parallel().forEach(tun)
 
 /** Eine umkehrbare Bearbeitung, dieselben Werte wie am Handy */
-class Rezept(val dreh: Int = 0, val spiegel: Boolean = false, val winkel: Double = 0.0, val x: Double = 0.0, val y: Double = 0.0, val b: Double = 1.0, val h: Double = 1.0, val farbe: Farbe = Farbe()) {
+class Rezept(val dreh: Int = 0, val spiegel: Boolean = false, val winkel: Double = 0.0, val x: Double = 0.0, val y: Double = 0.0, val b: Double = 1.0, val h: Double = 1.0, val farbe: Farbe = Farbe(), val striche: List<Strich> = emptyList(), val worte: List<Wort> = emptyList(), val flecke: List<de.gansklebrig.piks.Fleck> = emptyList()) {
     companion object {
         fun farbe(j: J): Farbe { val f = Farbe(); fun rein(k: String, a: FloatArray) { j.a(k).forEachIndexed { i, v -> if (i < a.size) a[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(-50f, 50f) } }; rein("licht", f.licht); rein("ton", f.ton); rein("einzel", f.einzel); f.filter = j.i("filter").coerceIn(Farbe.FILTER.indices); return f }
-        fun lies(j: J) = Rezept(Math.floorMod(j.i("dreh"), 4), j.b("spiegel"), j.d("winkel").coerceIn(-45.0, 45.0), j.d("x").coerceIn(0.0, .98), j.d("y").coerceIn(0.0, .98), j.d("b", 1.0).coerceIn(.02, 1.0), j.d("h", 1.0).coerceIn(.02, 1.0), farbe(j.j("farbe")))
+        fun lies(j: J) = Rezept(Math.floorMod(j.i("dreh"), 4), j.b("spiegel"), j.d("winkel").coerceIn(-45.0, 45.0), j.d("x").coerceIn(0.0, .98), j.d("y").coerceIn(0.0, .98), j.d("b", 1.0).coerceIn(.02, 1.0), j.d("h", 1.0).coerceIn(.02, 1.0), farbe(j.j("farbe")),
+            j.a("striche").take(Strich.HOECHSTENS).mapNotNull { Strich.lies(J(it)) }, j.a("worte").take(50).mapNotNull { Wort.lies(J(it)) }, j.a("flecke").take(100).map { t -> runCatching { de.gansklebrig.piks.Fleck.lies(t as String) }.getOrElse { throw Grund("Eine entfernte Stelle ist nicht mehr lesbar.") } })
     }
+    /** Dieselbe Lage wie [form] als Rechnung: wohin ein Punkt des w×h großen Originals kommt */
+    fun lage(w: Int, h: Int, zuschneiden: Boolean = true): AffineTransform { val o = AffineTransform(); val bw = if (dreh % 2 == 0) w else h; val bh = if (dreh % 2 == 0) h else w
+        if (zuschneiden) { val (x0, y0) = ecke(bw, bh); o.translate(-x0.toDouble(), -y0.toDouble()) }
+        if (winkel != 0.0) { o.translate(bw / 2.0, bh / 2.0); o.rotate(Math.toRadians(winkel)); val k = weite(bw, bh); o.scale(k, k); o.translate(-bw / 2.0, -bh / 2.0) }
+        if (spiegel) o.concatenate(AffineTransform(-1.0, 0.0, 0.0, 1.0, bw.toDouble(), 0.0))
+        when (dreh) { 1 -> o.concatenate(AffineTransform(0.0, 1.0, -1.0, 0.0, h.toDouble(), 0.0)); 2 -> o.concatenate(AffineTransform(-1.0, 0.0, 0.0, -1.0, w.toDouble(), h.toDouble())); 3 -> o.concatenate(AffineTransform(0.0, -1.0, 1.0, 0.0, 0.0, w.toDouble())) }; return o }
+    /** Größe des fertigen Bilds */
+    fun masse(w: Int, h: Int, zuschneiden: Boolean = true): Pair<Int, Int> { val bw = if (dreh % 2 == 0) w else h; val bh = if (dreh % 2 == 0) h else w; if (!zuschneiden) return bw to bh; val (x0, y0) = ecke(bw, bh); return Math.round(b * bw).toInt().coerceIn(1, bw - x0) to Math.round(this.h * bh).toInt().coerceIn(1, bh - y0) }
+    private fun ecke(bw: Int, bh: Int) = Math.round(x * bw).toInt().coerceIn(0, bw - 1) to Math.round(y * bh).toInt().coerceIn(0, bh - 1)
+    private fun weite(w: Int, h: Int): Double { val r = Math.toRadians(winkel); val c = Math.abs(Math.cos(r)); val s = Math.abs(Math.sin(r)); return maxOf(c + s * h / w, c + s * w / h) }
     /** Lage: drehen, spiegeln, gerade richten. Der Zuschnitt gilt im fertig gedrehten Bild; [zuschneiden] = false zeigt das ganze Bild zum Einstellen. */
     fun form(q: BufferedImage, zuschneiden: Boolean = true): BufferedImage { var o = q; if (dreh != 0) o = Bilder.drehen(o, intArrayOf(1, 6, 3, 8)[dreh]); if (spiegel) o = Bilder.drehen(o, 2)
-        if (winkel != 0.0) { val w = o.width; val h = o.height; val r = Math.toRadians(winkel); val c = Math.abs(Math.cos(r)); val s = Math.abs(Math.sin(r)); val k = maxOf(c + s * h / w, c + s * w / h); val z = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); val g = z.createGraphics(); g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC); g.translate(w / 2.0, h / 2.0); g.rotate(r); g.scale(k, k); g.drawImage(o, AffineTransform.getTranslateInstance(-w / 2.0, -h / 2.0), null); g.dispose(); o = z }
+        if (winkel != 0.0) { val w = o.width; val h = o.height; val r = Math.toRadians(winkel); val k = weite(w, h); val z = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); val g = z.createGraphics(); g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC); g.translate(w / 2.0, h / 2.0); g.rotate(r); g.scale(k, k); g.drawImage(o, AffineTransform.getTranslateInstance(-w / 2.0, -h / 2.0), null); g.dispose(); o = z }
         if (zuschneiden && (x > 0 || y > 0 || b < 1 || h < 1)) { val x0 = Math.round(x * o.width).toInt().coerceIn(0, o.width - 1); val y0 = Math.round(y * o.height).toInt().coerceIn(0, o.height - 1); val bw = Math.round(b * o.width).toInt().coerceIn(1, o.width - x0); val bh = Math.round(h * o.height).toInt().coerceIn(1, o.height - y0); val z = BufferedImage(bw, bh, BufferedImage.TYPE_INT_RGB); val g = z.createGraphics(); g.drawImage(o, -x0, -y0, null); g.dispose(); o = z }
         return o }
     /** [voll] = lange Kante des unverkleinerten Bilds, damit Schärfe in der Vorschau so wirkt wie im Ergebnis */
-    fun malen(q: BufferedImage, voll: Int, zuschneiden: Boolean = true): BufferedImage { val o = form(q, zuschneiden); return farben(if (o === q) kopie(o) else o, farbe, voll) }
+    fun malen(q: BufferedImage, voll: Int, zuschneiden: Boolean = true): BufferedImage {
+        // Entferntes und Verpixeltes zuerst, damit nichts davon mehr durchscheint; Stift und Schrift ganz zuletzt
+        var a = q; if (flecke.isNotEmpty() || striche.any { it.art == 1 }) { a = kopie(q); for (f in flecke) Malen.fuellen(a, f); for (s in striche) if (s.art == 1) Malen.verpixeln(a, s) }
+        val o = form(a, zuschneiden); return farben(if (o === q) kopie(o) else o, farbe, voll).also { Malen.drauf(it, this, q.width, q.height, lage(q.width, q.height, zuschneiden)) } }
 }
 fun kopie(b: BufferedImage): BufferedImage { val z = BufferedImage(b.width, b.height, BufferedImage.TYPE_INT_RGB); System.arraycopy(px(b), 0, px(z), 0, b.width * b.height); return z }
 fun farben(o: BufferedImage, f: Farbe, voll: Int): BufferedImage { val p = px(o); val w = o.width; val h = o.height; val teile = minOf(h, 32)
@@ -39,7 +53,7 @@ fun farben(o: BufferedImage, f: Farbe, voll: Int): BufferedImage { val p = px(o)
 
 object Foto {
     private var gemerkt: Pair<String, BufferedImage>? = null
-    @Synchronized private fun klein(d: Ding, kante: Int): BufferedImage { val k = "${d.id}/${d.geaendert}/$kante"; gemerkt?.takeIf { it.first == k }?.let { return it.second }; return Bilder.lesen(d.datei, kante).also { gemerkt = k to it } }
+    @Synchronized fun klein(d: Ding, kante: Int): BufferedImage { val k = "${d.id}/${d.geaendert}/$kante"; gemerkt?.takeIf { it.first == k }?.let { return it.second }; return Bilder.lesen(d.datei, kante).also { gemerkt = k to it } }
     /** Bild mit Bearbeitung zum Ansehen; [ganz] = ohne Zuschnitt, damit man ihn einstellen kann */
     fun vorschau(d: Ding, r: Rezept, ganz: Boolean, kante: Int): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(r.malen(klein(d, kante), maxOf(d.breite, d.hoehe), !ganz), .9f, it) }.toByteArray()
     /** Kleines Bild mit einem Filter, für die Auswahl */

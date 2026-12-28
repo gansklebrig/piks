@@ -148,6 +148,10 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
 
             // ---------- Foto ----------
             "foto/vorschau" -> return Foto.vorschau(nah(ding(j)), Rezept.lies(j.j("rezept")), j.b("ganz"), j.i("kante", 1500).coerceIn(300, 2600))
+            "foto/strich" -> return Malen.strich(nah(ding(j)), Rezept.lies(j.j("rezept")), j.j("strich")).json()
+            "foto/weg" -> { val d = nah(ding(j)); val r = Rezept.lies(j.j("rezept")); return mapOf("fleck" to Malen.weg(Foto.klein(d, 1600), r, Malen.strich(d, r, j.j("strich"))).text) }
+            "foto/gesichter" -> return mapOf("striche" to Malen.gesichter(Foto.klein(nah(ding(j)), 1600)).map { it.json() })
+            "foto/zauber" -> { val r = Rezept.lies(j.j("rezept")); return Malen.zauber(r.form(Foto.klein(nah(ding(j)), 1600), false)) }
             "foto/filter" -> return Foto.filterBild(nah(ding(j)), j.i("filter").coerceIn(Farbe.FILTER.indices))
             "foto/sichern" -> { val d = nah(ding(j)); val n = Foto.sichern(d, Rezept.lies(j.j("rezept"))); return n.kurz() }
             "foto/viele" -> { val l = dinge(j).filter { it.art == BILD && !it.fern }; if (l.isEmpty()) throw Grund("Wähle Fotos aus."); val r = Rezept(farbe = Rezept.farbe(j.j("farbe"))); return arbeit("Farben auf Fotos anwenden") { m, ab -> val neu = ArrayList<String>(); l.forEachIndexed { i, d -> if (ab()) throw InterruptedException("abgebrochen"); m("Foto ${i + 1} von ${l.size}", i / l.size.toFloat()); neu += Foto.sichern(d, r).id }; Arbeit.neu = neu; if (neu.size == 1) "Ein neues Foto ist gespeichert." else "${neu.size} neue Fotos sind gespeichert." } }
