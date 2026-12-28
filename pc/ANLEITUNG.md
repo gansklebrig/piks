@@ -104,6 +104,18 @@ Im Betrachter im Menü **Guter Ton**, oder mehrere Videos auswählen und unter �
 ## Ein Video bearbeiten
 Im Betrachter eines Videos auf den Stift oder Taste **E**. Unter dem Bild liegt das ganze Video: Die goldenen Griffe kürzen, ein Klick zeigt eine andere Stelle. Rechts: **Video** (Tempo, Wackeln beruhigen, ein Bild als Foto speichern), Licht, Farben, Filter, Format, Malen und **Ton** (Lautstärke, ein Lied frei darunterlegen). **Ansehen** spielt 15 Sekunden mit allen Einstellungen. Gespeichert wird immer ein neues Video. Ändert sich nur der Ton, bleibt das Bild unverändert.
 
+## Musik
+- **Seite „Musik“:** alle Lieder zum Anhören, nach Ordnern geordnet. Dieselbe Liste erscheint, wenn du im Film ein Lied wählst.
+- **Reine Musikordner:** Einstellungen, „Musikordner hinzufügen“, oder bei einem Ordner auf „Nur Musik“ stellen. Piks nimmt daraus nur die Lieder. Plattenhüllen und andere Bilder erscheinen nirgends mehr, die Dateien bleiben unverändert. Geht auch über die drei Punkte an einem Ordner.
+- **Bandcamp:** unter „Musik“ einmal bei Bandcamp anmelden, in dem Fenster, das dafür aufgeht. Dann stehen deine Käufe da. Was du antippst, holt Piks auf den PC. Dafür braucht es Edge oder Chrome. Fragt Bandcamp, ob du ein Mensch bist, zeigt Piks das Fenster noch einmal.
+- **Teilen:** das Zeichen rechts am Lied. Bei Bandcamp geht der Link zur Seite hinaus, bei eigenen Liedern die Datei: über das Teilen-Fenster von Windows (bis 50 MB) oder mit „Datei kopieren“ und Strg V in WhatsApp, Telegram oder einer Mail.
+
+## Titelbilder
+Bei einem Ordner oder Album die drei Punkte, „Titelbild wählen“: aus dem Ordner selbst, aus allen Bildern und Videos oder irgendeine Datei auf dem PC, auch die Hülle eines Lieds.
+
+## Zurück mit der Maus
+Die seitlichen Maustasten gehen eine Seite zurück und wieder vor. Ist etwas offen, schließt „zurück“ zuerst das. Dasselbe machen Alt mit ← und →. Im Betrachter schaltet **F** den ganzen Bildschirm an und aus, **H** macht zum Favoriten.
+
 ## Fotocollage
 Zwei bis neun Bilder auswählen, „Mehr“, **Fotocollage**. Zwei Bilder nacheinander anklicken tauscht sie, ziehen verschiebt den Ausschnitt, das Mausrad vergrößert ihn.
 

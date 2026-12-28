@@ -49,7 +49,7 @@ cp "$B/ff/$FF/bin/"{ffmpeg.exe,ffprobe.exe,*.dll} "$A/ffmpeg/"; cp "$B/ff/$FF/LI
 sed -e "s/@FASSUNG@/$FF/" -e "s/@TAG@/$FF_TAG/" $P/LIZENZEN.txt > "$A/lizenzen/LIESMICH.txt"
 cp "$B/kotlin-$KOTLIN/kotlinc/license/LICENSE.txt" "$A/lizenzen/Kotlin-Apache.txt" 2>/dev/null || cp "$B/kotlin-$KOTLIN/kotlinc/license/LICENSE" "$A/lizenzen/Kotlin-Apache.txt"
 rm -rf "$B/laufzeit"
-jlink --add-modules java.base,java.desktop,java.management,jdk.management,jdk.httpserver,jdk.crypto.ec,jdk.localedata,jdk.unsupported --include-locales=de,en \
+jlink --add-modules java.base,java.desktop,java.net.http,java.management,jdk.management,jdk.httpserver,jdk.crypto.ec,jdk.localedata,jdk.unsupported --include-locales=de,en \
   --strip-debug --strip-native-commands --no-header-files --no-man-pages --compress zip-6 --output "$B/laufzeit"
 [ "$WAS" = ordner ] && { du -sh "$A" "$B/laufzeit"; exit 0; }
 

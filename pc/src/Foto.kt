@@ -73,3 +73,13 @@ object Foto {
         z.setLastModified(d.geaendert); return Bestand.dazu(z)
     }
 }
+
+/** Titelbilder von irgendwoher: Piks behält eine eigene kleine Kopie, damit sie bleiben, auch wenn die Datei verschwindet. Kennung `t:<Zufall>` */
+object Titelbilder {
+    private val ordner = File(Orte.daten, "titelbilder").apply { mkdirs() }
+    fun datei(id: String): File { if (!Regex("t:[0-9a-f]{16}").matches(id)) throw Grund("Dieses Titelbild gibt es nicht."); return File(ordner, id.substring(2) + ".jpg").also { if (!it.isFile) throw Grund("Dieses Titelbild gibt es nicht mehr.") } }
+    /** Bild, Video (ein Bild daraus) oder Lied (seine Plattenhülle) */
+    fun neu(f: File): String { val b = try { when (Bestand.art(f)) { BILD -> Bilder.lesen(f, 1200); VIDEO -> Bilder.ausQuelle(f.path, 1000, 1200); else -> Bilder.ausQuelle(f.path, 0, 1200) } } catch (e: Exception) { try { if (Bestand.art(f) == VIDEO) Bilder.ausQuelle(f.path, 0, 1200) else throw e } catch (e: Exception) { throw Grund(if (Bestand.art(f) == AUDIO) "In diesem Lied steckt keine Plattenhülle." else "Aus „${f.name}“ lässt sich kein Bild lesen.") } }
+        val id = de.gansklebrig.piks.Safe.zufall(8).joinToString("") { "%02x".format(it) }; File(ordner, "$id.jpg").outputStream().use { Bilder.jpeg(b, .9f, it) }; return "t:$id" }
+    fun weg(id: String) { runCatching { datei(id).delete() } }
+}

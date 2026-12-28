@@ -1,8 +1,8 @@
-Videos bearbeiten, Feuer-Look, Fotocollage
+Musikordner, Bandcamp, Teilen, Titelbilder
 
-- Einzelne Videos bearbeiten (Stift oder Taste E): kürzen, Tempo, Wackeln beruhigen, Licht und Farben, Zuschnitt, Text, Musik darunterlegen, ein Bild als Foto speichern. Geht auch im Tresor.
-- Feuer-Look für Filme: Flammen leuchten, der Hintergrund wird schwarz, auf Wunsch mit Lichtspuren. Im Film unter „Farben“.
-- Fotocollage aus zwei bis neun Bildern, mit Goldrahmen oder Passepartout.
-- Lange Stücke im Film in Schnipsel zerlegen: Rechtsklick auf das Stück.
-- Eigene Looks merken und auf andere Fotos und Videos anwenden.
-- „Heute vor … Jahren“ über der Galerie, wenn es Bilder von diesem Tag gibt.
+- Reine Musikordner: Piks nimmt daraus nur die Lieder, Plattenhüllen erscheinen nicht mehr in der Galerie. Einstellungen, „Ordner“, dort „Nur Musik“ oder „Musikordner hinzufügen“.
+- Neue Seite „Musik“ mit deiner Bandcamp-Sammlung: einmal anmelden, dann jedes gekaufte Lied für deine Filme holen.
+- Lieder teilen: bei Bandcamp den Link, eigene Lieder als Datei für WhatsApp und Co.
+- Titelbild für Ordner und Alben: aus dem Ordner, aus allen Bildern oder jede Datei auf dem PC.
+- Seitliche Maustasten gehen eine Seite zurück und vor.
+- Taste F schaltet beim Ansehen den ganzen Bildschirm an und aus. Favorit ist dort jetzt H.

@@ -47,14 +47,15 @@ object Bestand {
     fun fern(f: File): Boolean = windows && runCatching { ((Files.getAttribute(f.toPath(), "dos:attributes") as Int) and (0x400000 or 0x40000 or 0x1000)) != 0 }.getOrDefault(f.path.contains("OneDrive", true))
     fun laden() { val m = LinkedHashMap<String, Ding>(); runCatching { if (ablage.exists()) ablage.forEachLine { z -> val s = z.split('\t'); if (s.size == 10) { val f = File(s[1]); m[s[0]] = Ding(s[0], s[2].toInt(), f, s[3].toLong(), s[4].toLong(), s[5].toLong(), s[6].toInt(), s[7].toInt(), s[8].toLong(), s[9] == "1") } } }.onFailure { protokoll("Bestand", it) }; nach = m; fassung++ }
     @Synchronized private fun sichern() = ablage.sicherSchreiben(nach.values.joinToString("") { d -> listOf(d.id, d.datei.path, d.art, d.groesse, d.geaendert, d.datum, d.breite, d.hoehe, d.dauer, if (d.fern) 1 else 0).joinToString("\t", postfix = "\n") })
-    fun lesen(ordner: List<File>, fertig: () -> Unit = {}) { synchronized(this) { if (laeuft) return; laeuft = true }
+    private var noch: Pair<List<File>, () -> Unit>? = null
+    fun lesen(ordner: List<File>, fertig: () -> Unit = {}) { synchronized(this) { if (laeuft) { noch = ordner to fertig; return }; laeuft = true }; val nurTon = Merk.nurMusik()
         Thread({ try { stand = "Ordner werden gelesen"; val funde = LinkedHashMap<String, File>()
-            for (o in ordner) if (o.isDirectory) runCatching { o.walkTopDown().onEnter { !it.name.startsWith(".") && it.name != "\$RECYCLE.BIN" && !it.name.equals("Tresor", true) }.onFail { _, _ -> }.forEach { f -> if (f.isFile && !f.name.startsWith(".") && art(f) >= 0) funde.putIfAbsent(kennung(f), f) } }
+            for (o in ordner) if (o.isDirectory) runCatching { o.walkTopDown().onEnter { !it.name.startsWith(".") && it.name != "\$RECYCLE.BIN" && !it.name.equals("Tresor", true) }.onFail { _, _ -> }.forEach { f -> if (f.isFile && !f.name.startsWith(".") && art(f).let { it == AUDIO || it >= 0 && !nurTon(f.path) }) funde.putIfAbsent(kennung(f), f) } }
             // Ist ein Ordner gerade nicht da (USB-Platte), bleiben seine Einträge gemerkt, aber unsichtbar
             val alt = nach; val neu = ConcurrentHashMap<String, Ding>(); val n = AtomicInteger(); val pool = Executors.newFixedThreadPool(maxOf(2, Runtime.getRuntime().availableProcessors() - 1))
             for ((id, f) in funde) pool.execute { runCatching { val g = f.length(); val z = f.lastModified(); val w = fern(f); val a = alt[id]; neu[id] = if (a != null && a.groesse == g && a.geaendert == z && a.fern == w) a else eins(id, f, g, z, w) }.onFailure { protokoll("Lesen ${f.path}", it) }; val k = n.incrementAndGet(); if (k % 25 == 0) stand = "$k von ${funde.size} Dateien"; if (k % 1500 == 0) { nach = LinkedHashMap(alt.filterKeys { it in funde } + neu); fassung++ } }
             pool.shutdown(); pool.awaitTermination(12, java.util.concurrent.TimeUnit.HOURS); nach = LinkedHashMap(neu); fassung++; sichern(); stand = ""
-        } catch (e: Throwable) { protokoll("Bestand lesen", e); stand = "Die Ordner ließen sich nicht ganz lesen." } finally { laeuft = false; fertig() } }, "bestand").start() }
+        } catch (e: Throwable) { protokoll("Bestand lesen", e); stand = "Die Ordner ließen sich nicht ganz lesen." } finally { val w = synchronized(this) { laeuft = false; noch.also { noch = null } }; fertig(); w?.let { lesen(it.first, it.second) } } }, "bestand").start() }
     fun dazu(f: File): Ding { val id = kennung(f); val d = eins(id, f, f.length(), f.lastModified(), false); synchronized(this) { nach = LinkedHashMap(nach).also { it[id] = d }; fassung++ }; sichern(); return d }
     fun weg(l: List<String>) { synchronized(this) { nach = LinkedHashMap(nach).also { m -> l.forEach { m.remove(it) } }; fassung++ }; sichern() }
 
@@ -132,6 +133,11 @@ object Merk {
     @Synchronized fun <T> hole(k: String, sonst: T): T { @Suppress("UNCHECKED_CAST") return (j[k] as? T) ?: sonst }
     fun ordner(): List<File> { val l = hole<List<String>?>("ordner", null); if (l != null) return (l.map { File(it) } + filme()).filter { it.isDirectory }.distinctBy { it.canonicalPath }; val h = System.getProperty("user.home"); val o = System.getenv("OneDrive")
         return listOfNotNull(File(h, "Pictures"), File(h, "Bilder"), File(h, "Videos"), File(h, "Music"), o?.let { File(it, "Bilder") }, o?.let { File(it, "Pictures") }, filme().takeIf { it.isDirectory }).filter { it.isDirectory }.distinctBy { it.canonicalPath } }
+    /** Reine Musikquellen: Aus ihnen und allem darunter kommen nur Lieder, nie Bilder oder Videos (Plattenhüllen!) */
+    fun musik(): List<String> = hole("musikOrdner", emptyList())
+    fun nurMusik(): (String) -> Boolean { val l = musik().map { it.trimEnd('/', '\\') }; return if (l.isEmpty()) { _ -> false } else { p -> l.any { p.startsWith(it, windows) && p.length > it.length && p[it.length] in "/\\" } } }
+    /** Alles, was Piks einliest */
+    fun quellen(): List<File> = ordner() + musik().map { File(it) }.filter { it.isDirectory } + listOf(Orte.lieder, Bandcamp.ordner).filter { it.isDirectory }
     /** Hier landen fertige Filme */
     fun filme(): File = hole<String?>("filmOrdner", null)?.let { File(it) } ?: File(File(System.getProperty("user.home"), "Videos"), "Piks")
     @Synchronized fun favorit(ids: List<String>, an: Boolean) { val s = LinkedHashSet(hole("fav", emptyList<String>())); if (an) s += ids else s -= ids.toSet(); setze("fav", s.toList()) }

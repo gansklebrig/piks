@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 /** Alles, was mit Windows spricht: Fenster, Ordnerdialog, Explorer, Papierkorb */
 object Fenster {
     @Volatile private var proz: Process? = null
-    private fun browser(): String? {
+    fun browser(): String? {
         if (!windows) return listOf("/usr/bin/google-chrome", "/usr/bin/chromium").firstOrNull { File(it).exists() }
         val ordner = listOfNotNull(System.getenv("ProgramFiles(x86)"), System.getenv("ProgramFiles"), System.getenv("LOCALAPPDATA"))
         return listOf("Microsoft\\Edge\\Application\\msedge.exe", "Google\\Chrome\\Application\\chrome.exe").firstNotNullOfOrNull { p -> ordner.map { File(it, p) }.firstOrNull { it.exists() }?.path }
@@ -34,6 +34,7 @@ using System; using System.Runtime.InteropServices;
 [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IShellItem { void a1(IntPtr a, ref Guid b, ref Guid c, out IntPtr d); void a2(out IShellItem a); void GetDisplayName(uint n, [MarshalAs(UnmanagedType.LPWStr)] out string s); }
 public static class Wahl { [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  public static string Los(string t) { var d = (IFileDialog)new Dialog(); uint o; d.GetOptions(out o); d.SetOptions(o | 0x20 | 0x40 | 0x800); d.SetTitle(t); if (d.Show(GetForegroundWindow()) != 0) return ""; IShellItem i; d.GetResult(out i); string s; i.GetDisplayName(0x80058000, out s); return s; }
+ public static string Datei(string t) { var d = (IFileDialog)new Dialog(); uint o; d.GetOptions(out o); d.SetOptions(o | 0x40 | 0x800 | 0x1000); d.SetTitle(t); if (d.Show(GetForegroundWindow()) != 0) return ""; IShellItem i; d.GetResult(out i); string s; i.GetDisplayName(0x80058000, out s); return s; }
  public static bool Probe() { var d = (IFileDialog)new Dialog(); uint o; d.GetOptions(out o); d.SetOptions(o | 0x20); d.SetTitle("Probe"); d.GetOptions(out o); return (o & 0x20) != 0; } }
 '@
 """
@@ -41,6 +42,10 @@ public static class Wahl { [DllImport("user32.dll")] static extern IntPtr GetFor
         val p = ProcessBuilder("powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", f.path).redirectError(ProcessBuilder.Redirect.DISCARD).start(); p.outputStream.close(); val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8).trim().trimStart('\uFEFF'); if (!p.waitFor(warten, TimeUnit.SECONDS)) p.destroyForcibly(); if (p.exitValue() != 0) throw Grund("Der Ordnerdialog ließ sich nicht öffnen."); return t } finally { f.delete() } }
     /** null = abgebrochen */
     fun ordnerWahl(titel: String): File? { if (!windows) return System.getProperty("piks.ordnerwahl")?.let { File(it) }; return ps("[Wahl]::Los('${titel.replace("'", "''")}')", 3600).takeIf { it.isNotEmpty() }?.let { File(it) } }
+    /** Irgendeine Datei; null = abgebrochen */
+    fun dateiWahl(titel: String): File? { if (!windows) return System.getProperty("piks.dateiwahl")?.let { File(it) }; return ps("[Wahl]::Datei('${titel.replace("'", "''")}')", 3600).takeIf { it.isNotEmpty() }?.let { File(it) } }
+    /** Die Datei selbst in die Zwischenablage, zum Einfügen in WhatsApp, Telegram oder eine Mail */
+    fun kopieren(f: File) { if (!windows) { protokoll("Kopiert ${f.path}"); return }; val p = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-WindowStyle", "Hidden", "-Command", "Set-Clipboard -LiteralPath \$env:PIKS_DATEI -ErrorAction Stop").also { it.environment()["PIKS_DATEI"] = f.path }.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); p.outputStream.close(); if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); throw Grund("Die Datei ließ sich nicht kopieren.") }; if (p.exitValue() != 0) throw Grund("Die Datei ließ sich nicht kopieren.") }
     /** Für den Selbsttest: Lässt sich der Dialog überhaupt anlegen? */
     fun dialogProbe() = !windows || ps("[Wahl]::Probe()", 60) == "True"
 
