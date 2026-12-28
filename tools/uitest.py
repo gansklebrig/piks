@@ -244,8 +244,8 @@ def schieben(was, anteil):
 def hart():
     """harte Schnitte, kein Auf- und Abblenden: dann lässt sich der Film auf das Bild genau messen"""
     tipp("Effekte", True); tipp("Hart", True); tipp("Hart", True); runter("Film weich beginnen"); tipp("Film weich beginnen")
-def film_holen(ziel, warte=300):
-    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); ende = time.time() + warte; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
+def film_holen(ziel, warte=300, gross=None):
+    alt = set(adb("ls /sdcard/Movies/Piks/").split()); tipp("Speichern", True); time.sleep(.8); gross and tipp(gross, True); tipp("Film speichern", True, nr=0); erlauben(); ende = time.time() + warte; f = []   # die Meldung ist bei kurzen Filmen schnell wieder weg
     while not f and time.time() < ende: time.sleep(2); f = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x.startswith("Film_") and x not in alt]
     if not f: raise RuntimeError("Film nicht gespeichert")
     time.sleep(1); run(f"adb pull '/sdcard/Movies/Piks/{f[0]}' {ziel}", 120)
@@ -269,6 +269,7 @@ def hell(f): return float(run(f"convert '{f}' -resize 100x100! -colorspace Gray 
 def main():
     run("adb wait-for-device", 300); print(run(f"adb install -r '{APK}' 2>&1", 300)); bestand()
     for a in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): adb(f"settings put global {a} 0")
+    [adb(f"pm disable-user --user 0 {x}") for x in ("com.google.android.googlequicksearchbox", "com.android.vending", "com.google.android.youtube")]   # die laden sonst mitten im Test ihre Updates
     adb("settings put secure immersive_mode_confirmations confirmed"); adb("input keyevent WAKEUP"); adb("wm dismiss-keyguard"); adb(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); run("adb logcat -c")
 
     @schritt("Erster Start: Design wählen, Zugriff erlauben")
@@ -1175,18 +1176,18 @@ def main():
         adb("rm -rf /sdcard/Movies/Reihe"); adb("mkdir -p /sdcard/Movies/Reihe")
         for i, f in enumerate(("0xA01818", "0x187818", "0x909090", "0xA08018")): farbvideo(f"mehr{i}", f, 9, -270 - i); adb(f"mv /sdcard/DCIM/Camera/mehr{i}.mp4 /sdcard/Movies/Reihe/")
         L = (("Reiheeins", 124, .37), ("Reihezwei", 100, .81), ("Reihedrei", 140, .22))
-        for n, b, e in L: lied(f"/tmp/{n}.mp3", b, e, 30); run(f"adb push /tmp/{n}.mp3 /sdcard/Music/{n}.mp3")
+        for n, b, e in L: lied(f"/tmp/{n}.mp3", b, e, 22); run(f"adb push /tmp/{n}.mp3 /sdcard/Music/{n}.mp3")
         scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Reihe"); tipp("Ordner Reihe"); time.sleep(1.5); tipp("Menü", True); tipp("Film daraus machen"); time.sleep(1); foto("reihe_film"); tipp("Autoschnitt"); time.sleep(3); erlauben(); time.sleep(1); lied_an("Reiheeins"); braucht("Beginnt sofort", 40); foto("lieder_auto")
         tipp("Mehrere Lieder"); time.sleep(1); braucht("Lieder im Film")
         for n in ("Reihezwei", "Reihedrei"): tipp("Noch ein Lied dazu"); time.sleep(1.5); lied_an(n); time.sleep(1.2)
         foto("lieder_blatt"); braucht("3. Reihedrei"); run("adb logcat -c"); tipp("3 Lieder nehmen"); gemeldet("3 Lieder sind verbunden", 200); braucht("Beginnt sofort", 60); braucht("3 Lieder"); foto("lieder_auto3"); tipp("Los", True); braucht("Andere Version", 400); foto("lieder_fertig"); t = run("adb logcat -d -s piks:I", 30)
         teile = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) bis ([\d.]+)", re.search(r"Liedreihe: (.*)", t).group(1))]; time.sleep(12); run("adb logcat -c")
-        try: film_holen("/tmp/reihe.mp4", 1500)
+        try: film_holen("/tmp/reihe.mp4", 1500, "HD")   # der Emulator braucht je Stück bis zu 20 s
         except Exception as e: z = [x[:210] for x in run("adb logcat -d", 60).splitlines() if re.search(r"codec|c2\.|reclaim|lowmemory|oom|died|fatal|tombstone|killed| [EF] ", x, re.I) and "Accessib" not in x and "chatty" not in x]; open(f"{OUT}/kodierer.txt", "w").write("\n".join(z[-6000:])); raise
         run("true"); a, o, _ = schnitte("/tmp/reihe.mp4")
         # Jeder Schnitt liegt auf einer Bassdrum, die im Film wirklich zu hören ist, auch im zweiten und dritten Lied
         da_ = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/reihe.mp4").split()[0]); neben = [round(1000 * min(abs(x - r) for r in o)) for x in a]
-        if da_ < 60: raise RuntimeError(f"Film reicht nicht über alle Lieder: {da_}")
+        if da_ < 48: raise RuntimeError(f"Film reicht nicht über alle Lieder: {da_}")
         if len(a) < 12 or sorted(neben)[int(len(neben) * .9)] > 45: raise RuntimeError(f"Schnitte neben dem Schlag: {neben}; " + " / ".join(re.findall(r"piks *: (.*)", t + run("adb logcat -d -s piks:I", 30))[-60:]) + f"; {a}")
         adb("rm -rf /sdcard/Movies/Reihe"); scan(); return f"{len(a)} Schnitte über {da_:.0f} s, neben dem Schlag höchstens {max(neben)} ms, Lieder {teile}"
     @schritt("PC: koppeln, abgleichen, hin und her senden")
