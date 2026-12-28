@@ -932,7 +932,7 @@ def main():
         videos_waehlen(2, "Videocollage"); tipp("Felder", True); time.sleep(.6); runter("Medien"); tipp("Medien", True); time.sleep(1); foto("medien_collage"); tipp("Video 1 entfernen", True); time.sleep(.8); braucht("Entfernt"); tipp("Video 2 entfernen", True); time.sleep(.8); braucht("Eine Aufnahme muss bleiben"); zurueck(); time.sleep(.6); weg("mdn"); return "Film, Autoschnitt und Videocollage"
     @schritt("Bearbeiten 1: rückwärts, Bumerang, Ausschnitt, Ersetzen, Würfeln, Sperren")
     def _():
-        rot, gruen, gelb = (160, 24, 24), (24, 120, 24), (170, 140, 20); weg("wahl"); weg("mdn")
+        rot, gruen, gelb = (160, 24, 24), (24, 120, 24), (170, 140, 20); weg("wahl", "mdn", "tv")
         run(f"ffmpeg -y -loglevel error -f lavfi -i color=0xA01818:size=640x360:rate=30:duration=2 -f lavfi -i color=0x187818:size=640x360:rate=30:duration=2 -filter_complex concat=n=2 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(-310)} /tmp/wahl0.mp4; ffmpeg -y -loglevel error -f lavfi -i color=0xA01818:size=320x360:rate=30:duration=3 -f lavfi -i color=0x187818:size=320x360:rate=30:duration=3 -filter_complex hstack -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(-311)} /tmp/wahl1.mp4; adb push /tmp/wahl0.mp4 /sdcard/DCIM/Camera/; adb push /tmp/wahl1.mp4 /sdcard/DCIM/Camera/"); farbvideo("wahl2", "0xAA8C14", 5, -312); scan()
         # Stück 1 = wahl0 (rot, dann grün), Stück 2 = wahl1 (links rot, rechts grün)
         videos_waehlen(3); foto("neu_schnitt"); tipp("Stück 3,"); time.sleep(1); tipp("Entfernen", True); time.sleep(1); tipp("Stück 1,"); time.sleep(1); tipp("Tempo", True); time.sleep(.7); foto("neu_tempo"); tipp("Rückwärts", True); braucht(", rückwärts", 90); foto("neu_rueck"); tipp("Stück 2,"); time.sleep(1.2); tipp("Ausschnitt", True); time.sleep(.8); schieben("Zoom des Stücks", .5); b = finde("Film-Vorschau")[2]; y = (b[1] + b[3]) // 2
@@ -951,7 +951,7 @@ def main():
     @schritt("Bearbeiten 2: Farben angleichen, Musik macht Platz, Wort für Wort, zweites Lied")
     def _():
         import numpy as np
-        weg("wahl"); adb("rm -f /sdcard/Music/*")
+        weg("wahl", "tv"); adb("rm -f /sdcard/Music/*")
         for i, (f, a) in enumerate((("404040", "0"), ("A0A0A0", ".35*(0.5+0.5*sin(2*PI*3.5*t))*sin(2*PI*700*t)"))): run(f"ffmpeg -y -loglevel error -f lavfi -i color=0x{f}:size=640x360:rate=30:duration=8 -f lavfi -i 'aevalsrc={a}:s=48000:d=8' -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-330 - i)} /tmp/wahl{i}.mp4; adb push /tmp/wahl{i}.mp4 /sdcard/DCIM/Camera/")
         for n, hz in (("Erstton", 3000), ("Zweitton", 5000)): run(f"ffmpeg -y -loglevel error -f lavfi -i sine=frequency={hz}:duration=40 -af volume=2 -c:a aac /tmp/{n}.m4a; adb push /tmp/{n}.m4a /sdcard/Music/")
         scan(); videos_waehlen(2); tipp("Text", True); time.sleep(1); adb("input text Feuer%sund%sLicht%sheute"); time.sleep(.4); adb("input keyevent 4"); time.sleep(.6); tipp("Weiß", True); tipp("Ganzes Stück", True); runter("Wort für Wort") if not da("Wort für Wort", 1) else None; tipp("Wort für Wort", True); foto("neu_text"); tipp("Übernehmen", True); time.sleep(1); hart(); runter("Farben angleichen"); tipp("Farben angleichen", True); time.sleep(4); foto("neu_farben")
@@ -992,7 +992,7 @@ def main():
         return f"{f}"
     @schritt("Mixer: ein Stück stumm, das andere doppelt so laut")
     def _():
-        weg("ton"); adb("rm -f /sdcard/DCIM/Camera/laut*")
+        weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/laut*")
         for i, (f, h) in enumerate((("A01818", 3000), ("187818", 1000))): run(f"ffmpeg -y -loglevel error -f lavfi -i color=0x{f}:size=640x360:rate=30:duration=4 -f lavfi -i sine=frequency={h}:duration=4 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-260 - i)} /tmp/laut{i}.mp4; adb push /tmp/laut{i}.mp4 /sdcard/DCIM/Camera/laut{i}.mp4")
         scan(); videos_waehlen(2); runter("Ton"); foto("mix_schnitt"); tipp("Ton", True); time.sleep(1); tipp("Eigener Ton stumm schalten", True); time.sleep(.5); braucht("Eigener Ton: stumm"); foto("mix_blatt"); zurueck(); time.sleep(.8); braucht(", stumm"); foto("mix_stumm")
         tipp("Stück 2,"); time.sleep(1.2); runter("Ton"); tipp("Ton", True); time.sleep(1); b = finde("Eigener Ton", True)[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe {(b[0]+b[2])//2} {y} {b[2]-6} {y} 500"); time.sleep(.6); braucht("Eigener Ton: 200 %"); foto("mix_laut"); zurueck(); time.sleep(.8); film_holen("/tmp/laut.mp4")
@@ -1002,7 +1002,7 @@ def main():
         return h
     @schritt("Hauptvideo: Ton läuft durch, eigener Ton, herausschneiden, trennen")
     def _():
-        weg("ton"); adb("rm -f /sdcard/DCIM/Camera/haupt*")
+        weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/haupt*")
         # Das Hauptvideo wird mit der Zeit heller und höher: So sieht und hört man, welche Stelle läuft
         quellen = (("haupt0", 4, "color=0xA01818:size=640x360:rate=30:duration=4", "sine=frequency=3000:duration=4"), ("haupt1", 16, "color=white:size=640x360:rate=30:duration=16,fade=t=in:st=0:d=16", "aevalsrc='0.3*sin(2*PI*(400*t+25*t*t))':s=48000:d=16"), ("haupt2", 4, "color=0x187818:size=640x360:rate=30:duration=4", "sine=frequency=5000:duration=4"))
         for i, (n, _s, b, t) in enumerate(quellen): run(f"ffmpeg -y -loglevel error -f lavfi -i \"{b}\" -f lavfi -i \"{t}\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-300 - i)} /tmp/{n}.mp4; adb push /tmp/{n}.mp4 /sdcard/DCIM/Camera/{n}.mp4", 90)
@@ -1160,7 +1160,7 @@ def main():
         for n in ("Reihezwei", "Reihedrei"): tipp("Noch ein Lied dazu"); time.sleep(1.5); lied_an(n); time.sleep(1.2)
         foto("lieder_blatt"); braucht("3. Reihedrei"); run("adb logcat -c"); tipp("3 Lieder nehmen"); gemeldet("3 Lieder sind verbunden", 200); braucht("Beginnt sofort", 60); braucht("3 Lieder"); foto("lieder_auto3"); tipp("Los", True); braucht("Andere Version", 400); foto("lieder_fertig"); t = run("adb logcat -d -s piks:I", 30)
         teile = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) bis ([\d.]+)", re.search(r"Liedreihe: (.*)", t).group(1))]; time.sleep(12); run("adb logcat -c")
-        try: film_holen("/tmp/reihe.mp4", 700)
+        try: film_holen("/tmp/reihe.mp4", 1500)
         except Exception as e: z = [x[:210] for x in run("adb logcat -d", 60).splitlines() if re.search(r"codec|c2\.|reclaim|lowmemory|oom|died|fatal|tombstone|killed| [EF] ", x, re.I) and "Accessib" not in x and "chatty" not in x]; open(f"{OUT}/kodierer.txt", "w").write("\n".join(z[-6000:])); raise
         run("true"); a, o, _ = schnitte("/tmp/reihe.mp4")
         # Jeder Schnitt liegt auf einer Bassdrum, die im Film wirklich zu hören ist, auch im zweiten und dritten Lied
@@ -1397,7 +1397,7 @@ def main():
             zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); time.sleep(6); los()
             tipp("Alben", True); time.sleep(2); runter("Ordner Ahorn"); halte("Ordner Ahorn"); foto("mo_halten"); runter("Mehrere auswählen"); tipp("Mehrere auswählen"); time.sleep(1.5); foto("mo_wahl"); braucht("Weiter mit 1"); tipp("Ordner oder Album finden"); time.sleep(.6); adb("input text birk"); time.sleep(1); adb("input keyevent 111"); time.sleep(.6); tipp("Birke", True); foto("mo_suche"); tipp("Weiter mit 2"); time.sleep(1); foto("mo_was"); tipp("Alle in den Tresor legen"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False); time.sleep(4)
             if da("Tresor öffnen", 1): raise RuntimeError("Fragt beim Hineinlegen nach dem Passwort")
-            erlauben(); time.sleep(3); rest = adb(f"find {P}/Ahorn {P}/Birke -type f").strip()
+            foto("mo_frage"); erlauben(); time.sleep(3); foto("mo_danach"); rest = adb(f"find {P}/Ahorn {P}/Birke -type f").strip()
             if rest: raise RuntimeError("Originale liegen noch da: " + rest)
             offen = als_root(lambda: (geraet(f"ls {D}"), geraet(f"grep -rlaE 'Ahorn|Birke|JFIF' {D}")))
             if offen[0].count(".briefschl") != 4 or offen[1]: raise RuntimeError(f"Wartendes stimmt nicht: {offen}")
