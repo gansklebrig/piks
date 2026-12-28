@@ -868,7 +868,7 @@ def main():
         nach = stand(); foto("person_nachher")
         try:
             if any("Barack" in x for x in nach) or nach == vor: raise RuntimeError(f"Person ist noch da: {nach[:12]}")
-        finally: neu(); tipp("Menü", True); time.sleep(.6); tipp("Was hier erscheint"); time.sleep(1); tipp("Kamera", True); time.sleep(1); tipp("Urlaub", True); time.sleep(1.5); zurueck()
+        finally: neu(); tipp("Menü", True); time.sleep(.6); tipp("Was hier erscheint"); time.sleep(1.5); runter("Nicht in der Galerie"); tipp("Nicht in der Galerie", True); time.sleep(1); tipp("Kamera", True); time.sleep(1); tipp("Urlaub", True); time.sleep(1.5); zurueck()
         zurueckda = stand()
         if not any("Barack" in x for x in zurueckda): raise RuntimeError(f"Person kommt nicht wieder: {zurueckda[:12]}")
         return f"{len(vor)} Einträge vorher, {len(nach)} nachher"
@@ -1101,7 +1101,11 @@ def main():
             def suche():
                 neu(); tipp("Suchen", True); time.sleep(1); adb("input text ausblick"); time.sleep(2.5); return [k[1] for k in knoten() if marke in k[1]]
             if suche(): raise RuntimeError("Suche findet, was für sich bleiben soll")
-            foto("sicht_suche"); neu(); tipp("Menü", True); time.sleep(.8); foto("sicht_menue"); tipp("Was hier erscheint"); time.sleep(1); foto("sicht_wahl"); runter("Ausblick"); tipp("Ausblick", True); time.sleep(1.5); foto("sicht_wahl_an"); soll(True, "über die Übersicht zurückgeholt")
+            foto("sicht_suche"); neu(); tipp("Menü", True); time.sleep(.8); foto("sicht_menue"); tipp("Was hier erscheint"); time.sleep(1); foto("sicht_wahl")
+            if any(k[1] == "Ausblick" for k in knoten()): raise RuntimeError("Ausgeblendetes steht zwischen den anderen Ordnern")
+            tipp("Nicht in der Galerie", True); time.sleep(1); tipp("Ordner oder Album finden"); time.sleep(.6); adb("input text ausbl"); time.sleep(1); foto("sicht_wahl_suche"); s = [k[1] for k in knoten()]
+            if "Ausblick" not in s or "Kamera" in s: raise RuntimeError(f"Suche in der Auswahl stimmt nicht: {s}")
+            adb("input keyevent 111"); time.sleep(.6); tipp("Ausblick", True); time.sleep(1.5); foto("sicht_wahl_an"); soll(True, "über die Übersicht zurückgeholt")
             if not suche(): raise RuntimeError("Suche findet zurückgeholte Bilder nicht")
             neu()
             b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Bild 2,"); tipp("Bild 3,"); tipp("Album", True); tipp("Neues Album"); time.sleep(1); adb("input text Leise"); tipp("Anlegen", True); time.sleep(2)
@@ -1296,7 +1300,9 @@ def main():
         if ziel is None: raise RuntimeError("Testbild nicht in der Galerie: " + suche[:200])
         time.sleep(.6)
         if not da("Mehr", 1): mitte()
-        tipp("Mehr", True); runter("In den Tresor"); tipp("In den Tresor"); braucht("Tresor öffnen"); time.sleep(.6); eintippen("falsch99"); foto("tresor_passwort"); tipp("Öffnen", True); braucht("Das Passwort stimmt nicht", 10); foto("tresor_falsch"); eintippen("Feuer1234"); tipp("Öffnen", True); time.sleep(4); erlauben(); time.sleep(3); warnung = da("offen in OneDrive", 8); foto("tresor_warnung")
+        tipp("Mehr", True); runter("In den Tresor"); tipp("In den Tresor"); time.sleep(3)
+        if da("Tresor öffnen", 1): raise RuntimeError("Beim Hineinlegen wird nach dem Passwort gefragt")
+        time.sleep(1); erlauben(); time.sleep(3); warnung = da("offen in OneDrive", 8); foto("tresor_warnung")
         if not warnung:
             def nachsehen():
                 run("adb shell am force-stop " + PKG); [run(f"adb pull /data/data/{PKG}/databases/galerie.db{x} /tmp/g.db{x}") for x in ("", "-wal", "-shm")]; import sqlite3; c = sqlite3.connect("/tmp/g.db"); g = os.path.getsize("/tmp/geheim.jpg")
@@ -1304,10 +1310,13 @@ def main():
             raise RuntimeError("Die offene Kopie in OneDrive wird nicht gemeldet: " + als_root(nachsehen))
         braucht("Eigene Aufnahmen"); tipp("Später", True); time.sleep(1)
         def pruefen():
-            l = geraet(f"ls {D}").split(); k = [geraet(f"head -c 8 {D}/{f}") for f in l if f.endswith(".piks")]; offen_ = geraet(f"grep -l -a -e GEHEIMESBILD -e ftyp -e geheim {D}/* /data/data/{PKG}/databases/galerie.db"); return l, k, offen_
+            l = geraet(f"ls {D}").split(); k = [geraet(f"head -c 8 {D}/{f}") for f in l if f.endswith((".piks", ".brief"))]; offen_ = geraet(f"grep -l -a -e GEHEIMESBILD -e ftyp -e geheim {D}/* /data/data/{PKG}/databases/galerie.db"); return l, k, offen_
         l, k, klar = als_root(pruefen)
         if k != ["PIKSAFE1"] * 2 or f"{D}/" in klar: raise RuntimeError(f"nicht verschlüsselt: {l} {k} {klar}")
-        los(); oeffnen(); time.sleep(3); braucht("Video 1,"); braucht("Bild 2,"); tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(4); mitte(); z = [x[0] for x in knoten() if re.fullmatch(r"0:\d\d", x[0])]
+        if sum(f.endswith(".brief") for f in l) != 1: raise RuntimeError(f"Ohne Passwort Hineingelegtes fehlt: {l}")
+        los(); oeffnen("falsch99"); braucht("Das Passwort stimmt nicht", 10); foto("tresor_falsch"); eintippen("Feuer1234"); tipp("Öffnen", True); time.sleep(6); braucht("Video 1,"); braucht("Bild 2,"); l = als_root(pruefen)[0]
+        if any(f.endswith((".brief", ".briefschl")) for f in l) or sum(f.endswith(".piks") for f in l) != 2: raise RuntimeError(f"Nicht einsortiert: {l}")
+        tipp("Video 1,"); time.sleep(1.5); mitte(); time.sleep(4); mitte(); z = [x[0] for x in knoten() if re.fullmatch(r"0:\d\d", x[0])]
         if not z or z[0] == "0:00": raise RuntimeError("Das Video aus dem Tresor läuft nicht: " + str(z))
         zurueck(); time.sleep(1)
         if da("Herausholen", 1): zurueck(); time.sleep(1)
@@ -1371,6 +1380,32 @@ def main():
             los(); tipp("Alben", True); time.sleep(2); runter("Ordner Lagerfeuer"); braucht("Ordner Lagerfeuer"); return f"{[n for n, _ in oben]}, zurück: {da_}"
         finally:
             adb(f"am force-stop {PKG}"); adb(f"rm -r {P}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d)
+    @schritt("Mehrere Ordner in den Tresor: ohne Passwort, Titelbild")
+    def _():
+        D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip()
+        def als_root(f):
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30)
+            try: return f()
+            finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        def los(): adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez tresor_bild true"); time.sleep(4)
+        def halte(s): b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1.2)
+        def zum(): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); time.sleep(1.5)
+        P = "/sdcard/Pictures"; adb(f"am force-stop {PKG}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); adb(f"mkdir -p {P}/Ahorn/Laub {P}/Birke")
+        for i, z in enumerate(("Ahorn/a.jpg", "Ahorn/b.jpg", "Ahorn/Laub/c.jpg", "Birke/d.jpg")): run(f"convert {HIER}/testbilder/see.jpg -resize {520 + i * 30}x -modulate 100,100,{60 + i * 40} /tmp/mo{i}.jpg; adb push /tmp/mo{i}.jpg {P}/{z}")
+        scan(); los()
+        try:
+            zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); time.sleep(6); los()
+            tipp("Alben", True); time.sleep(2); runter("Ordner Ahorn"); halte("Ordner Ahorn"); foto("mo_halten"); runter("Mehrere auswählen"); tipp("Mehrere auswählen"); time.sleep(1.5); foto("mo_wahl"); braucht("Weiter mit 1"); tipp("Ordner oder Album finden"); time.sleep(.6); adb("input text birk"); time.sleep(1); adb("input keyevent 111"); time.sleep(.6); tipp("Birke", True); foto("mo_suche"); tipp("Weiter mit 2"); time.sleep(1); foto("mo_was"); tipp("Alle in den Tresor legen"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False); time.sleep(4)
+            if da("Tresor öffnen", 1): raise RuntimeError("Fragt beim Hineinlegen nach dem Passwort")
+            erlauben(); time.sleep(3); rest = adb(f"find {P}/Ahorn {P}/Birke -type f").strip()
+            if rest: raise RuntimeError("Originale liegen noch da: " + rest)
+            offen = als_root(lambda: (geraet(f"ls {D}"), geraet(f"grep -rlaE 'Ahorn|Birke|JFIF' {D}")))
+            if offen[0].count(".briefschl") != 4 or offen[1]: raise RuntimeError(f"Wartendes stimmt nicht: {offen}")
+            los(); zum(); braucht("Tresor öffnen"); time.sleep(.6); adb("input text Feuer1234"); time.sleep(.6); tipp("Öffnen", True); time.sleep(7); foto("mo_tresor"); braucht("Ahorn, 3"); braucht("Birke, 1")
+            halte("Ahorn, 3"); foto("mo_menue"); tipp("Titelbild wählen"); time.sleep(2); foto("mo_titel"); tipp("Bild 2,"); time.sleep(2.5); foto("mo_titel_da"); halte("Ahorn, 3"); braucht("Titelbild wieder automatisch"); zurueck(); time.sleep(1); tipp("Ahorn, 3"); time.sleep(1.5); braucht("Laub, 1"); braucht("Bild 2,")
+            nach = als_root(lambda: geraet(f"ls {D}"))
+            if ".brief" in nach or nach.count(".piks") != 4: raise RuntimeError("Nicht einsortiert: " + nach)
+        finally: adb(f"am force-stop {PKG}"); adb(f"rm -r {P}/Ahorn"); adb(f"rm -r {P}/Birke"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); scan(); neu()
     @schritt("OneDrive-Reiter: Video, Bearbeiten, mehrere holen, ohne Netz")
     def _():
         d = dienst_an(); mit_dienst(); braucht("Bild 2,", 90); time.sleep(2); n0 = len(adb("ls /sdcard/Pictures/OneDrive/").split())

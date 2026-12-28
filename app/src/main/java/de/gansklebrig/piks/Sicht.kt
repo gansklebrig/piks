@@ -55,10 +55,45 @@ object Sicht {
         if (d != null) b.zeile(R.drawable.ic_raster, "Nicht in der Galerie", "Gehört zu „${Ordner.schoen(d.substringAfterLast('/'))}“, das ganz fehlt") { wahl(a) }
         else if (weg(a, k)) b.zeile(R.drawable.ic_raster, "Wieder in der Galerie zeigen", "Gerade nur hier zu finden") { umschalten(a, k, name) }
         else b.zeile(R.drawable.ic_raster, "Nicht in der Galerie zeigen", "Dann nur noch hier zu finden, auch nicht unter Personen und Dingen") { umschalten(a, k, name) } }
-    /** Alle Ordner und Alben mit Schaltern */
-    fun wahl(a: MainActivity) { val or = Ordner.baum(Lager.alle); val da = or.map { it.pfad }.toHashSet(); val b = Blatt(a).titel("Was in der Galerie erscheint", "Ausgeschaltetes ist nur noch in seinem Album oder Ordner zu finden: nicht in Galerie, Suche, Personen, Dingen, Videos oder Favoriten.")
-        fun s(k: String, n: String, z: String) = b.dazu(a.schalter(n, z, !weg(a, k)) { setze(a, k, it) })
-        b.dazu(a.bereich("Ordner")); or.sortedBy { !weg(a, ordnerSchl(it.pfad)) }.forEach { s(ordnerSchl(it.pfad), it.name, if (it.anzahl == 1) "1 Bild" else "${zahl(it.anzahl)} Bilder") }
-        ohne(a).filter { it.startsWith("o:") && it.substring(2) !in da }.sorted().forEach { s(it, Ordner.schoen(it.substringAfterLast('/').removePrefix("o:")), it.substring(2)) }
-        if (Lager.alben.isNotEmpty()) { b.dazu(a.bereich("Alben")); Lager.alben.sortedBy { !weg(a, albumSchl(it.id)) }.forEach { s(albumSchl(it.id), it.name, if (it.regel != null) "Füllt sich von selbst" else "") } }; b.zeigen() }
+    /** Ein Ordner oder Album in einer Auswahl; [wort] zum Suchen */
+    class Eintrag(val k: String, val name: String, val zusatz: String, val wort: String)
+    /** Alle Ordner, auch die in anderen stecken, und alle Alben. Hintergrund-Thread. */
+    fun eintraege(c: Context, fehlende: Boolean = false): List<Eintrag> { val l = ArrayList<Eintrag>(); val gesehen = HashSet<String>()
+        fun g(o: Ordner, oben: String) { if (gesehen.add(o.pfad)) l += Eintrag(ordnerSchl(o.pfad), o.name, (if (oben.isEmpty()) "" else "In $oben, ") + if (o.anzahl == 1) "1 Bild" else "${zahl(o.anzahl)} Bilder", "${o.name} ${o.pfad}"); o.kinder.values.sortedBy { it.name.lowercase() }.forEach { g(Ordner.stauchen(it, it.name), if (oben.isEmpty()) o.name else "$oben › ${o.name}") } }
+        Ordner.baum(Lager.alle).forEach { g(it, "") }
+        if (fehlende) ohne(c).filter { it.startsWith("o:") && it.substring(2) !in gesehen }.sorted().forEach { val p = it.substring(2); l += Eintrag(it, Ordner.schoen(p.substringAfterLast('/')), p, p) }
+        Lager.alben.forEach { l += Eintrag(albumSchl(it.id), it.name, if (it.regel != null) "Album, füllt sich von selbst" else "Album", it.name) }; return l }
+    private fun suchfeld(a: MainActivity, tun: (String) -> Unit) = Blatt.eingabefeld(a, "", "Ordner oder Album finden").apply { addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) = tun(e.toString().trim()); override fun beforeTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {}; override fun onTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {} }) }
+    private fun passt(e: Eintrag, w: String) = w.split(' ').filter { it.isNotEmpty() }.all { e.wort.contains(it, true) }
+    /** Alle Ordner und Alben mit Schaltern. Was fehlt, steht für sich in einem zugeklappten Abschnitt; Umgeschaltetes bleibt an seinem Platz, bis das Blatt neu aufgeht. */
+    fun wahl(a: MainActivity) = Lager.io.execute { val alle = eintraege(a, true); haupt.post { if (a.isDestroyed) return@post
+        val b = Blatt(a).titel("Was in der Galerie erscheint", "Ausgeschaltetes ist nur noch in seinem Album oder Ordner zu finden: nicht in Galerie, Suche, Personen, Dingen, Videos oder Favoriten."); val zeilen = ArrayList<Pair<Eintrag, android.view.View>>()
+        fun z(e: Eintrag, wohin: android.widget.LinearLayout?) { val d = if (e.k.startsWith("o:")) drueber(a, e.k.substring(2)) else null
+            val v = if (d != null) a.zeile(null, e.name, "Fehlt mit „${Ordner.schoen(d.substringAfterLast('/'))}“") { Meldung.zeigen(a, "Schalte zuerst „${Ordner.schoen(d.substringAfterLast('/'))}“ wieder ein.") } else a.schalter(e.name, e.zusatz, !weg(a, e.k)) { setze(a, e.k, it) }
+            zeilen += e to v; if (wohin != null) wohin.addView(v) else b.dazu(v) }
+        val (fehlt, da) = alle.partition { weg(a, it.k) || it.k.startsWith("o:") && drueber(a, it.k.substring(2)) != null }; val nichts = a.text("So heißt kein Ordner und kein Album.", 15f, Stil.MATT).apply { setPadding(a.dp(20), a.dp(12), a.dp(20), a.dp(12)); visibility = android.view.View.GONE }; var kopf: android.view.View? = null; var spalte: android.widget.LinearLayout? = null; var auf = false
+        b.dazu(suchfeld(a) { w -> var n = 0; for ((e, v) in zeilen) { val ja = passt(e, w); if (ja) n++; v.visibility = if (ja) android.view.View.VISIBLE else android.view.View.GONE }; nichts.visibility = if (n == 0) android.view.View.VISIBLE else android.view.View.GONE; val f = fehlt.any { passt(it, w) }
+            kopf?.visibility = if (f) android.view.View.VISIBLE else android.view.View.GONE; spalte?.visibility = if (f && (auf || w.isNotEmpty())) android.view.View.VISIBLE else android.view.View.GONE }, lin().apply { setMargins(a.dp(20), 0, a.dp(20), a.dp(6)) }).dazu(nichts)
+        if (fehlt.isNotEmpty()) { b.klappe("Nicht in der Galerie", if (fehlt.size == 1) "1 Ordner oder Album" else "${zahl(fehlt.size)} Ordner und Alben", false, { auf = it }) { s -> spalte = s; fehlt.forEach { z(it, s) } }; kopf = spalte!!.let { s -> (s.parent as android.view.ViewGroup).let { it.getChildAt(it.indexOfChild(s) - 1) } } }
+        da.groupBy { it.k[0] }.forEach { (art, l) -> if (fehlt.isNotEmpty() || art == 'a') b.dazu(a.bereich(if (art == 'o') "Ordner" else "Alben")); l.forEach { z(it, null) } }; b.zeigen() } }
+
+    /** Mehrere Ordner und Alben ankreuzen und alle auf einmal in den Tresor legen, aus der Galerie nehmen oder zu einem Film machen */
+    fun mehrere(a: MainActivity, vor: String) = Lager.io.execute { val alle = eintraege(a); haupt.post { if (a.isDestroyed) return@post; val an = LinkedHashSet<String>(); if (alle.any { it.k == vor }) an += vor
+        val b = Blatt(a).titel("Mehrere auswählen", "Unterordner kommen mit."); val zeilen = ArrayList<Pair<Eintrag, android.view.View>>(); lateinit var weiter: android.widget.TextView
+        fun wort() { weiter.text = if (an.isEmpty()) "Weiter" else "Weiter mit ${an.size}"; weiter.alpha = if (an.isEmpty()) .4f else 1f }
+        weiter = a.knopf("Weiter", true) { if (an.isEmpty()) Meldung.zeigen(a, "Schalte mindestens einen Ordner oder ein Album ein.") else { b.schliessen(); mitMehreren(a, alle.filter { it.k in an }) } }
+        val nichts = a.text("So heißt kein Ordner und kein Album.", 15f, Stil.MATT).apply { setPadding(a.dp(20), a.dp(12), a.dp(20), a.dp(12)); visibility = android.view.View.GONE }
+        b.dazu(weiter, lin().apply { setMargins(a.dp(20), a.dp(2), a.dp(20), a.dp(8)) }); b.dazu(suchfeld(a) { w -> var n = 0; for ((e, v) in zeilen) { val ja = passt(e, w); if (ja) n++; v.visibility = if (ja) android.view.View.VISIBLE else android.view.View.GONE }; nichts.visibility = if (n == 0) android.view.View.VISIBLE else android.view.View.GONE }, lin().apply { setMargins(a.dp(20), 0, a.dp(20), a.dp(6)) }).dazu(nichts)
+        alle.sortedBy { it.k != vor }.forEach { e -> val v = a.schalter(e.name, e.zusatz, e.k in an) { if (it) an += e.k else an -= e.k; wort() }; zeilen += e to v; b.dazu(v) }; wort(); b.zeigen() } }
+    private fun mitMehreren(a: MainActivity, l: List<Eintrag>) { val pf = l.filter { it.k.startsWith("o:") }.map { it.k.substring(2) }.sortedBy { it.length }.let { p -> p.filterIndexed { i, x -> p.take(i).none { x.startsWith("$it/") } } }; val al = Lager.alben.filter { x -> l.any { it.k == albumSchl(x.id) } }
+        // Jeder wird im Tresor ein eigener Ordner; Namensgleiche bekommen den Namen des Ordners darüber dazu
+        val n = pf.associateWith { Faecher.sauber(it.substringAfterLast('/')).ifEmpty { "Ordner" } }; val nA = al.associate { it.id to Faecher.sauber(it.name).ifEmpty { "Album" } }; val zahlen = (n.values + nA.values).groupingBy { it.lowercase() }.eachCount(); fun doppelt(s: String) = (zahlen[s.lowercase()] ?: 0) > 1
+        fun sammeln(tun: (List<Medium>, Map<Long, String>) -> Unit) = Lager.io.execute { val wo = LinkedHashMap<Long, String>(); val m = ArrayList<Medium>()
+            for (x in Sicht.ordner) { val p = pf.firstOrNull { x.pfad == it || x.pfad.startsWith("$it/") } ?: continue; val s = n.getValue(p); wo[x.id] = Faecher.sauberPfad((if (doppelt(s)) Faecher.sauber(p.substringBeforeLast('/', "").substringAfterLast('/') + " " + s) else s) + x.pfad.substring(p.length)); m += x }
+            for (x in al) { val s = nA.getValue(x.id); Lager.albumBilder(x).forEach { if (wo.putIfAbsent(it.id, if (doppelt(s)) Faecher.sauber("Album $s") else s) == null) m += it } }; haupt.post { if (!a.isDestroyed) tun(m, wo) } }
+        val name = l.joinToString(", ") { it.name }; Blatt(a).titel(if (l.size == 1) l[0].name else "${l.size} ausgewählt", if (l.size == 1) "" else name.take(160) + if (name.length > 160) " …" else "")
+            .zeile(R.drawable.ic_schloss, "Alle in den Tresor legen", "Jeder wird dort ein eigener Ordner") { sammeln { m, wo -> Tresor.hinein(a, m) { wo[it.id] ?: "" } } }
+            .zeile(R.drawable.ic_raster, "Nicht in der Galerie zeigen", "Dann nur noch in ihrem Ordner oder Album zu finden") { val neu = l.map { it.k }.filter { !weg(a, it) }; ablegen(a, ohne(a) + neu); neuRechnen(a); Meldung.zeigen(a, if (neu.size == 1) "Einer bleibt jetzt für sich." else "${neu.size} bleiben jetzt für sich.", "Rückgängig", 7000) { ablegen(a, ohne(a) - neu.toSet()); neuRechnen(a) } }
+            .zeile(R.drawable.ic_film, "Film daraus machen", "Aus allen Aufnahmen, auf Wunsch von selbst geschnitten") { sammeln { m, _ -> Aktionen.filmAus(a, l[0].name, m) } }
+            .zeile(R.drawable.ic_teilen, "Teilen", "Einzeln oder als ein Paket") { sammeln { m, _ -> if (m.isEmpty()) Meldung.zeigen(a, "Hier ist noch nichts drin.") else Aktionen.weitergeben(a, l[0].name, m) } }.zeigen() }
 }
