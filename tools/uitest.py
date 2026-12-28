@@ -1166,7 +1166,7 @@ def main():
         # Jeder Schnitt liegt auf einer Bassdrum, die im Film wirklich zu hören ist, auch im zweiten und dritten Lied
         da_ = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/reihe.mp4").split()[0]); neben = [round(1000 * min(abs(x - r) for r in o)) for x in a]
         if da_ < 60: raise RuntimeError(f"Film reicht nicht über alle Lieder: {da_}")
-        if len(a) < 12 or sorted(neben)[int(len(neben) * .9)] > 45: raise RuntimeError(f"Schnitte neben dem Schlag: {neben}, {teile}, {a}")
+        if len(a) < 12 or sorted(neben)[int(len(neben) * .9)] > 45: raise RuntimeError(f"Schnitte neben dem Schlag: {neben}; " + " / ".join(re.findall(r"piks *: (.*)", t + run("adb logcat -d -s piks:I", 30))[-60:]) + f"; {a}")
         adb("rm -rf /sdcard/Movies/Reihe"); scan(); return f"{len(a)} Schnitte über {da_:.0f} s, neben dem Schlag höchstens {max(neben)} ms, Lieder {teile}"
     @schritt("PC: koppeln, abgleichen, hin und her senden")
     def _():

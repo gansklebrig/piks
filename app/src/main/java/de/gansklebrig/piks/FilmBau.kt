@@ -294,6 +294,7 @@ object FilmTon {
         } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Ton lesen, Versuch ${versuch + 1}", e); weiter = e is MediaCodec.CodecException } finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; x.release() }
         // Android nimmt einem Dekoder unter Last manchmal die Arbeit weg. Mit einem frischen geht es an derselben Stelle weiter, statt dass der Rest still bleibt
         if (weiter && geschrieben < n) { if (pf > 0) aus.write(pu, 0, pf); if (versuch >= 3) throw Arbeit.Grund("Der Ton ließ sich nicht lesen. Schließ andere Apps, die Videos zeigen, und versuch es noch einmal."); Thread.sleep(400L * (versuch + 1)); lesen(c, uri, vonUs + geschrieben * 1_000_000 / RATE, n - geschrieben, aus, vonAnfang, true, versuch + 1, abbruch); return }
+        if (geschrieben < n - RATE / 5 || versuch > 0) android.util.Log.i("piks", "Ton: ab $vonUs kamen $geschrieben von $n, Versuch $versuch")
         while (geschrieben < n) raus(0f, 0f)
         if (pf > 0) aus.write(pu, 0, pf)
     }
