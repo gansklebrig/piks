@@ -1103,7 +1103,8 @@ def main():
             if suche(): raise RuntimeError("Suche findet, was für sich bleiben soll")
             foto("sicht_suche"); neu(); tipp("Menü", True); time.sleep(.8); foto("sicht_menue"); tipp("Was hier erscheint"); time.sleep(1); foto("sicht_wahl")
             if any(k[1] == "Ausblick" for k in knoten()): raise RuntimeError("Ausgeblendetes steht zwischen den anderen Ordnern")
-            tipp("Nicht in der Galerie", True); time.sleep(1); tipp("Ordner oder Album finden"); time.sleep(.6); adb("input text ausbl"); time.sleep(1); foto("sicht_wahl_suche"); s = [k[1] for k in knoten()]
+            tipp("Ordner oder Album finden");  # zugeklappt suchen: aufgeklappt rollt das Blatt das Suchfeld bei vielen Ordnern hinaus
+            time.sleep(.6); adb("input text ausbl"); time.sleep(1); foto("sicht_wahl_suche"); s = [k[1] for k in knoten()]
             if "Ausblick" not in s or "Kamera" in s: raise RuntimeError(f"Suche in der Auswahl stimmt nicht: {s}")
             adb("input keyevent 111"); time.sleep(.6); tipp("Ausblick", True); time.sleep(1.5); foto("sicht_wahl_an"); soll(True, "über die Übersicht zurückgeholt")
             if not suche(): raise RuntimeError("Suche findet zurückgeholte Bilder nicht")
