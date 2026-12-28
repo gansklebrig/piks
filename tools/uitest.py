@@ -1468,7 +1468,7 @@ def main():
         weg_ = f"rm -rf {D} /data/data/{PKG}/files/umkehr /data/data/{PKG}/shared_prefs/tresor.xml"; adb(f"am force-stop {PKG}"); als_root(lambda: geraet(weg_)); adb(f"mkdir -p {P}")
         for i, f in enumerate(("0xA01818", "0x187818")): run(f"ffmpeg -y -loglevel error -f lavfi -i \"color={f}:size=640x360:rate=30:duration=3\" -f lavfi -i \"sine=frequency={400 + 400 * i}:duration=3\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(300 - i)} /tmp/werk{i}.mp4; adb push /tmp/werk{i}.mp4 {P}/werk{i}.mp4", 90)
         run("ffmpeg -y -loglevel error -f lavfi -i anoisesrc=color=pink:duration=30:seed=5:amplitude=0.5 -c:a libmp3lame -b:a 192k -metadata title=Kammerlied /tmp/Kammerlied.mp3; adb push /tmp/Kammerlied.mp3 /sdcard/Music/Kammerlied.mp3"); scan(); los()
-        offen = lambda: sorted(adb("find /sdcard/Movies /sdcard/Pictures /sdcard/DCIM -type f").split("\n"))
+        offen = lambda: sorted(adb("find /sdcard/Movies /sdcard/Pictures /sdcard/DCIM -type f -not -path \"*/.thumbnails/*\"").split("\n"))
         try:
             zum(); tipp("mindestens 6 Zeichen"); adb(f"input text {W}"); time.sleep(.6); tipp("Noch einmal"); adb(f"input text {W}"); time.sleep(.6); tipp("Tresor anlegen", True); braucht("Der Tresor ist leer", 40); time.sleep(3); los()
             tipp("Alben", True); time.sleep(2); runter("Ordner Kammer"); halte("Ordner Kammer"); runter("Ganzen Ordner in den Tresor"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False)
