@@ -2,6 +2,7 @@ package de.gansklebrig.piks.pc
 
 import de.gansklebrig.piks.Eingang
 import de.gansklebrig.piks.Faecher
+import de.gansklebrig.piks.Safe
 import com.sun.net.httpserver.HttpServer
 import de.gansklebrig.piks.AutoSchnitt
 import de.gansklebrig.piks.Rampe
