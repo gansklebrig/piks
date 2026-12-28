@@ -16,6 +16,8 @@ object Vorschau {
         override fun sizeOf(k: Long, v: Eintrag) = v.bild.allocationByteCount
     }
     private class Auftrag(val key: Long, val m: Medium, val px: Int) { val fertig = ArrayList<() -> Unit>() }
+    /** Nicht das allererste Bild: Filme beginnen oft im Schwarzen (µs) */
+    fun stelle(r: MediaMetadataRetriever): Long = minOf(1_000_000L, (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) * 333)
     private val stufen = intArrayOf(200, 400, 800, 1280)
     private fun stufe(px: Int) = when { px <= 200 -> 0; px <= 400 -> 1; px <= 800 -> 2; else -> 3 }
     /** Je eine Schlange fürs Handy und für OneDrive, damit langsames Netz die eigenen Bilder nicht aufhält */
@@ -69,7 +71,7 @@ object Vorschau {
     }
     private fun videoBild(f: File, px: Int): Bitmap? {
         val r = MediaMetadataRetriever()
-        return try { r.setDataSource(Tresor.quelle(f)); r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() }
+        return try { r.setDataSource(Tresor.quelle(f)); r.getScaledFrameAtTime(Vorschau.stelle(r), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() }
     }
     fun leeren() { cache.evictAll() }
 }

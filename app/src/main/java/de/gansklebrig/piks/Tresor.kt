@@ -65,7 +65,7 @@ object Tresor {
     /** Aus der Galerie oder, solange er offen ist, aus dem Tresor */
     fun medium(id: Long): Medium? = Lager.nachId[id] ?: synchronized(leihen) { leihen[id] }
     fun schluesselFuerEntwurf() = haupt?.clone()
-    fun vorschau(m: Medium, px: Int): android.graphics.Bitmap? = if (m.art == VIDEO) MediaMetadataRetriever().let { r -> try { r.setDataSource(quelle(File(ordner(), m.uri.lastPathSegment + Safe.ENDUNG))); r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() } }
+    fun vorschau(m: Medium, px: Int): android.graphics.Bitmap? = if (m.art == VIDEO) MediaMetadataRetriever().let { r -> try { r.setDataSource(quelle(File(ordner(), m.uri.lastPathSegment + Safe.ENDUNG))); r.getScaledFrameAtTime(Vorschau.stelle(r), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() } }
         else android.graphics.ImageDecoder.decodeBitmap(bild(File(ordner(), m.uri.lastPathSegment + Safe.ENDUNG))) { d, i, _ -> val z = px.toFloat() / minOf(i.size.width, i.size.height); if (z < 1f) d.setTargetSize(maxOf(1, (i.size.width * z).toInt()), maxOf(1, (i.size.height * z).toInt())); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
     /** Der Ordner, aus dem die meisten dieser Aufnahmen kommen */
     fun filmOrdner(l: List<Medium>): String { val f = faecher(); return l.filter { it.geheim }.groupingBy { f.lage(it.uri.lastPathSegment!!) }.eachCount().maxByOrNull { it.value }?.key ?: "" }
