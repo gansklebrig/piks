@@ -184,8 +184,12 @@ class MainActivity : Activity() {
     fun bestaetigen(bitte: () -> PendingIntent, danach: (Boolean) -> Unit) {
         try { val p = bitte(); antwort = danach; startIntentSenderForResult(p.intentSender, 9, null, 0, 0, 0) } catch (e: Exception) { antwort = null; android.util.Log.w("piks", "Bestätigung", e); Meldung.zeigen(this, "Android lässt das bei dieser Datei nicht zu."); danach(false) }
     }
+    private var dateiDa: ((android.net.Uri) -> Unit)? = null
+    /** Die Dateiauswahl von Android; braucht keine Erlaubnis, weil der Nutzer jede Datei selbst antippt */
+    fun dateiWaehlen(typen: Array<String>, danach: (android.net.Uri) -> Unit) { dateiDa = danach; try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, typen), 10) } catch (e: Exception) { dateiDa = null; Meldung.zeigen(this, "Auf diesem Handy gibt es keine Dateiauswahl.") } }
     override fun onActivityResult(n: Int, r: Int, d: Intent?) {
         super.onActivityResult(n, r, d)
+        if (n == 10) { val x = dateiDa; dateiDa = null; if (r == RESULT_OK) d?.data?.let { x?.invoke(it) }; return }
         if (n == 9) { val a = antwort; antwort = null; a?.invoke(r == RESULT_OK)
             if (r == RESULT_OK && Build.VERSION.SDK_INT >= 31 && !MediaStore.canManageMedia(this) && !Einst.an(this, "recht_gefragt", false)) { Einst.setze(this, "recht_gefragt", true); haupt.postDelayed({ if (!isDestroyed) Blatt(this).titel("Künftig ohne diese Rückfrage?", "Android fragt bei jedem Löschen und Verschieben nach. Du kannst Piks das einmal dauerhaft erlauben. Gelöschtes landet weiter im Papierkorb.").knoepfe("Erlauben", "So lassen") { Einstellungen.medienRecht(this) }.zeigen() }, 900) } }
     }

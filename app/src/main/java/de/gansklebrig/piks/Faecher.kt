@@ -21,8 +21,8 @@ class Faecher(val ordner: TreeSet<String> = TreeSet(), val von: HashMap<String, 
     /** Samt Unterordnern vergessen; die Dateien darin liegen danach lose, falls es sie noch gibt */
     fun weg(pfad: String) { ordner.removeAll { unter(it, pfad) }; von.values.removeAll { unter(it, pfad) }; titel.keys.removeAll { unter(it, pfad) } }
     private fun umziehen(alt: String, neu: String) { val o = ordner.filter { unter(it, alt) }; ordner.removeAll(o.toSet()); o.forEach { anlegen(neu + it.substring(alt.length)) }; for (e in von) if (unter(e.value, alt)) e.setValue(neu + e.value.substring(alt.length)); for (k in titel.keys.filter { unter(it, alt) }) titel.remove(k)?.let { titel.putIfAbsent(neu + k.substring(alt.length), it) } }
-    /** Das gewählte Titelbild, solange es noch in diesem Ordner liegt */
-    fun titelVon(pfad: String): String? = titel[pfad]?.takeIf { unter(lage(it), pfad) }
+    /** Das gewählte Titelbild: irgendein Bild aus dem Tresor. Ob es das noch gibt, prüft, wer es zeigt. */
+    fun titelVon(pfad: String): String? = titel[pfad]
     fun kinder(pfad: String): List<String> = ordner.filter { it != pfad && drueber(it) == pfad }
     fun ids(pfad: String, tief: Boolean): List<String> = von.filterValues { if (tief) unter(it, pfad) else it == pfad }.keys.toList()
     fun text() = StringBuilder("piks-ordnung 1\n").also { s -> ordner.forEach { s.append("o\t$it\n") }; von.toSortedMap().forEach { (i, p) -> s.append("f\t$i\t$p\n") }; titel.toSortedMap().forEach { (p, i) -> if (p in ordner) s.append("t\t$p\t$i\n") } }.toString()

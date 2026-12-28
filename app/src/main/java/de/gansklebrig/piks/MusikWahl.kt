@@ -23,7 +23,7 @@ class MusikWahl(c: Context, private val ueber: String = "Musik wählen", private
     /** Eine Seite der Auswahl; [stelle]/[rand] = wie weit sie gerollt ist */
     private class Ebene(val art: Int, val name: String = "", val wo: String = "") { var stelle = 0; var rand = 0 }
     /** [res] = 0: Überschrift */
-    private class Zeile(val res: Int, val t: String, val z: String = "", val r: String = "", val tun: () -> Unit = {})
+    private class Zeile(val res: Int, val t: String, val z: String = "", val r: String = "", val teilen: (() -> Unit)? = null, val tun: () -> Unit = {})
     private companion object { const val START = 0; const val ALLE = 1; const val ZULETZT = 2; const val ORDNER = 3; const val GEHOLT = 4; const val BANDCAMP = 5; const val ALBUM = 6; const val BC_ALLE = 7
         /** Bis zu so vielen Liedern stehen sie gleich auf der ersten Seite, dann gibt es nichts zu ordnen */ const val WENIG = 15; const val MERKEN = 20
         val SORTEN = listOf("Nach Name", "Neueste zuerst", "Kürzeste zuerst") }
@@ -39,7 +39,7 @@ class MusikWahl(c: Context, private val ueber: String = "Musik wählen", private
         override fun getView(i: Int, alt: View?, p: ViewGroup): View { val x = zeilen[i]; if (x.res == 0) return if (x.r.isEmpty()) context.bereich(x.t) else context.bereich(x.t, x.r) { x.tun() }
             val v = alt as? LinearLayout ?: context.zeile(R.drawable.ic_ton, "x", "x", "x"); (v.getChildAt(0) as ImageView).setImageResource(x.res)
             fun setz(tag: String, w: String) = v.findViewWithTag<TextView>(tag).apply { text = w; if (tag != "r") { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }; visibility = if (w.isEmpty()) GONE else VISIBLE }
-            setz("t", x.t); setz("z", x.z); setz("r", x.r); return v } }
+            setz("t", x.t); setz("z", x.z); setz("r", x.r); v.teilenKnopf(x.t, x.teilen); return v } }
     init {
         setBackgroundColor(Stil.grund); isClickable = true; val s = c.spalte(); addView(s, rahmen())
         s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), Rand.oben, dp(16), 0); addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { zurueck() }); addView(titel, lin(0, INHALT, 1f)) })
@@ -60,8 +60,8 @@ class MusikWahl(c: Context, private val ueber: String = "Musik wählen", private
     private fun geholte() = Lager.audio.filter { it.datei != null }
     private fun sortiert(l: List<Medium>) = when (sorte) { 1 -> l.sortedByDescending { it.datum }; 2 -> l.sortedBy { it.dauer }; else -> l.sortedBy { it.name.lowercase() } }
     private fun kopf(n: Int) = Zeile(0, lieder(n), r = if (n > 1) SORTEN[sorte] else "") { sorte = (sorte + 1) % SORTEN.size; Einst.p(context).edit().putInt("musik_sorte", sorte).apply(); hier.stelle = 0; hier.rand = 0; neu() }
-    private fun zeile(m: Medium) = Zeile(if (m.art == VIDEO) R.drawable.ic_film else R.drawable.ic_ton, m.name.substringBeforeLast('.'), if (m.datei != null) "Aus Mukke, ${pfad(m)}" else pfad(m).substringAfterLast('/').let { if (it.isEmpty()) "Ohne Ordner" else Ordner.schoen(it) }, dauer(m.dauer)) { fertig(m) }
-    private fun zeile(l: MukkeLied, mitAlbum: Boolean = true) = Zeile(R.drawable.ic_ton, l.name, listOf(l.kuenstler, if (mitAlbum) l.album else "").filter { it.isNotEmpty() }.joinToString(", ") + (if (l.bpm > 0) ", ${Math.round(l.bpm)} BPM" else "") + if (l.id in schonDa) ", schon geholt" else "", if (l.dauer > 0) dauer(l.dauer) else "") { holen(l) }
+    private fun zeile(m: Medium) = Zeile(if (m.art == VIDEO) R.drawable.ic_film else R.drawable.ic_ton, m.name.substringBeforeLast('.'), if (m.datei != null) "Aus Mukke, ${pfad(m)}" else pfad(m).substringAfterLast('/').let { if (it.isEmpty()) "Ohne Ordner" else Ordner.schoen(it) }, dauer(m.dauer), { tastaturWeg(); LiedTeilen.los(context.act, m) }) { fertig(m) }
+    private fun zeile(l: MukkeLied, mitAlbum: Boolean = true) = Zeile(R.drawable.ic_ton, l.name, listOf(l.kuenstler, if (mitAlbum) l.album else "").filter { it.isNotEmpty() }.joinToString(", ") + (if (l.bpm > 0) ", ${Math.round(l.bpm)} BPM" else "") + if (l.id in schonDa) ", schon geholt" else "", if (l.dauer > 0) dauer(l.dauer) else "", { tastaturWeg(); if (!LiedTeilen.los(context.act, l)) holen(l) { LiedTeilen.los(context.act, it) } }) { holen(l) }
     /** Die Ordner direkt unter [ab], leere Zwischenstufen übersprungen: Pfad → Zahl der Lieder darin und darunter */
     private fun ordner(l: List<Medium>, ab: String): List<Pair<String, Int>> { val vor = if (ab.isEmpty()) "" else "$ab/"; val gr = l.filter { pfad(it).startsWith(vor) && pfad(it) != ab }.groupBy { vor + pfad(it).substring(vor.length).substringBefore('/') }
         return gr.map { (p, x) -> var q = p; while (x.none { pfad(it) == q }) { val n = x.map { q + "/" + pfad(it).substring(q.length + 1).substringBefore('/') }.toHashSet(); if (n.size != 1) break; q = n.first() }; q to x.size }.sortedBy { it.first.substringAfterLast('/').lowercase() } }
@@ -79,6 +79,7 @@ class MusikWahl(c: Context, private val ueber: String = "Musik wählen", private
                 } else { val z = zuletzt(); val g = geholte(); val h = eigene()
                     if (z.isNotEmpty()) o += Zeile(R.drawable.ic_zuruecksetzen, "Zuletzt benutzt", z.take(3).joinToString(", ") { it.name.substringBeforeLast('.') }, zahl(z.size)) { auf(Ebene(ZULETZT, "Zuletzt benutzt")) }
                     if (mitMukke) o += Zeile(R.drawable.ic_album, "Bandcamp-Sammlung", if (alleLieder.isEmpty()) grund.ifEmpty { "Piks fragt Mukke nach deinen Liedern …" } else "Aus Mukke, nach Alben", if (alleLieder.isEmpty()) "" else zahl(alleLieder.size)) { auf(Ebene(BANDCAMP, "Bandcamp-Sammlung")) }
+                    Sicht.musik(context).sorted().map { p -> p to h.count { pfad(it) == p || pfad(it).startsWith("$p/") } }.filter { it.second > 0 }.let { l -> if (l.isNotEmpty() && h.size + g.size > WENIG) { o += Zeile(0, "Deine Musikordner", r = "Ändern") { Sicht.musikWahl(context.act) }; l.forEach { o += ordnerZeile(it.first, it.second) }; o += Zeile(0, "Weitere Quellen") } }
                     if (g.isNotEmpty() && h.size + g.size > WENIG) o += Zeile(R.drawable.ic_holen, "Schon geholt", "Bandcamp-Lieder auf dem Handy", zahl(g.size)) { auf(Ebene(GEHOLT, "Schon geholt")) }
                     if (mitVideo) o += Zeile(R.drawable.ic_film, "Ton aus einem Video", "Läuft durch, die anderen Aufnahmen werden darauf geschnitten") { ausVideo() }
                     if (h.size + g.size <= WENIG) songs(h + g) else { o += Zeile(R.drawable.ic_ton, "Alle Lieder auf dem Handy", "", zahl(h.size + g.size)) { auf(Ebene(ALLE, "Alle Lieder")) }
@@ -102,9 +103,9 @@ class MusikWahl(c: Context, private val ueber: String = "Musik wählen", private
     // ---------- Holen und fertig ----------
     private fun laden() { val app = context.applicationContext; Thread { val e = runCatching { MukkeBib.lesen(app) }; val da = runCatching { val h = HashSet<String>(); Lager.db.rawQuery("SELECT quelle FROM lied", null).use { while (it.moveToNext()) h += it.getString(0) }; h }.getOrDefault(HashSet()); haupt.post { if (weg) return@post; schonDa += da; val l = e.getOrNull()
         if (l != null) { alleLieder = l; grund = if (l.isEmpty()) "In Mukke sind noch keine Bandcamp-Lieder. Melde dich dort bei Bandcamp an." else "" } else { e.exceptionOrNull()?.let { android.util.Log.w("piks", "Mukke", it) }; if (alleLieder.isEmpty()) grund = (e.exceptionOrNull() as? MukkeBib.Fehler)?.message ?: "Mukke antwortet nicht. Öffne die App einmal und versuch es dann noch mal." }; merken(); neu() } }.start() }
-    private fun holen(l: MukkeLied) { if (holt) return; holt = true; val a = context.act; val app = a.applicationContext; tastaturWeg(); Meldung.zeigen(a, "„${l.name}“ wird geholt …", "Stopp", 120000) { stopp = true }; stopp = false
+    private fun holen(l: MukkeLied, dann: (Medium) -> Unit = ::fertig) { if (holt) return; holt = true; val a = context.act; val app = a.applicationContext; tastaturWeg(); Meldung.zeigen(a, "„${l.name}“ wird geholt …", "Stopp", 120000) { stopp = true }; stopp = false
         Thread { val e = runCatching { Rechnet.mit("Lied wird geholt") { lf -> MukkeBib.holen(app, l, { lf.stand(it) }) { weg || stopp } } }; haupt.post { holt = false; if (weg) return@post; val m = e.getOrNull()
-            if (m != null) { Meldung.zeigen(a, "Da ist es", ms = 700); fertig(m) } else { val x = e.exceptionOrNull(); if (x is InterruptedException) Meldung.zeigen(a, "Gestoppt", ms = 1200) else { android.util.Log.w("piks", "Lied holen", x); Meldung.zeigen(a, (x as? MukkeBib.Fehler)?.message ?: "Das Lied ließ sich nicht holen.", ms = 5000) } } } }.start() }
+            if (m != null) { Meldung.zeigen(a, "Da ist es", ms = 700); schonDa += l.id; dann(m) } else { val x = e.exceptionOrNull(); if (x is InterruptedException) Meldung.zeigen(a, "Gestoppt", ms = 1200) else { android.util.Log.w("piks", "Lied holen", x); Meldung.zeigen(a, (x as? MukkeBib.Fehler)?.message ?: "Das Lied ließ sich nicht holen.", ms = 5000) } } } }.start() }
     @Volatile private var stopp = false
     private fun ausVideo() { val a = context.act; tastaturWeg(); a.schichtAuf(RasterSeite(context, "Von welchem Video kommt der Ton?", { Sicht.sichtbar.filter { it.art == VIDEO } }, RasterSeite.WAHL).also { s -> s.gewaehlt = { m -> a.schichtAb(s, true); val app = a.applicationContext
         Lager.io.execute { val ja = mitTon(app, m); haupt.post { if (weg) return@post; if (ja) fertig(m) else Meldung.zeigen(a, "In diesem Video ist kein Ton.", ms = 4000) } } } }) }
