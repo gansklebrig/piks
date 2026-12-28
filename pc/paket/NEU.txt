@@ -1,7 +1,5 @@
-Fotos: Zauberstab, Zeichnen, Verpixeln, Entfernen
+Fotos aufräumen und bearbeiten
 
-- Zauberstab: gleicht Licht und Farben mit einem Klick aus und rückt einen schiefen Horizont gerade.
-- Neuer Reiter „Zeichnen“ beim Bearbeiten: mit dem Stift malen, Text ins Bild setzen.
-- Verpixeln von Hand oder alle Gesichter auf einmal. Schau danach kurz, ob eines fehlt.
-- Entfernen: Störendes übermalen, Piks füllt die Stelle aus der Umgebung.
-- Alles bleibt beim Drehen und Zuschneiden an seinem Platz, und Strg Z nimmt es zurück. Gespeichert wird wie immer ein neues Foto.
+- Unter „Doppelte“ gibt es jetzt auch „Fast gleich“ und „Unscharf“: Piks findet Fotoreihen, stellt das schärfste nach vorn und zeigt Verwackeltes. Gelöscht wird nur, was du markierst, und nur in den Papierkorb.
+- Zauberstab beim Bearbeiten: gleicht Licht und Farben mit einem Klick aus und rückt einen schiefen Horizont gerade.
+- Neuer Reiter „Zeichnen“: mit dem Stift malen, Text ins Bild setzen, verpixeln (auch alle Gesichter auf einmal) und Störendes entfernen.

@@ -86,6 +86,10 @@ Ganz oben unter „Ganzer Film“ steht das **Profil**. Es merkt sich alle Einst
 
 - **Ultrabreit (UWQHD):** Unter „Format“ auf „Ultrabreit 21:9“. Beim Speichern gibt es dann 3440 × 1440, dazu 2560 × 1080 und 3840 × 1608. Auch Collagen und der Zuschnitt von Fotos kennen 21:9.
 
+### Fast gleiche und unscharfe Fotos
+
+Links auf **Doppelte**, dann oben „Fast gleich“ oder „Unscharf“. „Fast gleich“ sammelt Fotos, die kurz hintereinander entstanden sind und beinahe dasselbe zeigen, das schärfste steht vorn. „Nur das beste“ markiert den Rest, Favoriten und bearbeitete Bilder nie. Gelöscht wird nur Markiertes, und nur in den Papierkorb.
+
 ## Videocollage
 Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
 - **Anordnung:** zwei, drei oder vier Felder oder ein kleines Fenster im großen Bild. Das Fenster ziehst du an seinen Platz, die Ecke ändert die Größe. Es kann rund sein und später erscheinen.
