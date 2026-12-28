@@ -55,6 +55,7 @@
             </intent-filter>
         </activity>
         <provider android:name=".Teiler" android:authorities="de.gansklebrig.piks.teilen" android:exported="false" android:grantUriPermissions="true" />
+        <provider android:name=".Kammer" android:authorities="de.gansklebrig.piks.kammer" android:exported="false" android:grantUriPermissions="false" />
         <receiver android:name=".RueckblickWidget" android:exported="false" android:label="@string/rueckblick">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_rueckblick" />

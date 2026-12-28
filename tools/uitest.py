@@ -1381,6 +1381,47 @@ def main():
             los(); tipp("Alben", True); time.sleep(2); runter("Ordner Lagerfeuer"); braucht("Ordner Lagerfeuer"); return f"{[n for n, _ in oben]}, zurück: {da_}"
         finally:
             adb(f"am force-stop {PKG}"); adb(f"rm -r {P}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d)
+    @schritt("Tresor-Film: schneiden, bei geschlossenem Tresor fertig rechnen, Entwurf")
+    def _():
+        D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip(); P = "/sdcard/Pictures/Kammer"
+        def als_root(f):
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30)
+            try: return f()
+            finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        def los(): adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez tresor_bild true"); time.sleep(4)
+        def halte(s): b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1.2)
+        def zum(): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); time.sleep(1.5)
+        def auf(): zum(); braucht("Tresor öffnen"); time.sleep(.6); adb("input text Feuer1234"); time.sleep(.6); tipp("Öffnen", True); time.sleep(6)
+        weg_ = f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml"; adb(f"am force-stop {PKG}"); als_root(lambda: geraet(weg_)); adb(f"mkdir -p {P}")
+        for i, (f, t) in enumerate((("0xA01818", 400), ("0x187818", 800), ("0xA88C14", 1600))): run(f"ffmpeg -y -loglevel error -f lavfi -i \"color={f}:size=640x360:rate=30:duration=3\" -f lavfi -i \"sine=frequency={t}:duration=3\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(300 - i)} /tmp/kammer{i}.mp4; adb push /tmp/kammer{i}.mp4 {P}/kammer{i}.mp4", 90)
+        scan(); los()
+        try:
+            zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); time.sleep(4); los()
+            tipp("Alben", True); time.sleep(2); runter("Ordner Kammer"); halte("Ordner Kammer"); runter("Ganzen Ordner in den Tresor"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False); time.sleep(4); erlauben(); time.sleep(3)
+            los(); auf(); braucht("Kammer, 3"); halte("Kammer, 3"); foto("tf_menue"); tipp("Film daraus machen"); time.sleep(1); tipp("Selbst schneiden"); time.sleep(4); foto("tf_film"); braucht("Stück 3,")
+            adb("logcat -c"); tipp("Stück 1,"); time.sleep(1.5); tipp("Film-Vorschau"); time.sleep(2.5); foto("tf_spielt"); tipp("Film-Vorschau"); time.sleep(1)
+            vorher = adb("ls /sdcard/Movies/Piks/ 2>/dev/null"); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); time.sleep(1.5); foto("tf_rechnet"); adb("input keyevent 3"); ende = time.time() + 300; n = []
+            while time.time() < ende:
+                time.sleep(12); n = als_root(lambda: geraet(f"ls {D}")).split()
+                if sum(x.endswith(".piks") for x in n) == 4: break
+            if sum(x.endswith(".piks") for x in n) != 4: raise RuntimeError("Film kam nicht im Tresor an: " + str(n) + adb("logcat -d -s piks")[-1500:])
+            time.sleep(3); rest = als_root(lambda: geraet(f"ls /data/data/{PKG}/cache; cat /data/data/{PKG}/databases/galerie.db* | strings | grep -E '^.{{0,80}}geheim|kammer[0-9]' | cut -c1-90"))
+            if any(x in rest for x in (".pcm", "film.mp4", "probe")): raise RuntimeError("Offene Reste: " + rest)
+            if "geheim" not in rest: raise RuntimeError("Kein verschlüsselter Entwurf: " + rest)
+            if adb("ls /sdcard/Movies/Piks/ 2>/dev/null") != vorher: raise RuntimeError("Der Film liegt offen in Movies")
+            los(); tipp("Alben", True); time.sleep(2)
+            if da("Angefangene Filme", 1): foto("tf_alben")
+            los(); auf(); braucht("Kammer, 4"); foto("tf_tresor"); tipp("Menü", True); time.sleep(1); tipp("Angefangene Filme"); time.sleep(2); foto("tf_entwurf"); tipp("3 Stücke"); time.sleep(3); braucht("Stück 3,"); zurueck(); time.sleep(1); zurueck(); time.sleep(1)
+            if not da("Kammer, 4", 3): los(); auf()
+            tipp("Kammer, 4"); time.sleep(2); foto("tf_ordner"); halte("Video 1,"); tipp("Herausholen"); time.sleep(6); neu_ = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x not in vorher.split()]
+            if len(neu_) != 1: raise RuntimeError(f"Herausgeholt: {neu_}")
+            run(f"adb pull '/sdcard/Movies/Piks/{neu_[0]}' /tmp/tf.mp4", 60); lang = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/tf.mp4").split()[0]); farben = []
+            for t in (1.5, 4.5, 7.5): b = subprocess.run(f"ffmpeg -loglevel error -ss {t} -i /tmp/tf.mp4 -frames:v 1 -vf scale=1:1 -f rawvideo -pix_fmt rgb24 -", shell=True, capture_output=True).stdout; farben.append(tuple(b[:3]))
+            import numpy as np
+            a = mono("/tmp/tf.mp4"); hz = [round(float(np.argmax(np.abs(np.fft.rfft(a[int(t * 48000):int(t * 48000) + 24000])))) * 2) for t in (1.2, 4.2, 7.2)]
+            if abs(lang - 9) > .4 or not all(abs(x - y) < 12 for x, y in zip(hz, (400, 800, 1600))) or any(sum(abs(x - y) for x, y in zip(f, g)) > 60 for f, g in zip(farben, ((160, 24, 24), (24, 120, 24), (168, 140, 20)))): raise RuntimeError(f"Film stimmt nicht: {lang} s, {hz} Hz, {farben}")
+            return f"{lang} s, {hz} Hz, {farben}"
+        finally: adb(f"am force-stop {PKG}"); adb(f"rm -r {P}"); als_root(lambda: geraet(weg_)); scan(); neu()
     @schritt("Mehrere Ordner in den Tresor: ohne Passwort, Titelbild")
     def _():
         D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip()

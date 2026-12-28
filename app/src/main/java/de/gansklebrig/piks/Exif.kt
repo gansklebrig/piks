@@ -16,7 +16,7 @@ object Exif {
     class Daten(val kamera: String, val werte: String)
 
     /** Mit Aufnahmeort, wenn erlaubt */
-    fun original(c: Context, m: Medium): Uri = if (m.datei == null && c.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    fun original(c: Context, m: Medium): Uri = if (m.datei == null && !m.geheim && c.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
         MediaStore.setRequireOriginal(m.uri) else m.uri
 
     private fun auf(c: Context, m: Medium): ExifInterface? = runCatching { c.contentResolver.openInputStream(original(c, m)) }.recoverCatching { c.contentResolver.openInputStream(m.uri) }.getOrNull()?.use { ExifInterface(it) }
