@@ -7,7 +7,7 @@ function tresorVerlassen() { if (stand.tresor?.offen) { clearTimeout(tresorUhr);
 // Im Film heißen sie „s-<Kennung>“. Sie stehen in D.nach, aber nie in D.alle: Keine Übersicht und keine Suche zeigt sie.
 let geheime = []; const geheimFilm = P => [...P.l.map(k => herkunft(k.id)), ...P.quellen, P.musik || ''].some(x => x.startsWith('s-')); const filmOffen = () => schichten.some(s => s.geheim?.());
 const geheimDazu = () => geheime.forEach(d => D.nach.set(d.id, d)); const geheimWeg = () => { geheime.forEach(d => { D.nach.delete(d.id); delete D.momente[d.id]; }); geheime = []; };
-function geheimMerken(l) { geheimWeg(); if (stand.tresor.fremd) return; geheime = l.map(d => ({ ...d, id: 's-' + d.id, o: 'Tresor', f: false, z: 0 })); geheimDazu(); for (const [i, m] of Object.entries(tresorAlle.momente || {})) if (D.nach.has('s-' + i)) D.momente['s-' + i] = m; }
+function geheimMerken(l) { geheimWeg(); if (stand.tresor.fremd) return; geheime = l.map(d => { const x = new Date(d.d); return { ...d, id: 's-' + d.id, o: 'Tresor', f: false, z: 0, m: x.getFullYear() * 12 + x.getMonth() }; }); geheimDazu(); for (const [i, m] of Object.entries(tresorAlle.momente || {})) if (D.nach.has('s-' + i)) D.momente['s-' + i] = m; }
 const ausTresor = d => d.id.startsWith('s-');
 /** Nach dem Speichern: die Seite dahinter zeigt das Neue */
 async function nachBearbeitung() { await bestandLaden(); if (ort === 'tresor' && stand.tresor?.offen) seite('tresor'); else auffrischen(); }
