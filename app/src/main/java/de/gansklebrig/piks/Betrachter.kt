@@ -128,8 +128,9 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
             } else {
                 k(R.drawable.ic_teilen, "Teilen") { jetzt?.let { Tresor.teilen(c.act, listOf(it)) } }
                 k(R.drawable.ic_schloss, "Herausholen") { jetzt?.let { Tresor.heraus(c.act, listOf(it)) } }
-                k(R.drawable.ic_ordner, "Ordner") { jetzt?.let { Tresor.verschieben(c.act, listOf(it)) } }
+                k(R.drawable.ic_stift, "Bearbeiten") { bearbeiten() }
                 k(R.drawable.ic_muell, "Löschen") { jetzt?.let { Tresor.loeschen(c.act, listOf(it)) } }
+                k(R.drawable.ic_mehr, "Mehr") { mehrTresor() }
                 herz.visibility = INVISIBLE
             }
         }
@@ -253,7 +254,20 @@ class Betrachter(c: Context, private val holen: () -> List<Medium>, start: Mediu
     private fun diaEnde() { dia = false; haupt.removeCallbacks(diaTakt); Wach.halten(this, "dia", false); neuesBild(); Meldung.zeigen(context.act, "Diashow beendet", ms = 1500) }
 
     // ---------- Aktionen ----------
+    /** Dieselbe Aufnahme, wie die Werkzeuge sie brauchen; was dabei entsteht, kommt wieder in den Tresor */
+    private fun ausTresor(): Medium? = jetzt?.let { Tresor.fuerFilm(listOf(it)).firstOrNull() } ?: null.also { Meldung.zeigen(context.act, "Diese Datei muss erst verschlüsselt werden. Öffne den Tresor noch einmal.") }
+    private fun mehrTresor() { val roh = jetzt ?: return; val m = ausTresor() ?: return; val a = context.act; val b = Blatt(context)
+        fun auf(s: () -> android.view.View) { stopp(); neuesBild(); a.schichtAuf(s()) }
+        if (m.art == VIDEO) b.gruppe("Video") {
+            zeile(R.drawable.ic_film, "Film oder Autoschnitt", "Mit Musik, Übergängen, rückwärts und Bumerang") { stopp(); neuesBild(); Aktionen.filmAus(a, m.name, listOf(m)) }
+            zeile(R.drawable.ic_haken, "Beste Momente markieren", "Sie kommen beim Autoschnitt sicher in den Film") { auf { MomentSeite(context, listOf(m)) } }
+            zeile(R.drawable.ic_ton, "Musik dazu", "Ein Lied frei darunterlegen, ganz ohne Takt") { auf { MusikSeite(context, m) } }
+            zeile(R.drawable.ic_ton, "Guter Ton", "Handyton durch eine saubere Aufnahme ersetzen") { auf { TonSeite(context, m) } }
+        }
+        b.gruppe("Ordnen") { zeile(R.drawable.ic_ordner, "In einen Ordner", "Im Tresor") { Tresor.verschieben(a, listOf(roh)) }; zeile(R.drawable.ic_dia, "Diashow ab hier") { diashow() } }
+        b.zeigen() }
     private fun bearbeiten() {
+        if (tresor) { val t = ausTresor() ?: return; val a = context.act; if (t.gif) { Meldung.zeigen(a, "Bewegte Bilder lassen sich nicht bearbeiten."); return }; stopp(); neuesBild(); a.schichtAuf(if (t.art == VIDEO) VideoSchnitt(context, t) else Bearbeiter(context, t) { Meldung.zeigen(a, "Das neue Bild liegt im Tresor") }); return }
         val m = jetzt ?: return
         if (online) { if (m.gif) { Meldung.zeigen(context.act, "Bewegte Bilder lassen sich nicht bearbeiten."); return }   // erst holen, dann die Datei auf dem Handy bearbeiten
             val a = context.act; stopp(); neuesBild(); Online.holen(a, listOf(m)) { h -> if (!zu) a.schichtAuf(if (h.art == VIDEO) VideoSchnitt(a, h) else Bearbeiter(a, h) { neu -> Lager.laden { Lager.nachId[neu]?.let { x -> val v = Betrachter(a, { Lager.alle }, x); a.schichtAuf(v); v.auf(null) } } }) }; return }

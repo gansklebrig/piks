@@ -271,7 +271,7 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
             val e = runCatching { Rechnet.mit("Bild wird gespeichert") { Fotos.schreiben(a, m, fest) } }
             haupt.post {
                 speichert = false; sichern.text = "Speichern"
-                e.onSuccess { id -> weg(); fertig(id); Fertig.zeigen(a, "Gespeichert, das Original bleibt erhalten", listOf(id), ansehen = false, ms = 5000) }.onFailure { Meldung.zeigen(a, "Speichern ging nicht: ${it.message ?: "unbekannter Fehler"}") }
+                e.onSuccess { id -> weg(); fertig(id); if (id > 0) Fertig.zeigen(a, "Gespeichert, das Original bleibt erhalten", listOf(id), ansehen = false, ms = 5000) }.onFailure { Meldung.zeigen(a, "Speichern ging nicht: ${it.message ?: "unbekannter Fehler"}") }
             }
         }
     }
@@ -392,8 +392,8 @@ class Bearbeiter(c: Context, private val m: Medium, private val fertig: (Long) -
 
 object Fotos {
     /** Rechnet das Rezept in voller Auflösung auf das Original und legt die Kopie daneben. Hintergrund-Thread. */
-    fun schreiben(a: Context, m: Medium, r: Rezept): Long {
-        val quelle = Lager.original[m.id]?.let { Lager.nachId[it] } ?: m
+    fun schreiben(a: Context, m: Medium, r: Rezept): Long { val quelle = Lager.original[m.id]?.let { Lager.nachId[it] } ?: m; val z = Tresor.ablage(listOf(quelle)); return try { rechnen(a, m, quelle, r, z) } finally { z?.close() } }
+    private fun rechnen(a: Context, m: Medium, quelle: Medium, r: Rezept, ziel: Tresor.Ablage?): Long {
         fun lies(grenze: Long) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.contentResolver, quelle.uri)) { d, i, _ ->
             d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; d.isMutableRequired = r.flecke.isNotEmpty(); val n = i.size.width.toLong() * i.size.height; if (n > grenze) { val f = Math.sqrt(grenze.toDouble() / n); d.setTargetSize((i.size.width * f).toInt(), (i.size.height * f).toInt()) } }
         fun rechnen(grenze: Long): Bitmap {
@@ -404,6 +404,7 @@ object Fotos {
         val png = quelle.mime == "image/png"; val f = File.createTempFile("bearbeitet", ".tmp", a.cacheDir)
         f.outputStream().use { if (!aus.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 95, it)) throw IllegalStateException("Bild nicht schreibbar") }; aus.recycle()
         if (!png) runCatching { Exif.uebertragen(a, quelle, f) }
+        if (quelle.geheim) try { ziel!!.foto(f, quelle.name.substringBeforeLast('.') + "_bearbeitet" + if (png) ".png" else ".jpg", quelle.datum, if (png) "image/png" else "image/jpeg"); return 0 } finally { f.delete() }
         val cr = a.contentResolver; val ordner = quelle.pfad.takeIf { it.substringBefore('/') in setOf("DCIM", "Pictures") } ?: "Pictures/Piks"
         val u = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, quelle.name.substringBeforeLast('.') + "_bearbeitet" + if (png) ".png" else ".jpg"); put(MediaStore.MediaColumns.MIME_TYPE, if (png) "image/png" else "image/jpeg")

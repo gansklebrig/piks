@@ -123,18 +123,20 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private fun einzelbild() {
         val us = (band.stelle * m.dauer * 1000).toLong(); val a = context.act; val f0 = farbe.kopie()
         Lager.io.execute {
-            val e = runCatching {
+            val e = runCatching { val ziel = Tresor.ablage(listOf(m)); try {
                 val r = MediaMetadataRetriever(); val b0 = try { r.setDataSource(a, m.uri); r.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST) } finally { r.release() } ?: throw IllegalStateException()
                 val soft = if (b0.config == Bitmap.Config.HARDWARE) b0.copy(Bitmap.Config.ARGB_8888, false) else b0; val b = if (f0.leer) soft else { val rz = Rezept(); rz.farbe.nimm(f0); val q = Faerber.anwenden(soft, f0, false); Bitmap.createBitmap(q.width, q.height, Bitmap.Config.ARGB_8888).also { rz.malen(Canvas(it), q) } }
                 val f = File(a.cacheDir, "einzelbild.tmp"); val g = if (dreh == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(dreh.toFloat()) }, true)
                 f.outputStream().use { g.compress(Bitmap.CompressFormat.JPEG, 95, it) }
                 val x = android.media.ExifInterface(f.path); x.setAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL, java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US).format(m.datum)); x.saveAttributes()
-                ablegen(a, f, m.name.substringBeforeLast('.') + "_Bild.jpg", "image/jpeg", false)
+                ablegen(a, f, m.name.substringBeforeLast('.') + "_Bild.jpg", "image/jpeg", false, ziel) } finally { ziel?.close() }
             }
-            haupt.post { if (e.isSuccess) { Lager.laden(); Fertig.zeigen(a, "Einzelbild gespeichert", listOf(e.getOrThrow())) } else Meldung.zeigen(a, "Das Einzelbild ließ sich nicht speichern.") }
+            haupt.post { if (e.getOrNull() == 0L) Meldung.zeigen(a, "Das Einzelbild liegt jetzt im Tresor") else if (e.isSuccess) { Lager.laden(); Fertig.zeigen(a, "Einzelbild gespeichert", listOf(e.getOrThrow())) } else Meldung.zeigen(a, "Das Einzelbild ließ sich nicht speichern.") }
         }
     }
-    private fun ablegen(a: Context, f: File, name: String, mime: String, video: Boolean): Long {
+    /** 0 = liegt im Tresor, weil die Aufnahme von dort ist */
+    private fun ablegen(a: Context, f: File, name: String, mime: String, video: Boolean, ziel: Tresor.Ablage? = null): Long {
+        if (ziel != null) try { if (video) ziel.video(f, name.removeSuffix(".mp4"), m.datum) else ziel.foto(f, name, m.datum); return 0 } finally { f.delete() }
         val cr = a.contentResolver; val top = m.pfad.substringBefore('/'); val pf = if (top == "DCIM" || (video && top == "Movies")) m.pfad else if (video) "Movies/Piks" else "Pictures/Piks"
         val u = cr.insert(if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime); put(MediaStore.MediaColumns.RELATIVE_PATH, pf); put(MediaStore.MediaColumns.DATE_TAKEN, m.datum); put(MediaStore.MediaColumns.IS_PENDING, 1) })!!
         try { cr.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null); val id = android.content.ContentUris.parseId(u); Lager.datumMerken(id, m.datum); return id } catch (e: Exception) { cr.delete(u, null, null); throw e } finally { f.delete() }
@@ -143,6 +145,7 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
     private fun speichern() {
         if (schreibt) return
         if (von <= 0f && bis >= 1f && dreh == 0 && farbe.leer && tempo == 1f && ruhig == 0 && musik == null) { Meldung.zeigen(context.act, "Noch nichts geändert. Schieb die goldenen Griffe ändere Farben oder leg Musik darunter."); return }
+        val ziel = try { Tresor.ablage(listOf(m)) } catch (e: Arbeit.Grund) { Meldung.zeigen(context.act, e.message!!); return }
         schreibt = true; ab = false; if (laeuft) wechseln(); val a = context.act; sichern.text = "0 %"; val f0 = farbe.kopie(); val t0 = tempo; val ru = ruhig; val rechnen = !f0.leer || t0 != 1f || ru > 0; val v = (von * m.dauer * 1000).toLong(); val b = if (bis >= 1f) Long.MAX_VALUE else (bis * m.dauer * 1000).toLong(); val d = dreh; val kurz = von > 0f || bis < 1f
         Wach.halten(this@VideoSchnitt, "rechnet", true)
         if (rechnen) Meldung.zeigen(a, "Das Video wird neu berechnet. Lass Piks solange offen.", ms = 6000)
@@ -153,9 +156,9 @@ class VideoSchnitt(c: Context, private val m: Medium) : FrameLayout(c), Schicht 
                 var k: Ruhe.Korrektur? = null; if (ru > 0) { k = Beruhigen.messen(a, m, v, b, { ab }) { melde(it * .4f) }.korrektur(if (ru == 1) 0f else 1f); android.util.Log.i("piks", "Ruck ${k?.vorher} -> ${k?.nachher}") }
                 VideoFarbe.schreiben(a, m, f, v, b, d, f0, t0, k, { ab }) { melde(if (ru > 0) .4f + it * .6f else it) } }
                 if (mu != null) { lf.text = "Musik wird unterlegt"; val mu = mu.copy(ein = mu.ein + frueher); val g = File(a.cacheDir, "schnitt_musik.mp4"); val z = Musik.ausDatei(f); try { Musik.schreiben(a, z, g, 0, Long.MAX_VALUE, mu, { ab }) { ganz(.7f + it * .3f) } } catch (x: Throwable) { g.delete(); throw x }; f.delete(); f = g } }
-                 ablegen(a, f, m.name.substringBeforeLast('.') + (if (t0 < 1) "_Zeitlupe" else if (t0 > 1) "_Zeitraffer" else if (ru > 0) "_ruhig" else if (mu != null) "_Musik" else if (f0.leer && kurz) "_gekürzt" else "_bearbeitet") + ".mp4", "video/mp4", true) }
-            lf.ende(); f.delete(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Video speichern", it) }
-            haupt.post { schreibt = false; sichern.text = "Speichern"; Wach.halten(this@VideoSchnitt, "rechnet", false); if (e.isSuccess) { zu(); Lager.laden(); Fertig.zeigen(a, "Als neues Video gespeichert", listOf(e.getOrThrow())) } else Meldung.zeigen(a, if (ab) "Abgebrochen, das Original ist unverändert" else "Dieses Video lässt sich hier nicht bearbeiten.") }
+                 ablegen(a, f, m.name.substringBeforeLast('.') + (if (t0 < 1) "_Zeitlupe" else if (t0 > 1) "_Zeitraffer" else if (ru > 0) "_ruhig" else if (mu != null) "_Musik" else if (f0.leer && kurz) "_gekürzt" else "_bearbeitet") + ".mp4", "video/mp4", true, ziel) }
+            lf.ende(); f.delete(); ziel?.close(); e.exceptionOrNull()?.let { android.util.Log.w("piks", "Video speichern", it) }
+            haupt.post { schreibt = false; sichern.text = "Speichern"; Wach.halten(this@VideoSchnitt, "rechnet", false); if (e.getOrNull() == 0L) { zu(); Meldung.zeigen(a, "Das neue Video liegt im Tresor") } else if (e.isSuccess) { zu(); Lager.laden(); Fertig.zeigen(a, "Als neues Video gespeichert", listOf(e.getOrThrow())) } else Meldung.zeigen(a, if (ab) "Abgebrochen, das Original ist unverändert" else "Dieses Video lässt sich hier nicht bearbeiten.") }
         }.start()
     }
 
