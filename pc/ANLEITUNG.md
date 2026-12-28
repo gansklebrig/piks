@@ -112,6 +112,7 @@ Handy und PC gleichen Favoriten, Alben, Momente und Namen von Personen ab. Bilde
 - Dateien im Tresor sind verschlüsselt und nur mit deinem Passwort zu sehen. **Schreib es dir auf.** Ohne Passwort sind sie verloren.
 - Beim Hineinlegen prüft Piks die verschlüsselte Kopie und legt das Original in den Papierkorb. **Leere danach den Papierkorb**, sonst ist es dort noch zu sehen.
 - **Doppelte:** links in der Leiste, dann „Suchen“. Piks findet dieselbe Datei an mehreren Stellen, auch unter anderem Namen. „Überall nur eins“ markiert alles bis auf je eine, vor dem Löschen vergleicht Piks Byte für Byte, Gelöschtes liegt im Papierkorb. Alben und Herz gehen auf die über, die bleibt. Was nur in OneDrive liegt, wird nicht verglichen.
+- **Mehrere Ordner auf einmal:** Unter „Ordner“ oder „Alben“ den Kreis oben links anklicken (oder Strg und Klick), dann „In den Tresor“. Jeder wird dort ein eigener Ordner. Genauso nimmst du mehrere aus der Galerie oder machst aus allen einen Film.
 - **Ordner im Tresor:** Unter „Ordner“ oder „Alben“ auf die drei Punkte, dann „Ganzen Ordner in den Tresor“, Unterordner kommen mit. Im Tresor holst du ihn über die drei Punkte mit „Ganzen Ordner herausholen“ zurück, auf Wunsch an den alten Platz. Eigene Ordner: „Neuer Ordner“, oder Dateien auswählen und „In einen Ordner“.
 - **Herausholen:** Liegt der Zielordner in OneDrive, fragt Piks vorher nach, denn Windows lädt dort alles von selbst hoch.
 - Der Tresor schließt sich, wenn du ihn verlässt, das Fenster kleinmachst oder einige Minuten nichts tust.

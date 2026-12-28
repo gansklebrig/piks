@@ -2,6 +2,7 @@ Effekte auf der Grafikkarte, mehr zugleich
 
 - Effekte und Übergänge malt jetzt die Grafikkarte, wenn sie dieselben Bilder liefert wie der Prozessor. Das prüft Piks einmal selbst.
 - Mit Grafikkarte rechnet Piks bis zu sechs Abschnitte eines Films zugleich und nutzt dafür mehr Arbeitsspeicher.
+- Mehrere Ordner oder Alben auf einmal: den Kreis oben links anklicken, dann alle zusammen in den Tresor legen, aus der Galerie nehmen oder zu einem Film machen.
 - „Was in der Galerie erscheint“: Ausgenommenes steht jetzt für sich und nicht mehr zwischen den anderen, auch beim Suchen. Ganze Ordner mit allen Unterordnern lassen sich mit einem Klick ausschalten.
 - Hauptvideo: Am Stück unter „Ton“ auf „Zum Hauptvideo machen“. Sein Ton läuft durch den ganzen Film, die anderen sind still, bis du sie einzeln einschaltest. Der Ton lässt sich an jedem Stück herausschneiden, später beginnen oder früher beenden und vom Bild trennen.
 - Die Grafikkarte verpackt fertige Filme und liest Videos ein, wenn das bei dir schneller geht. Piks probiert es beim ersten Film selbst aus. Beim Speichern steht dabei, ob sie mitrechnet.
