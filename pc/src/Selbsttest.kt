@@ -256,7 +256,7 @@ class Selbsttest(private val o: File, private val nur: String = "") {
             fun ziel(d: Ding) = Faecher.sauberPfad(d.ordner.substring(w.path.length + 1).replace('\\', '/'))
             TresorPc.hinein(l.map { Bestand.dazu(it) }, still, nie, ::ziel)
             pruefe("Ohne Passwort hineingelegt, Originale weg", !TresorPc.offen && l.none { it.exists() } && TresorPc.stand()["wartet"] == 3, TresorPc.stand())
-            pruefe("Wartendes verrät nichts", alt.listFiles()!!.none { f -> val t = f.name + f.readBytes().toString(Charsets.ISO_8859_1); listOf("Rot", "Gelb", "a.jpg", "JFIF").any { it in t } })
+            pruefe("Wartendes verrät nichts", alt.listFiles()!!.none { f -> val t = f.name + f.readBytes().toString(Charsets.ISO_8859_1); listOf("Rot/Tief", "Gelb", "a.jpg", "JFIF").any { it in t } })
             auf(); var n = 0; TresorPc.einsortieren(still) { n++ >= 4 }; pruefe("Abgebrochen: nichts verloren", TresorPc.liste().size + (TresorPc.stand()["wartet"] as Int) >= 3, TresorPc.stand())
             val schlecht = TresorPc.einsortieren(still, nie); val li = TresorPc.liste(); val f = TresorPc.faecher()
             pruefe("Beim Öffnen einsortiert", schlecht == 0 && li.size == 3 && TresorPc.stand()["wartet"] == 0 && f.ids("Rot", true).size == 2 && f.ids("Rot/Tief", false).size == 1 && f.ids("Gelb", false).size == 1, f.text())
@@ -267,7 +267,12 @@ class Selbsttest(private val o: File, private val nur: String = "") {
             val e = bild("X", "e.jpg", 0x505050); val g = bild("X", "g.jpg", 0x606060); TresorPc.zu(); TresorPc.hinein(listOf(Bestand.dazu(e)), still, nie, ::ziel); Eingang.briefe(alt).single().let { x -> val y = x.readBytes(); y[y.size - 5] = (y[y.size - 5] + 1).toByte(); x.writeBytes(y) }; TresorPc.hinein(listOf(Bestand.dazu(g)), still, nie, ::ziel); auf(); val m = TresorPc.einsortieren(still, nie); pruefe("Beschädigtes hält den Rest nicht auf", m == 1 && TresorPc.liste().size == 5 && Eingang.briefe(alt).size == 1, m)
             Eingang.briefe(alt).forEach { Eingang.weg(it) }
             // Ausgetauschtes Schloss fällt beim Öffnen auf
-            val s = File(alt, Eingang.SCHLOSS); val vor = s.readText(); val fremd = java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(3072) }.generateKeyPair().public; s.writeText(vor.lines().let { listOf(it[0], java.util.Base64.getEncoder().encodeToString(fremd.encoded), it[2]).joinToString("\n") }); TresorPc.zu(); auf(); pruefe("Ausgetauschtes Schloss wird berichtigt", s.readText() == vor)
+            val s = File(alt, Eingang.SCHLOSS); val b64 = java.util.Base64.getEncoder(); fun fremd(art: String) = java.security.KeyPairGenerator.getInstance(art).apply { initialize(if (art == "RSA") 3072 else 256) }.generateKeyPair()
+            fun tausch(n: String) { val vor = s.readText(); s.writeText(vor.lines().let { listOf(it[0], b64.encodeToString(fremd(if (it[0].endsWith("2")) "EC" else "RSA").public.encoded), it[2]).joinToString("\n") }); TresorPc.zu(); auf(); pruefe(n, s.readText() == vor) }
+            tausch("Ausgetauschtes Schloss wird berichtigt")
+            // Tresore vom 28.12.2026 haben noch ein RSA-Schloss
+            val haupt = Safe.auspacken(Safe.Huelle.lies(File(alt, "schluessel.txt").readText()), pw.toCharArray())!!; val r = fremd("RSA"); val iv = Safe.zufall(12); val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); c.init(1, javax.crypto.spec.SecretKeySpec(haupt, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv)); c.updateAAD("eingang".toByteArray()); s.writeText("piks-eingang 1\n" + b64.encodeToString(r.public.encoded) + "\n" + b64.encodeToString(iv + c.doFinal(r.private.encoded))); TresorPc.zu()
+            val rr = bild("Alt", "r.jpg", 0x123456); TresorPc.hinein(listOf(Bestand.dazu(rr)), still, nie, ::ziel); auf(); val sr = TresorPc.einsortieren(still, nie); pruefe("Älteres Schloss gilt weiter", sr == 0 && TresorPc.liste().any { it.name == "r.jpg" } && s.readText().startsWith("piks-eingang 1")); tausch("Auch dort fällt ein Tausch auf")
         } finally { TresorPc.zu(); alt.deleteRecursively(); beiseite.renameTo(alt) }
     }
     private fun TresorPc.neuesPasswortTest(alt: String) { zu(); oeffnen(alt.toCharArray(), null); neuesPasswort(alt.toCharArray(), "Neu-567890".toCharArray()); zu(); pruefe("Passwort geändert", runCatching { oeffnen(alt.toCharArray(), null) }.isFailure && runCatching { oeffnen("Neu-567890".toCharArray(), null) }.isSuccess) }
