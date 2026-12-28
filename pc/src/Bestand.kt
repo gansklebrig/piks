@@ -19,7 +19,7 @@ const val BILD = 0; const val VIDEO = 1; const val AUDIO = 2
 
 /** [fern] = liegt nur in OneDrive und wird erst beim Öffnen geladen */
 class Ding(val id: String, val art: Int, val datei: File, val groesse: Long, val geaendert: Long, val datum: Long, val breite: Int, val hoehe: Int, val dauer: Long, val fern: Boolean, private val titel: String? = null) {
-    val name: String get() = titel ?: datei.name; /** aus dem Tresor, siehe [Kammer] */ val geheim get() = Kammer.ist(id); /** woraus ffmpeg liest */ val ein: String get() = if (geheim) Kammer.adresse(id) else datei.path; val ordner: String get() = if (geheim) "Tresor" else datei.parent ?: ""
+    val name: String get() = titel ?: datei.name; /** aus dem Tresor, siehe [Kammer] */ val geheim get() = Kammer.ist(Umkehr.herkunft(id)); /** woraus ffmpeg liest */ val ein: String get() = if (Kammer.ist(id)) Kammer.adresse(id) else if (geheim) Kammer.umgekehrt(id).lesen else datei.path; val ordner: String get() = if (geheim) "Tresor" else datei.parent ?: ""
     fun kurz() = mapOf("id" to id, "a" to art, "n" to name, "o" to ordner, "d" to datum, "b" to breite, "h" to hoehe, "l" to dauer, "g" to groesse, "f" to fern, "z" to geaendert)
 }
 

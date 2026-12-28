@@ -34,7 +34,7 @@ object Kammer {
     private var schluessel: ByteArray? = null; private var nutzer = 0; private var offen = false
     @Synchronized fun auf(s: ByteArray) { schluessel?.fill(0); schluessel = s.clone(); offen = true }
     @Synchronized fun zu() { offen = false; if (nutzer == 0) leeren() }
-    private fun leeren() { schluessel?.fill(0); schluessel = null; dinge.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear(); Auge.geheimesWeg(); leicht.values.forEach { it.weg() }; leicht.clear(); genau?.weg(); genau = null }
+    private fun leeren() { schluessel?.fill(0); schluessel = null; dinge.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear(); Auge.geheimesWeg(); leicht.values.forEach { it.weg() }; leicht.clear(); genau?.weg(); genau = null; gedreht.values.forEach { it.weg() }; gedreht.clear(); Foto.vergessen() }
     @Synchronized private fun halten() { if (schluessel == null) throw Grund("Der Tresor ist zu."); nutzer++ }
     @Synchronized private fun lassen() { nutzer--; if (nutzer == 0 && !offen) leeren() }
     val laeuft: Boolean @Synchronized get() = nutzer > 0
@@ -44,6 +44,12 @@ object Kammer {
 
     /** Den fertigen Film in den Tresor legen */
     fun ablegen(f: Fach, name: String, wohin: String, b: Int, h: Int, dauer: Long, ab: () -> Boolean, fort: (Float) -> Unit): String { val s = k(); try { return TresorPc.filmHinein(s, f, name, wohin, b, h, dauer, ab, fort) } finally { s.fill(0) } }
+
+    /** Dasselbe für ein Foto */
+    fun fotoAblegen(b: java.awt.image.BufferedImage, name: String, von: Ding): String { val f = Fach(); try { f.aus().buffered(1 shl 16).use { Bilder.jpeg(b, .95f, it) }; val s = k(); try { return TresorPc.filmHinein(s, f, name, ordnerVon(listOf(von)), b.width, b.height, 0, { false }, {}, BILD, von.datum) } finally { s.fill(0) } } finally { f.weg() } }
+    fun ordnerVon(l: List<Ding?>) = TresorPc.ordnerVon(l.filterNotNull().map { Umkehr.herkunft(it.id) }.filter(::ist).map { it.removePrefix(VOR) })
+    /** Zwischenstand einer Rechnung: verschlüsselt, sobald etwas aus dem Tresor dabei ist */
+    fun zwischen(geheim: Boolean, name: String, endung: String): Ablage = if (geheim) Fach() else Platte(File.createTempFile(name, endung, Orte.temp))
 
     // ---------- Aufnahmen ----------
     private val dinge = ConcurrentHashMap<String, Ding>()
@@ -61,6 +67,9 @@ object Kammer {
 
     /** Leichte Fassung für die flüssige Vorschau, siehe [Leicht] */
     val leicht = ConcurrentHashMap<String, Fach>()
+    /** Umgedrehte Zwischenfilme ([Umkehr]) aus Aufnahmen im Tresor. Es gibt sie nur, solange er offen ist; danach entstehen sie bei Bedarf neu. */
+    val gedreht = ConcurrentHashMap<String, Fach>()
+    fun umgekehrt(id: String): Fach = gedreht[id] ?: throw Grund("Der umgedrehte Teil muss neu gerechnet werden.")
     /** Die genaue Vorschau */
     @Volatile var genau: Fach? = null
 

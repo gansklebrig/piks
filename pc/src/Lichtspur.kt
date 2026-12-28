@@ -19,7 +19,7 @@ object Lichtspur {
     /** Alle Bilder von [von] bis [bis] (ms) der Reihe nach */
     private fun lesen(d: Ding, von: Long, bis: Long, b: Int, h: Int, fps: Double?, ab: () -> Boolean, bild: (IntArray, Int) -> Unit): Int {
         val filter = (if (fps != null) "fps=${dez(fps, 3)}," else "") + Spur.von(d).filter(b, h)
-        val r = Rohr.auf(null) { u -> Ff.GRUND + listOf("-ss", dez(von / 1000.0), "-i", d.datei.path, "-an", "-sn", "-t", dez((bis - von) / 1000.0), "-fps_mode", if (fps == null) "passthrough" else "cfr", "-vf", filter, "-f", "rawvideo", "-pix_fmt", "bgra", u) }
+        val r = Rohr.auf(null) { u -> Ff.GRUND + listOf("-ss", dez(von / 1000.0), "-i", d.ein, "-an", "-sn", "-t", dez((bis - von) / 1000.0), "-fps_mode", if (fps == null) "passthrough" else "cfr", "-vf", filter, "-f", "rawvideo", "-pix_fmt", "bgra", u) }
         val roh = Rohr.bilder(b * h * 4); val z = IntArray(b * h); var n = 0
         try { while (r.lies(roh)) { if (ab()) throw InterruptedException("abgebrochen"); roh.asIntBuffer().get(z); bild(z, n); n++ } } catch (e: java.io.IOException) { if (n == 0) throw e } finally { r.close(); r.p.destroyForcibly() }
         return n
@@ -34,11 +34,11 @@ object Lichtspur {
         if (n < 2) throw Grund("Der Ausschnitt ist zu kurz für eine Lichtspur."); val o = BufferedImage(b, h, BufferedImage.TYPE_INT_RGB); System.arraycopy(s, 0, px(o), 0, s.size); return o
     }
     /** Dasselbe als Video: Die Spur entsteht beim Abspielen. [schweif] = Sekunden, nach denen sie verblasst (0 = sie bleibt stehen). */
-    fun film(d: Ding, von: Long, bis: Long, stufe: Int, schweif: Float, ziel: File, melde: (String, Float) -> Unit, ab: () -> Boolean) {
-        val (b, h) = masse(d, 1920); val sp = Spur.von(d); val fps = min(60.0, sp.fps); val s = IntArray(b * h); val aus = IntArray(b * h); val w = gewicht(stufe); val ges = max(1.0, (bis - von) / 1000.0 * fps); val log = File.createTempFile("ffm", ".txt", Orte.temp); val t = File(ziel.parentFile, ziel.name + ".teil.mp4")
+    fun film(d: Ding, von: Long, bis: Long, stufe: Int, schweif: Float, ziel: Ablage, melde: (String, Float) -> Unit, ab: () -> Boolean) {
+        val (b, h) = masse(d, 1920); val sp = Spur.von(d); val fps = min(60.0, sp.fps); val s = IntArray(b * h); val aus = IntArray(b * h); val w = gewicht(stufe); val ges = max(1.0, (bis - von) / 1000.0 * fps); val log = File.createTempFile("ffm", ".txt", Orte.temp); val offen = (ziel as? Platte)?.f; val t = offen?.let { File(it.parentFile, it.name + ".teil.mp4") }
         val rest = if (schweif > 0) (exp(-1.0 / fps / schweif) * 65536).toInt() else 65536
-        val a = listOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${b}x$h", "-r", dez(fps, 3), "-i", "EIN", "-ss", dez(von / 1000.0), "-t", dez((bis - von) / 1000.0), "-i", d.datei.path, "-map", "0:v", "-map", "1:a:0?", "-c:a", "aac", "-b:a", "192k",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-g", "${(fps * 2).toInt()}", "-vf", "scale=out_color_matrix=bt709:out_range=tv,${Ff.FARBMARKE}", "-pix_fmt", "yuv420p", "-movflags", "+faststart", t.path)
+        val a = listOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${b}x$h", "-r", dez(fps, 3), "-i", "EIN", "-ss", dez(von / 1000.0), "-t", dez((bis - von) / 1000.0), "-i", d.ein, "-map", "0:v", "-map", "1:a:0?", "-c:a", "aac", "-b:a", "192k",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-g", "${(fps * 2).toInt()}", "-vf", "scale=out_color_matrix=bt709:out_range=tv,${Ff.FARBMARKE}", "-pix_fmt", "yuv420p") + if (t != null) listOf("-movflags", "+faststart", t.path) else Kammer.MP4 + ziel.schreiben
         val r = Rohr.auf(log) { u -> a.map { if (it == "EIN") u else it } }
         try { val roh = Rohr.bilder(b * h * 4)
             val n = lesen(d, von, bis, b, h, fps, ab) { z, i ->
@@ -47,7 +47,7 @@ object Lichtspur {
                 dazu(s, z, w); viele(32) { q -> for (k in s.size / 32 * q until if (q == 31) s.size else s.size / 32 * (q + 1)) { val x = z[k]; val y = s[k]; aus[k] = (max(x ushr 16 and 255, y ushr 16 and 255) shl 16) or (max(x ushr 8 and 255, y ushr 8 and 255) shl 8) or max(x and 255, y and 255) } }
                 roh.clear(); roh.asIntBuffer().put(aus); r.schreib(roh); if (i % 5 == 0) melde("Das Video wird gerechnet", (i / ges).toFloat().coerceIn(0f, 1f)) }
             r.close(); if (n < 2) throw Grund("Der Ausschnitt ist zu kurz für eine Lichtspur."); while (!r.p.waitFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)) if (ab()) throw InterruptedException("abgebrochen")
-            if (r.p.exitValue() != 0) throw IllegalStateException("Lichtspur: " + log.readText().take(800)); ziel.delete(); if (!t.renameTo(ziel)) throw Grund("Das Video ließ sich nicht speichern.")
-        } finally { r.close(); r.p.destroyForcibly().waitFor(3, java.util.concurrent.TimeUnit.SECONDS); log.delete(); t.delete() }
+            if (r.p.exitValue() != 0) throw IllegalStateException("Lichtspur: " + log.readText().take(800)); if (t != null) { offen.delete(); if (!t.renameTo(offen)) throw Grund("Das Video ließ sich nicht speichern.") } else (ziel as? Kammer.Fach)?.angekommen()
+        } finally { r.close(); r.p.destroyForcibly().waitFor(3, java.util.concurrent.TimeUnit.SECONDS); log.delete(); t?.delete() }
     }
 }

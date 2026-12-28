@@ -129,3 +129,7 @@ Handy und PC gleichen Favoriten, Alben, Momente und Namen von Personen ab. Bilde
 - Der Tresor schließt sich, wenn du ihn verlässt, das Fenster kleinmachst oder einige Minuten nichts tust.
 - **Sicherung vom Handy:** Hast du am Handy die Sicherung in OneDrive eingeschaltet, öffnet Piks sie hier mit dem Passwort vom Handy. Du kannst alles ansehen und herausholen. Die beiden Tresore gleichen sich nicht von selbst ab.
 - Wer sicher gehen will: SSDs und OneDrive können alte Kopien eines Originals eine Zeit lang behalten, auch wenn der Papierkorb leer ist.
+
+### Alle Werkzeuge im Tresor
+
+Aufnahmen im Tresor kannst du bearbeiten wie alle anderen: Film und Autoschnitt, rückwärts und Bumerang, Videocollage, Guter Ton, Lichtspur, Momente, Fotos bearbeiten. Auswählen und „Mehr“, oder groß ansehen und die drei Punkte. Was dabei entsteht, liegt wieder verschlüsselt im Tresor, im selben Ordner. Umgedrehte Stücke rechnet Piks nach dem nächsten Öffnen neu.

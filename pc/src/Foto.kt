@@ -52,14 +52,18 @@ fun farben(o: BufferedImage, f: Farbe, voll: Int): BufferedImage { val p = px(o)
     return z }
 
 object Foto {
+    /** Der Tresor geht zu: nichts daraus bleibt im Speicher */
+    @Synchronized fun vergessen() { if (gemerkt?.first?.startsWith(Kammer.VOR) == true) gemerkt = null }
     private var gemerkt: Pair<String, BufferedImage>? = null
-    @Synchronized fun klein(d: Ding, kante: Int): BufferedImage { val k = "${d.id}/${d.geaendert}/$kante"; gemerkt?.takeIf { it.first == k }?.let { return it.second }; return Bilder.lesen(d.datei, kante).also { gemerkt = k to it } }
+    @Synchronized fun klein(d: Ding, kante: Int): BufferedImage { val k = "${d.id}/${d.geaendert}/$kante"; gemerkt?.takeIf { it.first == k }?.let { return it.second }; return Bilder.lesen(d, kante).also { gemerkt = k to it } }
     /** Bild mit Bearbeitung zum Ansehen; [ganz] = ohne Zuschnitt, damit man ihn einstellen kann */
     fun vorschau(d: Ding, r: Rezept, ganz: Boolean, kante: Int): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(r.malen(klein(d, kante), maxOf(d.breite, d.hoehe), !ganz), .9f, it) }.toByteArray()
     /** Kleines Bild mit einem Filter, für die Auswahl */
-    fun filterBild(d: Ding, filter: Int): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(farben(Bilder.lesen(Bilder.klein(d), 160), Farbe().also { f -> f.filter = filter }, 160), .85f, it) }.toByteArray()
+    fun filterBild(d: Ding, filter: Int): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(farben(if (d.geheim) klein(d, 1200).let { b -> val k = 160.0 / maxOf(b.width, b.height); Bilder.masse(b, maxOf(1, (b.width * k).toInt()), maxOf(1, (b.height * k).toInt())) } else Bilder.lesen(Bilder.klein(d), 160), Farbe().also { f -> f.filter = filter }, 160), .85f, it) }.toByteArray()
     /** freier Name neben dem Original */
     @Synchronized fun frei(ordner: File, stamm: String, endung: String): File { val e = if (endung.isEmpty()) "" else ".$endung"; var f = File(ordner, stamm + e); var n = 2; while (f.exists()) f = File(ordner, "$stamm $n$e").also { n++ }; return f }
+    /** Foto aus dem Tresor: Die neue Fassung liegt wieder dort */
+    fun imTresor(d: Ding, r: Rezept) = d.name.substringBeforeLast('.').plus("_Piks.jpg").also { Kammer.fotoAblegen(r.malen(Bilder.lesen(d, 0), 0), it, d) }
     /** Speichert immer eine neue Datei neben dem Original, in voller Größe */
     fun sichern(d: Ding, r: Rezept): Ding {
         val b = r.malen(Bilder.lesen(d.datei, 0), 0); val o = d.datei.parentFile; val ziel = if (o.canWrite()) o else File(System.getProperty("user.home"), "Pictures").apply { mkdirs() }

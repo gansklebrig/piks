@@ -82,7 +82,13 @@ object TresorPc {
     @Synchronized fun filmSichern(n: String, titel: String, plan: Any?) = filme(filme().also { it[n] = mapOf("titel" to titel, "plan" to plan, "zeit" to System.currentTimeMillis()) })
     @Synchronized fun filmWeg(n: String): Boolean { if (!offen || fremd) return false; val m = filme(); if (m.remove(n) == null) return false; filme(m); return true }
     fun filmLesen(n: String): Any? = if (!offen || fremd) null else filme()[n]
-    fun filmListe(): List<Map<String, Any?>> = if (fremd) emptyList() else runCatching { filme() }.onFailure { protokoll("Angefangene Filme im Tresor", it) }.getOrDefault(LinkedHashMap()).map { (n, x) -> val j = J(x); val l = j.j("plan").a("l"); mapOf("name" to n, "titel" to j.s("titel"), "zeit" to j.l("zeit"), "stuecke" to l.size, "bild" to l.firstOrNull()?.let { J(it).s("id") }) }.sortedByDescending { it["zeit"] as Long }
+    fun filmListe(): List<Map<String, Any?>> = if (fremd) emptyList() else runCatching { filme() }.onFailure { protokoll("Angefangene Filme im Tresor", it) }.getOrDefault(LinkedHashMap()).filterKeys { it != MOMENTE }.map { (n, x) -> val j = J(x); val l = j.j("plan").a("l"); mapOf("name" to n, "titel" to j.s("titel"), "zeit" to j.l("zeit"), "stuecke" to l.size, "bild" to l.firstOrNull()?.let { J(it).s("id") }) }.sortedByDescending { it["zeit"] as Long }
+
+    // ---------- Markierte Momente ----------
+    /** Stehen verschlüsselt in `filme.dat` unter diesem Namen, kein Film heißt so */
+    private const val MOMENTE = "*momente"
+    fun momente(): Map<String, Any?> = if (fremd || !offen) emptyMap() else runCatching { J(filme()[MOMENTE]).m }.getOrDefault(emptyMap())
+    @Synchronized fun moment(id: String, l: List<Any?>) { if (!offen || fremd) return; val m = LinkedHashMap(momente()); if (l.isEmpty()) m.remove(id) else m[id] = l; filme(filme().also { it[MOMENTE] = m }) }
 
     // ---------- Hinein und heraus ----------
     private fun frei() { if (fremd) throw Grund("Die Sicherung vom Handy lässt sich hier nur ansehen und herausholen.") }
@@ -104,8 +110,8 @@ object TresorPc {
         Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; if (fehler.isNotEmpty()) throw Grund(fehler + if (weg.isNotEmpty()) " ${weg.size} andere liegen jetzt im Tresor." else ""); return if (weg.size == 1) "Eine Datei liegt jetzt im Tresor." else "${weg.size} Dateien liegen jetzt im Tresor." }
     private fun angabe(d: Ding) = Js.text(mapOf("n" to d.name.take(200), "p" to d.ordner.take(300), "d" to d.datum, "m" to mime(d), "a" to d.art, "b" to d.breite, "h" to d.hoehe, "l" to d.dauer))
     /** Ein fertiger Film aus [Kammer]: gleich verschlüsselt ablegen, auch wenn der Tresor inzwischen zu ist. [s] = Hauptschlüssel */
-    fun filmHinein(s: ByteArray, f: Kammer.Fach, name: String, wohin: String, b: Int, h: Int, dauer: Long, ab: () -> Boolean, fort: (Float) -> Unit): String { val id = java.util.UUID.randomUUID().toString(); val z = File(eigen, "$id.piks"); val t = File(eigen, "$id.piks.teil")
-        try { val (n, sha) = f.ein().buffered(1 shl 17).use { i -> Safe.schreiben(s, i, t, ab, { fort(it.toFloat() / maxOf(1, f.laenge)) }) { Js.text(mapOf("n" to name, "p" to "", "d" to System.currentTimeMillis(), "m" to "video/mp4", "a" to VIDEO, "b" to b, "h" to h, "l" to dauer)) } }; if (n != f.laenge || n < 500 || !Safe.stimmt(s, t, n, sha) || !t.renameTo(z)) throw Grund("Der Film ließ sich nicht im Tresor ablegen. Ist die Festplatte voll?") } finally { t.delete() }
+    fun filmHinein(s: ByteArray, f: Kammer.Fach, name: String, wohin: String, b: Int, h: Int, dauer: Long, ab: () -> Boolean, fort: (Float) -> Unit, art: Int = VIDEO, datum: Long = System.currentTimeMillis()): String { val id = java.util.UUID.randomUUID().toString(); val z = File(eigen, "$id.piks"); val t = File(eigen, "$id.piks.teil")
+        try { val (n, sha) = f.ein().buffered(1 shl 17).use { i -> Safe.schreiben(s, i, t, ab, { fort(it.toFloat() / maxOf(1, f.laenge)) }) { Js.text(mapOf("n" to name, "p" to "", "d" to datum, "m" to if (art == BILD) "image/jpeg" else "video/mp4", "a" to art, "b" to b, "h" to h, "l" to dauer)) } }; if (n != f.laenge || n < 500 || !Safe.stimmt(s, t, n, sha) || !t.renameTo(z)) throw Grund("Der Film ließ sich nicht im Tresor ablegen. Ist die Festplatte voll?") } finally { t.delete() }
         if (wohin.isNotEmpty() && !fremd) runCatching { ordnen(s) { it.legen(listOf(id), wohin) } }.onFailure { protokoll("Film einordnen", it) }; return id }
     /** Ordner, in dem die meisten dieser Aufnahmen liegen */
     fun ordnerVon(ids: List<String>): String = if (fremd || !offen) "" else faecher().let { f -> ids.groupingBy { f.lage(it) }.eachCount().maxByOrNull { it.value }?.key ?: "" }
