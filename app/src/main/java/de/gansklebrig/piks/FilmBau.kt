@@ -65,13 +65,14 @@ class Clip(val m: Medium) {
     /** Lautstärke dieses Stücks, 1 = wie aufgenommen, 0 = stumm, höchstens 2 */ var laut = 1f
     /** gesperrt: der Autoschnitt und der Würfel lassen dieses Stück stehen */ var fest = false
     /** zeigt das Video, von dem der Ton kommt, genau an der Stelle, die gerade klingt ([FilmPlan.zumTon]) */ var gleich = false
+    /** wie laut an diesem Stück der Ton ist, der durch den ganzen Film läuft (Lied oder Hauptvideo); 0 = hier herausgeschnitten */ var haupt = 1f
     /** [Ausschnitt]: Vergrößerung, Lage −1..1, Kamerafahrt */ var zoom = 1f; var zx = 0f; var zy = 0f; var fahrt = 0
     val bewegt get() = zoom > 1.001f || fahrt != 0
     /** [Umkehr]: [m] ist dann der Zwischenfilm, [ur] die eigentliche Aufnahme mit ihrem Ausschnitt */ var kehr = 0; var ur: Medium? = null; var urVon = 0L; var urBis = 0L
     /** Die Aufnahme aus der Galerie, aus der dieses Stück stammt */
     val herkunft get() = ur ?: m
     /** Alles, was nicht am Video selbst hängt, auf ein anderes übertragen */
-    fun gestalt(k: Clip) { k.tempo = tempo; k.rampe = rampe; k.drop = drop; k.titel = titel?.kopie(); k.schlaege = schlaege; k.ueber = ueber; k.fx = fx; k.laut = laut; k.fest = fest; k.zoom = zoom; k.zx = zx; k.zy = zy; k.fahrt = fahrt }
+    fun gestalt(k: Clip) { k.tempo = tempo; k.rampe = rampe; k.drop = drop; k.titel = titel?.kopie(); k.schlaege = schlaege; k.ueber = ueber; k.fx = fx; k.laut = laut; k.haupt = haupt; k.fest = fest; k.zoom = zoom; k.zx = zx; k.zy = zy; k.fahrt = fahrt }
     val video get() = m.art == VIDEO
     /** eigene Länge in ms, ohne Takt */
     val frei get() = if (video) ((bis - von) / mittel(0)).toLong() else bis
@@ -82,7 +83,7 @@ class Clip(val m: Medium) {
     fun mittel(n: Int) = rampe(n)?.mittel ?: tempo.toDouble()
     /** läuft mit normalem Tempo, also mit Ton */
     val normal get() = tempo == 1f && rampe == 0
-    fun kopie() = Clip(m).also { it.von = von; it.bis = bis; it.tempo = tempo; it.rampe = rampe; it.drop = drop; it.titel = titel?.kopie(); it.schlaege = schlaege; it.ueber = ueber; it.fx = fx; it.laut = laut; it.fest = fest; it.gleich = gleich; it.zoom = zoom; it.zx = zx; it.zy = zy; it.fahrt = fahrt; it.kehr = kehr; it.ur = ur; it.urVon = urVon; it.urBis = urBis }
+    fun kopie() = Clip(m).also { it.von = von; it.bis = bis; it.tempo = tempo; it.rampe = rampe; it.drop = drop; it.titel = titel?.kopie(); it.schlaege = schlaege; it.ueber = ueber; it.fx = fx; it.laut = laut; it.haupt = haupt; it.fest = fest; it.gleich = gleich; it.zoom = zoom; it.zx = zx; it.zy = zy; it.fahrt = fahrt; it.kehr = kehr; it.ur = ur; it.urVon = urVon; it.urBis = urBis }
     companion object {
         const val TAFEL = -77_000L
         /** Dunkle Fläche für eine Titelkarte */
@@ -153,7 +154,12 @@ class FilmPlan {
     /** Läuft dieses Stück genau zum Ton? Dann bestimmt der Platz im Film die Stelle, nicht [Clip.von]. */
     fun zumTon(k: Clip) = k.gleich && k.normal && k.kehr == 0 && k.m.id == musik?.id
     /** [Clip.von] und [Clip.bis] auf den Stand bringen, den man gerade sieht; [los] = danach gewöhnliche Stücke */
-    fun zumTonSetzen(los: Boolean = false) { for (i in clips.indices) { val k = clips[i]; if (!k.gleich) continue; if (zumTon(k)) { val (v, b) = quelle(i); k.von = v; k.bis = b }; if (los) { k.gleich = false; k.laut = 1f } } }
+    fun zumTonSetzen(los: Boolean = false) {
+        // Wo das Hauptvideo zu Ende ist, kann es nichts Passendes mehr zeigen: Das Stück endet dann mit ihm
+        val tv = tonVideo; if (tv != null && !getaktet) for (i in clips.indices) { val k = clips[i]; if (!zumTon(k)) continue; val o = musikAb + grenzen()[i] / 1000; if (o > tv.dauer - 300) k.gleich = false else if (o + k.frei > tv.dauer) { k.von = o; k.bis = tv.dauer } }
+         for (i in clips.indices) { val k = clips[i]; if (!k.gleich) continue; if (zumTon(k)) { val (v, b) = quelle(i); k.von = v; k.bis = b }; if (los) k.gleich = false } }
+    /** Der Ton kommt nicht mehr aus dem Hauptvideo: Die anderen bekommen ihren zurück, Herausgeschnittenes gilt nicht mehr */
+    fun hauptWeg() { if (tonVideo != null) for (k in clips) if (k.laut < .005f) k.laut = 1f; clips.forEach { it.haupt = 1f } }
     /** Welcher Teil des Videos (ms) wird gezeigt? Reicht es hinten nicht, rückt der Anfang nach vorn. */
     fun quelle(i: Int): Pair<Long, Long> { val k = clips[i]; if (zumTon(k)) { val g = grenzen(); val n = (g[i + 1] - g[i]) / 1000; val a = ((musikAbUs + g[i]) / 1000).coerceIn(0, maxOf(0, k.m.dauer - n)); return a to minOf(k.m.dauer, a + n) }; if (!getaktet) return k.von to k.bis; val n = (laenge(i) * k.mittel(k.schlaege)).toLong(); val a = if (k.von + n > k.m.dauer) maxOf(0, k.m.dauer - n) else k.von; return a to minOf(k.m.dauer, a + n) }
     fun zuKurz(i: Int) = getaktet && clips[i].video && laenge(i) * clips[i].mittel(clips[i].schlaege) > clips[i].m.dauer + 60
@@ -180,7 +186,7 @@ class FilmPlan {
         look?.let { j.put("lo", org.json.JSONObject(Looks.text(it))) }; if (platz) j.put("pl", true); if (hand) j.put("ha", true); if (profil.isNotEmpty()) j.put("pr", profil); if (angleich) { j.put("an", true); j.put("af", org.json.JSONObject().also { o -> farben.forEach { (k, v) -> o.put(k.toString(), org.json.JSONArray(v.map { it.toDouble() })) } }) }
         if (quellen.isNotEmpty()) j.put("aq", org.json.JSONArray(quellen.map { org.json.JSONArray(listOf(it.first, it.second, it.third)) }))
         roh?.let { t -> j.put("ta", org.json.JSONObject().put("b", t.bpm).put("e", t.erster).put("f", t.fest).put("1", t.eins).put("n", t.proTakt).also { q -> t.spur?.let { s -> q.put("s", org.json.JSONArray(s.map { Math.round(it * 10000) })) } }) }
-        return j.put("c", org.json.JSONArray(clips.map { k -> org.json.JSONObject().put("id", k.m.id).put("v", k.von).put("b", k.bis).put("t", k.tempo.toDouble()).put("s", k.schlaege).put("r", k.rampe).put("d", k.drop).put("u", k.ueber).put("fx", k.fx).put("la", k.laut.toDouble()).also { q -> if (k.fest) q.put("fs", true); if (k.gleich) q.put("gl", true); if (k.bewegt) q.put("z", k.zoom.toDouble()).put("zx", k.zx.toDouble()).put("zy", k.zy.toDouble()).put("fa", k.fahrt); if (k.kehr != 0) q.put("k", org.json.JSONObject().put("a", k.kehr).put("u", k.ur!!.id).put("v", k.urVon).put("b", k.urBis).put("f", k.m.datei!!.name).put("w", k.m.breite).put("h", k.m.hoehe).put("d", k.m.dauer)); k.titel?.let { q.put("x", it.json()) } } })).toString()
+        return j.put("c", org.json.JSONArray(clips.map { k -> org.json.JSONObject().put("id", k.m.id).put("v", k.von).put("b", k.bis).put("t", k.tempo.toDouble()).put("s", k.schlaege).put("r", k.rampe).put("d", k.drop).put("u", k.ueber).put("fx", k.fx).put("la", k.laut.toDouble()).also { q -> if (k.fest) q.put("fs", true); if (k.gleich) q.put("gl", true); if (k.haupt != 1f) q.put("hl", k.haupt.toDouble()); if (k.bewegt) q.put("z", k.zoom.toDouble()).put("zx", k.zx.toDouble()).put("zy", k.zy.toDouble()).put("fa", k.fahrt); if (k.kehr != 0) q.put("k", org.json.JSONObject().put("a", k.kehr).put("u", k.ur!!.id).put("v", k.urVon).put("b", k.urBis).put("f", k.m.datei!!.name).put("w", k.m.breite).put("h", k.m.hoehe).put("d", k.m.dauer)); k.titel?.let { q.put("x", it.json()) } } })).toString()
     }
     companion object {
         /** Stücke, die es nicht mehr gibt, fehlen einfach */
@@ -189,7 +195,9 @@ class FilmPlan {
             if (j.has("mu")) { p.musik = Lager.audio.firstOrNull { it.id == j.getLong("mu") } ?: Lager.nachId[j.getLong("mu")]?.takeIf { it.art == VIDEO }; if (p.musik == null) p.imTakt = false }
             j.optJSONObject("ta")?.let { q -> p.roh = Takt(q.getDouble("b"), q.getDouble("e"), q.optJSONArray("s")?.let { s -> DoubleArray(s.length()) { s.getLong(it) / 10000.0 } }, q.optBoolean("f", true), q.optInt("1"), q.optInt("n", 4)) }
             val a = j.getJSONArray("c"); for (i in 0 until a.length()) { val q = a.getJSONObject(i); val id = q.getLong("id"); val u = q.optJSONObject("k"); val zf = u?.let { File(Umkehr.ordner(c), it.getString("f")) }?.takeIf { it.isFile }; val ur = u?.let { Lager.nachId[it.getLong("u")] ?: null }; if (u != null && ur == null) continue
-                val m = if (id == Clip.TAFEL) Clip.tafel(c) else if (zf != null) Umkehr.medium(zf, ur!!.name, u.getInt("w"), u.getInt("h"), u.getLong("d")) else ur ?: Lager.nachId[id] ?: continue; p.clips += Clip(m).also { it.von = q.getLong("v"); it.bis = q.getLong("b"); if (u != null) { if (zf != null) { it.kehr = u.getInt("a"); it.ur = ur; it.urVon = u.getLong("v"); it.urBis = u.getLong("b") } else { it.von = u.getLong("v"); it.bis = u.getLong("b") } }; it.fest = q.optBoolean("fs"); it.gleich = q.optBoolean("gl"); it.zoom = q.optDouble("z", 1.0).toFloat().coerceIn(1f, 4f); it.zx = q.optDouble("zx", 0.0).toFloat().coerceIn(-1f, 1f); it.zy = q.optDouble("zy", 0.0).toFloat().coerceIn(-1f, 1f); it.fahrt = q.optInt("fa").coerceIn(0, 4); it.tempo = q.optDouble("t", 1.0).toFloat(); it.schlaege = q.optInt("s", 4); it.rampe = q.optInt("r"); it.drop = q.optBoolean("d"); it.ueber = q.optInt("u", -1).coerceIn(-1, 7); it.fx = q.optInt("fx", -1); it.laut = q.optDouble("la", 1.0).toFloat().coerceIn(0f, 2f); q.optJSONObject("x")?.let { x -> it.titel = Titel.lies(x) } } }
+                val m = if (id == Clip.TAFEL) Clip.tafel(c) else if (zf != null) Umkehr.medium(zf, ur!!.name, u.getInt("w"), u.getInt("h"), u.getLong("d")) else ur ?: Lager.nachId[id] ?: continue; p.clips += Clip(m).also { it.von = q.getLong("v"); it.bis = q.getLong("b"); if (u != null) { if (zf != null) { it.kehr = u.getInt("a"); it.ur = ur; it.urVon = u.getLong("v"); it.urBis = u.getLong("b") } else { it.von = u.getLong("v"); it.bis = u.getLong("b") } }; it.fest = q.optBoolean("fs"); it.gleich = q.optBoolean("gl"); it.haupt = q.optDouble("hl", 1.0).toFloat().coerceIn(0f, 1f); it.zoom = q.optDouble("z", 1.0).toFloat().coerceIn(1f, 4f); it.zx = q.optDouble("zx", 0.0).toFloat().coerceIn(-1f, 1f); it.zy = q.optDouble("zy", 0.0).toFloat().coerceIn(-1f, 1f); it.fahrt = q.optInt("fa").coerceIn(0, 4); it.tempo = q.optDouble("t", 1.0).toFloat(); it.schlaege = q.optInt("s", 4); it.rampe = q.optInt("r"); it.drop = q.optBoolean("d"); it.ueber = q.optInt("u", -1).coerceIn(-1, 7); it.fx = q.optInt("fx", -1); it.laut = q.optDouble("la", 1.0).toFloat().coerceIn(0f, 2f); q.optJSONObject("x")?.let { x -> it.titel = Titel.lies(x) } } }
+            // Früher war neben dem Tonvideo der Originalton als Ganzes aus; jetzt ist jedes Stück für sich stumm und lässt sich einzeln einschalten
+            if (p.tonVideo != null && p.tonLaut < .005f) { p.tonLaut = 1f; p.clips.forEach { it.laut = 0f } }
             return p }
     }
 }
@@ -323,19 +331,19 @@ object FilmTon {
     class Stimme(val f: File, val ende: LongArray, val laut: FloatArray)
     fun mischen(orig: File?, musik: File?, n: Long, tonLaut: Float, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean) = mischen(if (orig == null) emptyList() else listOf(Stimme(orig, longArrayOf(n), floatArrayOf(tonLaut))), musik, n, musikLaut, ausblenden, hart, abbruch)
     /** Mischt die [stimmen] und die Musik (Rohdateien mit bis zu [n] Abtastpaaren) und liefert die fertige AAC-Spur. */
-    fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null): Spur {
+    fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null, /** Lautstärke der Musik je Abschnitt, siehe [Clip.haupt] */ grund: Stimme? = null): Spur {
         // Ist das Handy voll ausgelastet, bleibt der Kodierer manchmal stehen. Mit einem frischen geht es weiter; die Rohdateien sind ja noch da.
-        for (v in 0..1) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: MediaCodec.CodecException) { android.util.Log.w("piks", "Tonkodierer", e) }
-        return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz)
+        for (v in 0..1) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: MediaCodec.CodecException) { android.util.Log.w("piks", "Tonkodierer", e) }
+        return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund)
     }
     private class Steht : IllegalStateException("Ton: es geht nicht weiter")
-    private fun einmal(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, platz: FloatArray?): Spur {
+    private fun einmal(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, platz: FloatArray?, grund: Stimme?): Spur {
         val je = (RATE * Vortritt.SCHRITT).toInt(); fun raum(q: Long): Float { if (platz == null || platz.isEmpty()) return 1f; val x = q / je.toFloat(); val i = x.toInt().coerceIn(0, platz.size - 1); val a = platz[i]; return a + (platz[minOf(i + 1, platz.size - 1)] - a) * (x - i).coerceIn(0f, 1f) }
         // Ganze Vorlauf-Pakete fallen weg, nur der Rest wird am Anfang übersprungen: so bleibt der erste Anschlag hörbar
         val f = format(); val weg = verzug / 1024; val vz = (verzug % 1024).toLong(); val rein0 = n + weg * 1024L
         val en = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC); val alle = stimmen.map { it.f } + listOfNotNull(musik); val ein0 = alle.map { DataInputStream(BufferedInputStream(FileInputStream(it), 1 shl 16)) }; val puffer = alle.map { ByteArray(8192) }; val rest = LongArray(alle.size) { alle[it].length() }
         // Lautstärke gleitet in wenigen Millisekunden, sonst knackt es beim Wechsel; was zusammen zu laut würde, wird weich begrenzt statt abgeschnitten
-        val wo = IntArray(stimmen.size); val gang = FloatArray(stimmen.size) { stimmen[it].laut.firstOrNull() ?: 0f }; val begrenzt = alle.size > 1 || musikLaut > 1f || stimmen.any { s -> s.laut.any { it > 1f } }
+        var gw = 0; var gg = grund?.laut?.firstOrNull() ?: 1f; val wo = IntArray(stimmen.size); val gang = FloatArray(stimmen.size) { stimmen[it].laut.firstOrNull() ?: 0f }; val begrenzt = alle.size > 1 || musikLaut > 1f || stimmen.any { s -> s.laut.any { it > 1f } }
         fun grenze(v: Float): Float { val x = Math.abs(v) / 32767f; if (!begrenzt || x <= .8f) return v; return Math.signum(v) * 32767f * (.8f + .2f * Math.tanh(((x - .8f) / .2f).toDouble()).toFloat()) }
         val stuecke = ArrayList<Stueck>(); var fmt: MediaFormat? = null
         try {
@@ -349,7 +357,7 @@ object FilmTon {
                     val paare = minOf(rein0 - k, (minOf(bb.capacity(), 8192) / 4).toLong()).toInt()
                     if (paare <= 0) { en.queueInputBuffer(i, 0, 0, k * 1_000_000 / RATE, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true }
                     else { val da = (n - vz - k).coerceIn(0, paare.toLong()).toInt() * 4; for (i in ein0.indices) { val l = minOf(rest[i], da.toLong()).toInt(); ein0[i].readFully(puffer[i], 0, l); rest[i] -= l; java.util.Arrays.fill(puffer[i], l, paare * 4, 0) }
-                        for (j in 0 until paare) { val q = minOf(n, k + j + vz); val gm = musikLaut * raum(q) * minOf(1f, q / ein) * minOf(1f, (n - q) / aus); val ge = minOf(1f, (n - q) / schluss)
+                        for (j in 0 until paare) { val q = minOf(n, k + j + vz); if (grund != null) { while (gw < grund.ende.size - 1 && q >= grund.ende[gw]) gw++; gg += (grund.laut[gw] - gg) * .002f }; val gm = musikLaut * gg * raum(q) * minOf(1f, q / ein) * minOf(1f, (n - q) / aus); val ge = minOf(1f, (n - q) / schluss)
                             for (i in stimmen.indices) { val s = stimmen[i]; while (wo[i] < s.ende.size - 1 && q >= s.ende[wo[i]]) wo[i]++; gang[i] += (s.laut[wo[i]] - gang[i]) * .01f }
                             for (s in 0..1) { val p = j * 4 + s * 2; var v = 0f; for (i in stimmen.indices) v += wert(puffer[i], p) * gang[i]; if (musik != null) v += wert(puffer[stimmen.size], p) * gm; bb.putShort((grenze(v) * ge).toInt().coerceIn(-32768, 32767).toShort()) } }
                         en.queueInputBuffer(i, 0, paare * 4, k * 1_000_000 / RATE, 0); k += paare } } }
@@ -516,7 +524,7 @@ object FilmBau {
     /** [stimmen]: woher der Originalton kommt und wie laut; bei der Videocollage mehrere Felder zugleich */
     fun ton(c: Context, plan: FilmPlan, abbruch: () -> Boolean, stimmen: List<Pair<FilmPlan, Float>> = listOf(plan to plan.tonLaut), /** µs: beginnt so viel später; nur von … bis … zu hören */ zeiten: Map<FilmPlan, LongArray> = emptyMap(), fort: (String, Float) -> Unit): FilmTon.Spur? {
         fun hoerbar(k: Clip, v: Float) = k.video && k.normal && !plan.zumTon(k) && k.laut * v > .005f
-        val reden = stimmen.filter { (p, v) -> p.clips.any { hoerbar(it, v) } }; val orig = reden.isNotEmpty(); val mu = plan.musik?.takeIf { plan.musikLaut > .01f }
+        val reden = stimmen.filter { (p, v) -> p.clips.any { hoerbar(it, v) } }; val orig = reden.isNotEmpty(); val mu = plan.musik?.takeIf { plan.musikLaut > .01f && plan.clips.any { it.haupt > .005f } }
         if (!orig && mu == null) return null
         // aus den Schnittstellen gerechnet, damit sich keine Rundung aufsummiert
         val g = plan.grenzen(); val stelle = { us: Long -> us * FilmTon.RATE / 1_000_000 }
@@ -529,7 +537,7 @@ object FilmBau {
                     FilmTon.Stimme(fa[r], alle.toLongArray(), FloatArray(alle.size) { i -> val m = ((if (i == 0) 0L else alle[i - 1]) + alle[i]) / 2; if (m < auf || m >= zu) 0f else laut[enden.indexOfFirst { m < it }.let { if (it < 0) laut.size - 1 else it }] }) } }
             if (mu != null) { fort("Musik wird vorbereitet", -1f); BufferedOutputStream(FileOutputStream(fb), 1 shl 16).use { FilmTon.lesen(c, mu.uri, plan.musikAbUs, n, it, mu.art != VIDEO, mu.art == VIDEO, abbruch) } }
             fort("Ton wird gemischt", -1f)
-            return FilmTon.mischen(fertig, fb.takeIf { mu != null }, n, plan.musikLaut, plan.ausblenden, plan.getaktet, abbruch, if (plan.platz && mu != null) platz(fertig, n) else null)
+            return FilmTon.mischen(fertig, fb.takeIf { mu != null }, n, plan.musikLaut, plan.ausblenden, plan.getaktet, abbruch, if (plan.platz && mu != null) platz(fertig, n) else null, if (mu != null && plan.clips.any { it.haupt < 1f }) FilmTon.Stimme(fb, LongArray(plan.clips.size) { stelle(g[it + 1]) }, FloatArray(plan.clips.size) { plan.clips[it].haupt }) else null)
         } finally { fa.forEach { it.delete() }; fb.delete() }
     }
     /** Wie laut die Musik sein darf, damit der Originalton zu verstehen ist */

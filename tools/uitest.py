@@ -95,7 +95,7 @@ def erlauben():
 
 def teil(name):
     """Welcher der drei Emulatoren macht diesen Schritt? 1 = Galerie, OneDrive, Design B · 2 = Video und Film von Hand · 3 = Autoschnitt, Collage, Neues"""
-    if name.startswith(("Lichtspur", "Video-Tempo", "Film", "Video beruhigen", "Guter Ton", "Musik von Hand", "Lied wechseln", "Cuts", "Bedienung", "Effekte:", "Medien", "Autoschnitt auf mehrere", "Autoschnitt: Profil nimmt")): return "2"
+    if name.startswith(("Lichtspur", "Video-Tempo", "Film", "Video beruhigen", "Guter Ton", "Musik von Hand", "Lied wechseln", "Cuts", "Bedienung", "Effekte:", "Medien", "Hauptvideo", "Autoschnitt auf mehrere", "Autoschnitt: Profil nimmt")): return "2"
     return "3" if name.startswith(("Autoschnitt", "Videocollage", "Ränder", "Lied aus", "Medien", "Bearbeiten 1", "Bearbeiten 2", "Bearbeiten 3", "Mixer", "Bildschirm", "Musikauswahl", "Ganzes Album")) else "1"
 bereit = []
 def schritt(name):
@@ -469,7 +469,7 @@ def main():
         zurueck(); foto("aufraeumen2"); return k[0]
     @schritt("Aufräumen: doppelte Dateien, eine bleibt")
     def _():
-        o = "/sdcard/Pictures/Doppelt"; k = "/sdcard/DCIM/Camera"; geraet(f"mkdir -p {o}; cp {k}/herbst.jpg '{o}/herbst (1).jpg'; cp {k}/lang.mp4 {o}/lang-kopie.mp4"); run(f"convert {HIER}/testbilder/nebel.jpg -resize 50% /tmp/IMG-WA7.jpg; adb push /tmp/IMG-WA7.jpg {o}/"); geraet("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(8)
+        o = "/sdcard/Pictures/Doppelt"; k = "/sdcard/DCIM/Camera"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=90).stdout; geraet(f"mkdir -p {o}; cp {k}/herbst.jpg '{o}/herbst (1).jpg'; cp {k}/lang.mp4 {o}/lang-kopie.mp4"); run(f"convert {HIER}/testbilder/nebel.jpg -resize 50% /tmp/IMG-WA7.jpg; adb push /tmp/IMG-WA7.jpg {o}/"); scan(); time.sleep(5)
         neu(); tipp("Alben", True); time.sleep(2); runter("fast gleiche und unscharfe"); tipp("fast gleiche und unscharfe"); ende = time.time() + 180; time.sleep(1)
         while time.time() < ende and da("deine Bilder durch", 1): time.sleep(2)
         time.sleep(1); foto("doppelt_aufraeumen"); tipp("Doppelte Bilder und Videos", True); time.sleep(2); foto("doppelt"); klein = da("Dasselbe Foto", 2)
@@ -994,19 +994,38 @@ def main():
     def _():
         weg("ton"); adb("rm -f /sdcard/DCIM/Camera/laut*")
         for i, (f, h) in enumerate((("A01818", 3000), ("187818", 1000))): run(f"ffmpeg -y -loglevel error -f lavfi -i color=0x{f}:size=640x360:rate=30:duration=4 -f lavfi -i sine=frequency={h}:duration=4 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-260 - i)} /tmp/laut{i}.mp4; adb push /tmp/laut{i}.mp4 /sdcard/DCIM/Camera/laut{i}.mp4")
-        scan(); videos_waehlen(2); runter("Ton"); foto("mix_schnitt"); tipp("Ton", True); time.sleep(1); tipp("Dieses Stück stumm schalten", True); time.sleep(.5); braucht("Dieses Stück: stumm"); foto("mix_blatt"); zurueck(); time.sleep(.8); braucht(", stumm"); foto("mix_stumm")
-        tipp("Stück 2,"); time.sleep(1.2); runter("Ton"); tipp("Ton", True); time.sleep(1); b = finde("Dieses Stück", True)[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe {(b[0]+b[2])//2} {y} {b[2]-6} {y} 500"); time.sleep(.6); braucht("Dieses Stück: 200 %"); foto("mix_laut"); zurueck(); time.sleep(.8); film_holen("/tmp/laut.mp4")
+        scan(); videos_waehlen(2); runter("Ton"); foto("mix_schnitt"); tipp("Ton", True); time.sleep(1); tipp("Eigener Ton stumm schalten", True); time.sleep(.5); braucht("Eigener Ton: stumm"); foto("mix_blatt"); zurueck(); time.sleep(.8); braucht(", stumm"); foto("mix_stumm")
+        tipp("Stück 2,"); time.sleep(1.2); runter("Ton"); tipp("Ton", True); time.sleep(1); b = finde("Eigener Ton", True)[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe {(b[0]+b[2])//2} {y} {b[2]-6} {y} 500"); time.sleep(.6); braucht("Eigener Ton: 200 %"); foto("mix_laut"); zurueck(); time.sleep(.8); film_holen("/tmp/laut.mp4")
         import numpy as np
         a = mono("/tmp/laut.mp4"); m = len(a) // 2; x = [float(np.sqrt(np.mean(t[9600:-9600] ** 2))) for t in (a[:m], a[m:])]; o = float(np.sqrt(np.mean(mono("/tmp/laut1.mp4")[9600:-9600] ** 2))); h = f"Stück 1 {x[0]:.4f}, Stück 2 {x[1]:.4f}, aufgenommen {o:.4f}"
         if x[0] > .02 * o or not 1.8 < x[1] / o < 2.2: raise RuntimeError("Mixer wirkt nicht: " + h)
         return h
+    @schritt("Hauptvideo: Ton läuft durch, eigener Ton, herausschneiden, trennen")
+    def _():
+        weg("ton"); adb("rm -f /sdcard/DCIM/Camera/haupt*")
+        # Das Hauptvideo wird mit der Zeit heller und höher: So sieht und hört man, welche Stelle läuft
+        quellen = (("haupt0", 4, "color=0xA01818:size=640x360:rate=30:duration=4", "sine=frequency=3000:duration=4"), ("haupt1", 16, "color=white:size=640x360:rate=30:duration=16,fade=t=in:st=0:d=16", "aevalsrc='0.3*sin(2*PI*(400*t+25*t*t))':s=48000:d=16"), ("haupt2", 4, "color=0x187818:size=640x360:rate=30:duration=4", "sine=frequency=5000:duration=4"))
+        for i, (n, _s, b, t) in enumerate(quellen): run(f"ffmpeg -y -loglevel error -f lavfi -i \"{b}\" -f lavfi -i \"{t}\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-300 - i)} /tmp/{n}.mp4; adb push /tmp/{n}.mp4 /sdcard/DCIM/Camera/{n}.mp4", 90)
+        scan(); videos_waehlen(3); foto("haupt_vorher"); i = 2; tipp("Stück 2,"); time.sleep(1.2); braucht("Länge 0:16")
+        run("adb logcat -c"); runter("Ton"); tipp("Ton", True); time.sleep(1); foto("haupt_blatt"); tipp("Zum Hauptvideo machen"); gemeldet("Der Ton kommt jetzt durchgehend"); time.sleep(6); foto("haupt_an"); braucht("Hauptvideo")
+        tipp("Stück 3,"); time.sleep(1.2); runter("Ton"); tipp("Ton", True); time.sleep(1); tipp("Eigenen Ton einschalten"); time.sleep(1.2); braucht("eigener Ton"); foto("haupt_eigener")
+        tipp("Stück 2,"); time.sleep(1.2); runter("Ton"); tipp("Ton", True); time.sleep(1); foto("haupt_blatt2"); tipp("Hauptton beginnt erst hier"); time.sleep(1.2); foto("haupt_geschnitten"); film_holen("/tmp/hauptfilm.mp4")
+        import numpy as np
+        a = mono("/tmp/hauptfilm.mp4"); laut = lambda v, b: float(np.sqrt(np.mean(a[int(v * 48000):int(b * 48000)] ** 2))) / 32768
+        def hz(v, b): x = a[int(v * 48000):int(b * 48000)]; return float(np.argmax(np.abs(np.fft.rfft(x * np.hanning(len(x)))))) * 48000 / len(x)
+        def anteil(v, b, f): x = a[int(v * 48000):int(b * 48000)]; s = np.abs(np.fft.rfft(x * np.hanning(len(x)))); j = int(f * len(x) / 48000); return float(s[j-20:j+21].max() / (s.max() + 1e-9))
+        n = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/hauptfilm.mp4").split()[0]); run("ffmpeg -y -loglevel error -ss 9.95 -i /tmp/hauptfilm.mp4 -frames:v 1 /tmp/hauptbild.png"); bild = float(run("convert /tmp/hauptbild.png -gravity center -crop 40x40+0+0 +repage -colorspace Gray -format '%[fx:mean]' info:"))
+        w = dict(laenge=round(n, 2), davor=round(laut(.5, 3.5), 4), hz6=round(hz(5.9, 6.1)), hz10=round(hz(9.9, 10.1)), danach=round(hz(n - 3, n - 1)), fremd=round(anteil(4.5, 15, 3000), 3), hell10=round(bild, 2))
+        if i != 2 or not 19 < n < 21 or w["davor"] > .003 or abs(w["hz6"] - 700) > 15 or abs(w["hz10"] - 900) > 15 or abs(w["danach"] - 5000) > 30 or w["fremd"] > .05 or abs(bild - 10 / 16) > .06: raise RuntimeError(f"Stück {i}: {w}")
+        tipp("Stück 2,"); time.sleep(1.2); runter("Hauptvideo, läuft genau"); tipp("Hauptvideo, läuft genau"); time.sleep(1.5); foto("haupt_getrennt"); braucht("Cuts"); runter("Ton"); tipp("Ton", True); time.sleep(1); tipp("Kein Hauptvideo mehr"); time.sleep(1.5); foto("haupt_aus"); tipp("Musik", True); time.sleep(1); braucht("Hauptvideo festlegen")
+        return str(w)
     @schritt("Datenbank der Vorfassung wird übernommen")
     def _():
         q = f"/data/data/{PKG}/databases/galerie.db"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout; eigen = lambda: geraet(f"chown $(stat -c %u:%g {q}) /data/data/{PKG}/databases/*; restorecon -R /data/data/{PKG}/databases"); run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); adb(f"am force-stop {PKG}")
         try:
             vorher = geraet(f'sqlite3 {q} "select count(*) from film; drop table vorlage; drop table moment; drop table lied; pragma user_version=5;"').strip(); eigen(); start(); time.sleep(3); n = geraet(f'sqlite3 {q} "pragma user_version; select count(*) from vorlage; select count(*) from film;"').split(); eigen()
         finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
-        if n != ["9", "0", vorher] or not lebt(): raise RuntimeError(f"vorher {vorher}, nachher {n}")
+        if n != ["10", "0", vorher] or not lebt(): raise RuntimeError(f"vorher {vorher}, nachher {n}")
         neu(); return f"Fassung {n[0]}, Entwürfe vorher {vorher}, nachher {n[2]}"
     @schritt("Android zählt alle Bilder neu: Favoriten bleiben am richtigen Bild")
     def _():
@@ -1128,7 +1147,7 @@ def main():
         neu(); videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); tipp("Folge"); time.sleep(1); tipp("Profil löschen"); time.sleep(2); tipp("Schließen", True); time.sleep(1); return s[:500]
     @schritt("Autoschnitt auf mehrere Lieder, Film aus einem Ordner")
     def _():
-        adb("rm -rf /sdcard/Movies/Reihe; mkdir -p /sdcard/Movies/Reihe")
+        adb("rm -rf /sdcard/Movies/Reihe"); adb("mkdir -p /sdcard/Movies/Reihe")
         for i, f in enumerate(("0xA01818", "0x187818", "0x909090", "0xA08018")): farbvideo(f"mehr{i}", f, 9, -270 - i); adb(f"mv /sdcard/DCIM/Camera/mehr{i}.mp4 /sdcard/Movies/Reihe/")
         L = (("Reiheeins", 124, .37), ("Reihezwei", 100, .81), ("Reihedrei", 140, .22))
         for n, b, e in L: lied(f"/tmp/{n}.mp3", b, e, 30); run(f"adb push /tmp/{n}.mp3 /sdcard/Music/{n}.mp3")

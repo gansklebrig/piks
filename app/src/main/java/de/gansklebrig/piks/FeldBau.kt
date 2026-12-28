@@ -73,7 +73,7 @@ object FeldBau {
         throw fehler!!
     }
     private fun ton(c: Context, p: FeldPlan, abbruch: () -> Boolean): FilmTon.Spur? {
-        val filme = (0 until p.zahl).map { p.film(it) }; val q = filme.firstOrNull { it != null }?.kopie() ?: return null; val ab = p.musikStart
+        val filme = (0 until p.zahl).map { p.film(it) }; val q = filme.firstOrNull { it != null }?.kopie()?.also { it.clips.forEach { k -> k.haupt = 1f } } ?: return null; val ab = p.musikStart
         if (q.getaktet && p.musik !== q.musik) q.imTakt = false; q.musik = p.musik; if (!q.getaktet) q.musikAb = ab; q.musikLaut = p.musikLaut; q.ausblenden = true
         val z = filme.getOrNull(1)?.takeIf { p.art == Felder.FENSTER }?.let { mapOf(it to longArrayOf(p.schub, p.pAb * 1000, if (p.pBis <= 0) Long.MAX_VALUE / 100_000 else p.pBis * 1000)) } ?: emptyMap()
         return FilmBau.ton(c, q, abbruch, filme.mapIndexedNotNull { i, f -> f?.let { it to p.laut[i] * it.tonLaut } }, z) { _, _ -> }
