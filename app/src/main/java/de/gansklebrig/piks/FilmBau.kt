@@ -264,7 +264,7 @@ object FilmTon {
                 val info = MediaCodec.BufferInfo(); var rein = false; var erst = true; var pos = 0.0; var basis = 0L; var ruhe = System.currentTimeMillis()
                 var li = FloatArray(3); var re = FloatArray(3); var gelesen = 0L
                 while (geschrieben < n) {
-                    if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) break
+                    if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 12000) { android.util.Log.w("piks", "Ton: Dekoder steht nach $geschrieben von $n, Versuch ${versuch + 1}"); weiter = true; break }
                     if (!rein) when (de.fuettern(x)) { 2 -> { rein = true } }
                     val o = de.dequeueOutputBuffer(info, 2000)
                     if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { val of = de.outputFormat; sr = of.getInteger(MediaFormat.KEY_SAMPLE_RATE); ch = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT); gleit = of.containsKey(MediaFormat.KEY_PCM_ENCODING) && of.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT; continue }
@@ -291,9 +291,9 @@ object FilmTon {
                     val ende = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; de.releaseOutputBuffer(o, false); if (ende) break
                 }
             }
-        } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Ton lesen, Versuch ${versuch + 1}", e); weiter = e is MediaCodec.CodecException } finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; x.release() }
+        } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Ton lesen, Versuch ${versuch + 1}", e); weiter = e is IllegalStateException }   // auch CodecException; „Released state“ heißt: Android hat den Dekoder eingezogen finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; x.release() }
         // Android nimmt einem Dekoder unter Last manchmal die Arbeit weg. Mit einem frischen geht es an derselben Stelle weiter, statt dass der Rest still bleibt
-        if (weiter && geschrieben < n) { if (pf > 0) aus.write(pu, 0, pf); if (versuch >= 3) throw Arbeit.Grund("Der Ton ließ sich nicht lesen. Schließ andere Apps, die Videos zeigen, und versuch es noch einmal."); Thread.sleep(400L * (versuch + 1)); lesen(c, uri, vonUs + geschrieben * 1_000_000 / RATE, n - geschrieben, aus, vonAnfang, true, versuch + 1, abbruch); return }
+        if (weiter && geschrieben < n) { if (versuch >= 3 && geschrieben > 0) throw Arbeit.Grund("Der Ton ließ sich nicht lesen. Schließ andere Apps, die Videos zeigen, und versuch es noch einmal."); if (versuch < 3) { if (pf > 0) aus.write(pu, 0, pf); Thread.sleep(400L * (versuch + 1)); lesen(c, uri, vonUs + geschrieben * 1_000_000 / RATE, n - geschrieben, aus, vonAnfang, true, if (geschrieben > RATE) 1 else versuch + 1, abbruch); return } }   // kommt auch beim vierten Mal kein einziger Ton, ist die Spur kaputt und bleibt still
         if (geschrieben < n - RATE / 5 || versuch > 0) android.util.Log.i("piks", "Ton: ab $vonUs kamen $geschrieben von $n, Versuch $versuch")
         while (geschrieben < n) raus(0f, 0f)
         if (pf > 0) aus.write(pu, 0, pf)
@@ -336,7 +336,7 @@ object FilmTon {
     /** Mischt die [stimmen] und die Musik (Rohdateien mit bis zu [n] Abtastpaaren) und liefert die fertige AAC-Spur. */
     fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null, /** Lautstärke der Musik je Abschnitt, siehe [Clip.haupt] */ grund: Stimme? = null): Spur {
         // Ist das Handy voll ausgelastet, bleibt der Kodierer manchmal stehen. Mit einem frischen geht es weiter; die Rohdateien sind ja noch da.
-        for (v in 0..2) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: MediaCodec.CodecException) { android.util.Log.w("piks", "Tonkodierer", e); Thread.sleep(1500L * (v + 1)) }
+        for (v in 0..2) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: IllegalStateException) { android.util.Log.w("piks", "Tonkodierer", e); Thread.sleep(1500L * (v + 1)) }
         return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund)
     }
     private class Steht : IllegalStateException("Ton: es geht nicht weiter")
