@@ -34,7 +34,7 @@ object Kammer {
     private var schluessel: ByteArray? = null; private var nutzer = 0; private var offen = false
     @Synchronized fun auf(s: ByteArray) { schluessel?.fill(0); schluessel = s.clone(); offen = true }
     @Synchronized fun zu() { offen = false; if (nutzer == 0) leeren() }
-    private fun leeren() { schluessel?.fill(0); schluessel = null; dinge.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear(); Auge.geheimesWeg(); leicht.values.forEach { it.weg() }; leicht.clear(); genau?.weg(); genau = null; gedreht.values.forEach { it.weg() }; gedreht.clear(); Foto.vergessen() }
+    private fun leeren() { schluessel?.fill(0); schluessel = null; dinge.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear(); Auge.geheimesWeg(); leicht.values.forEach { it.weg() }; leicht.clear(); genau?.weg(); genau = null; gedreht.values.forEach { it.weg() }; gedreht.clear(); Foto.vergessen(); VideoWerk.vergessen(); Mosaik.vergessen() }
     @Synchronized private fun halten() { if (schluessel == null) throw Grund("Der Tresor ist zu."); nutzer++ }
     @Synchronized private fun lassen() { nutzer--; if (nutzer == 0 && !offen) leeren() }
     val laeuft: Boolean @Synchronized get() = nutzer > 0

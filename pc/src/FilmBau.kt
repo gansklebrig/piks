@@ -267,7 +267,7 @@ object FilmBau {
     /** Bildnummern der Abschnitte. Getrennt wird nur an Schnitten, möglichst nicht mitten in einer Überblendung (dort müsste das vorige Stück noch einmal gerechnet werden). */
     fun abschnitte(p: Plan, g: LongArray, fps: Int, n: Long, zugleich: Int): List<LongRange> { if (zugleich < 2) return listOf(0 until n)
         val soll = (n / (zugleich * 4)).coerceIn(fps * 3L, fps * 25L); val o = ArrayList<LongRange>(); var von = 0L
-        for (i in 1 until p.l.size) { val b = erstes(g[i], fps); if (b <= von || b >= n) continue; if (b - von >= (if (blendet(p, i)) soll * 2 else soll) && n - b >= fps) { o += von until b; von = b } }
+        for (i in 1 until p.l.size) { val b = erstes(g[i], fps); if (b <= von || b >= n || (p.spur > 0 && blendet(p, i))) continue; if (b - von >= (if (blendet(p, i)) soll * 2 else soll) && n - b >= fps) { o += von until b; von = b } }
         o += von until n; return o }
     /** Das erste Bild, das schon zum Stück ab [us] gehört; dieselbe Rundung wie beim Malen */
     private fun erstes(us: Long, fps: Int): Long { var f = maxOf(0, us * fps / 1_000_000 - 1); while (f * 1_000_000 / fps + 1 < us) f++; return f }
@@ -285,13 +285,13 @@ object FilmBau {
             fun abgeben(z: IntArray) { while (!fertig.offer(z, 100, TimeUnit.MILLISECONDS)) { schreibFehler?.let { throw kaputt(it) }; if (ab()) throw InterruptedException("abgebrochen") } }
             fun quelle(i: Int): Quelle { return offen.getOrPut(i) { Quelle(p, i, g, w, h, fps, faeden) } }
 
-            val m = Maler(w, h, true); maler = m; var i = -1; var szene = feld(); var alt: IntArray? = null; var frei: IntArray? = null; var hinter: IntArray? = null; var randAb = 0; var wi: Wirkung.Stueck? = null; val l1 = Lage(); val l2 = Lage(); var tab: IntArray? = null
+            val m = Maler(w, h, true); maler = m; val fe = if (p.feuer > 0) Feuer(w, h, p.feuer, p.spur) else null; var i = -1; var szene = feld(); var alt: IntArray? = null; var frei: IntArray? = null; var hinter: IntArray? = null; var randAb = 0; var wi: Wirkung.Stueck? = null; val l1 = Lage(); val l2 = Lage(); var tab: IntArray? = null
             // Beginnt der Abschnitt mit einer Überblendung, braucht er das letzte Bild des vorigen Stücks
             var start = 0; while (start + 1 < p.l.size && von * 1_000_000 / fps + 1 >= g[start + 1]) start++; val vor = von > 0 && blendet(p, start); val letztes = if (bis * 1_000_000 / fps + 1 >= g.last()) p.l.size - 1 else { var k = start; while (k + 1 < p.l.size && (bis - 1) * 1_000_000 / fps + 1 >= g[k + 1]) k++; k }
             for (f in (if (vor) von - 1 else von) until bis) {
                 if (ab()) throw InterruptedException("abgebrochen"); val us = f * 1_000_000 / fps + 1; var neu = false; val erstes = i < 0
                 while (i < 0 || (i + 1 < p.l.size && us >= g[i + 1])) { offen.remove(i)?.close(); i++; neu = true }
-                if (neu) { alt?.let { frei = it }; if (blendet(p, i) && !erstes) { alt = szene; szene = frei ?: feld(); frei = null } else alt = null; wi = p.wirkung(i, g); hinter?.let { x -> eigene.remove(x); Bildfelder.gib(x) }; hinter = null; tab = farben(p.l[i].herkunft) }
+                if (neu) { alt?.let { frei = it }; if (blendet(p, i) && !erstes) { alt = szene; szene = frei ?: feld(); frei = null } else alt = null; wi = p.wirkung(i, g); hinter?.let { x -> eigene.remove(x); Bildfelder.gib(x) }; hinter = null; tab = farben(p.l[i].herkunft); fe?.neu() }
                 val q = quelle(i)
                 // Die nächsten zwei Stücke schon öffnen: ffmpeg braucht für den Anlauf je eine Drittelsekunde
                 for (v in i + 1..min(letztes, i + if (gross) 1 else 2)) if (g[v] - us < 2_500_000) quelle(v)
@@ -300,7 +300,7 @@ object FilmBau {
                 var jetzt = 0; var ri = randAb; while (ri < rand.size && rand[ri].ab - us < (if (gross) 700_000 else 1_500_000)) { val r = rand[ri++]; if (r.bis > us && r.ab < bis * 1_000_000 / fps) randOffen.getOrPut(r) { RandBild(r, w, h, fps, faeden) }; if (r.ab <= us && r.bis > us) jetzt++ }
                 if (jetzt > 0) { java.util.Arrays.fill(szene, 0); for ((r, b) in randOffen) if (r.ab <= us) b.malen(szene, w, us, ab) }
                 else if (!q.deckt || q.b < w || q.hh < h) { if (p.balken != 1) { val x = hinter ?: feld().also { hinter = it }; if (neu || f % 2 == 0L) m.hintergrund(x, q.bild, q.b, q.hh); System.arraycopy(x, 0, szene, 0, w * h) } else java.util.Arrays.fill(szene, 0) }
-                q.legen(m, szene, t); tab?.let { x -> val s = szene; viele(32) { y -> Tabelle.anwenden(s, h * y / 32 * w, h * (y + 1) / 32 * w, x) } }
+                q.legen(m, szene, t); if (p.l[i].d.id != Bestand.KARTE) fe?.malen(szene, 1.0 / fps); tab?.let { x -> val s = szene; viele(32) { y -> Tabelle.anwenden(s, h * y / 32 * w, h * (y + 1) / 32 * w, x) } }
                 if (f < von) continue
                 val l = Wirkung.bei(wi!!, t, l1, l2); var hell = 1.0; if (p.weich) { val z = us / 1e6; val r = g.last() / 1e6 - z - 1.0 / fps; val d = min(.5, g.last() / 4e6); hell = min(z / d, r / d).coerceIn(0.0, 1.0) }
                 val aus = leer.poll() ?: feld(); m.nach(aus, szene, alt, l, hell); if (l.deck >= 1 && alt != null) { frei = alt; alt = null }

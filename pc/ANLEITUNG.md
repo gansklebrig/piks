@@ -101,6 +101,17 @@ Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
 ## Guter Ton
 Im Betrachter im Menü **Guter Ton**, oder mehrere Videos auswählen und unter „Mehr“. Wähle eine saubere Aufnahme desselben Auftritts. Piks findet die Stelle, du hörst zum Vergleich hinein und speicherst eine Kopie. Das Bild bleibt genau gleich.
 
+## Ein Video bearbeiten
+Im Betrachter eines Videos auf den Stift oder Taste **E**. Unter dem Bild liegt das ganze Video: Die goldenen Griffe kürzen, ein Klick zeigt eine andere Stelle. Rechts: **Video** (Tempo, Wackeln beruhigen, ein Bild als Foto speichern), Licht, Farben, Filter, Format, Malen und **Ton** (Lautstärke, ein Lied frei darunterlegen). **Ansehen** spielt 15 Sekunden mit allen Einstellungen. Gespeichert wird immer ein neues Video. Ändert sich nur der Ton, bleibt das Bild unverändert.
+
+## Fotocollage
+Zwei bis neun Bilder auswählen, „Mehr“, **Fotocollage**. Zwei Bilder nacheinander anklicken tauscht sie, ziehen verschiebt den Ausschnitt, das Mausrad vergrößert ihn.
+
+## Feuer-Look, Schnipsel, eigene Looks
+- **Feuer-Look:** im Film unter „Ganzer Film“, „Farben“. Flammen leuchten, der Hintergrund wird schwarz, auf Wunsch mit Lichtspuren. Zu sehen unter „Genaue Vorschau“.
+- **In Schnipsel zerlegen:** Rechtsklick auf ein langes Stück im Film. Piks nimmt die bewegtesten Stellen.
+- **Eigene Looks:** beim Bearbeiten unter „Filter“ die Farben als Look merken, dann für jedes Foto und Video anwenden.
+
 ## Lichtspur
 Im Betrachter eines Videos im Menü **Lichtspur**. Feuer und Lichter ziehen Spuren wie bei einer langen Belichtung. Als Foto oder als Video mit Schweif.
 

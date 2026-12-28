@@ -15,6 +15,7 @@ fun viele(n: Int, tun: (Int) -> Unit) = IntStream.range(0, n).parallel().forEach
 
 /** Eine umkehrbare Bearbeitung, dieselben Werte wie am Handy */
 class Rezept(val dreh: Int = 0, val spiegel: Boolean = false, val winkel: Double = 0.0, val x: Double = 0.0, val y: Double = 0.0, val b: Double = 1.0, val h: Double = 1.0, val farbe: Farbe = Farbe(), val striche: List<Strich> = emptyList(), val worte: List<Wort> = emptyList(), val flecke: List<de.gansklebrig.piks.Fleck> = emptyList()) {
+    /** ändert nichts am Bild */ val leer get() = dreh == 0 && !spiegel && winkel == 0.0 && x == 0.0 && y == 0.0 && b == 1.0 && h == 1.0 && farbe.leer && striche.isEmpty() && worte.isEmpty() && flecke.isEmpty()
     companion object {
         fun farbe(j: J): Farbe { val f = Farbe(); fun rein(k: String, a: FloatArray) { j.a(k).forEachIndexed { i, v -> if (i < a.size) a[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(-50f, 50f) } }; rein("licht", f.licht); rein("ton", f.ton); rein("einzel", f.einzel); f.filter = j.i("filter").coerceIn(Farbe.FILTER.indices); return f }
         fun lies(j: J) = Rezept(Math.floorMod(j.i("dreh"), 4), j.b("spiegel"), j.d("winkel").coerceIn(-45.0, 45.0), j.d("x").coerceIn(0.0, .98), j.d("y").coerceIn(0.0, .98), j.d("b", 1.0).coerceIn(.02, 1.0), j.d("h", 1.0).coerceIn(.02, 1.0), farbe(j.j("farbe")),
@@ -57,9 +58,9 @@ object Foto {
     private var gemerkt: Pair<String, BufferedImage>? = null
     @Synchronized fun klein(d: Ding, kante: Int): BufferedImage { val k = "${d.id}/${d.geaendert}/$kante"; gemerkt?.takeIf { it.first == k }?.let { return it.second }; return Bilder.lesen(d, kante).also { gemerkt = k to it } }
     /** Bild mit Bearbeitung zum Ansehen; [ganz] = ohne Zuschnitt, damit man ihn einstellen kann */
-    fun vorschau(d: Ding, r: Rezept, ganz: Boolean, kante: Int): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(r.malen(klein(d, kante), maxOf(d.breite, d.hoehe), !ganz), .9f, it) }.toByteArray()
+    fun vorschau(d: Ding, r: Rezept, ganz: Boolean, kante: Int, ms: Long = 0): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(r.malen(VideoWerk.grund(d, ms, kante), maxOf(d.breite, d.hoehe), !ganz), .9f, it) }.toByteArray()
     /** Kleines Bild mit einem Filter, für die Auswahl */
-    fun filterBild(d: Ding, filter: Int): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(farben(if (d.geheim) klein(d, 1200).let { b -> val k = 160.0 / maxOf(b.width, b.height); Bilder.masse(b, maxOf(1, (b.width * k).toInt()), maxOf(1, (b.height * k).toInt())) } else Bilder.lesen(Bilder.klein(d), 160), Farbe().also { f -> f.filter = filter }, 160), .85f, it) }.toByteArray()
+    fun filterBild(d: Ding, filter: Int): ByteArray = java.io.ByteArrayOutputStream().also { Bilder.jpeg(farben(if (d.geheim && d.art == VIDEO) VideoWerk.still(d, 0, 160) else if (d.geheim) klein(d, 1200).let { b -> val k = 160.0 / maxOf(b.width, b.height); Bilder.masse(b, maxOf(1, (b.width * k).toInt()), maxOf(1, (b.height * k).toInt())) } else Bilder.lesen(Bilder.klein(d), 160), Farbe().also { f -> f.filter = filter }, 160), .85f, it) }.toByteArray()
     /** freier Name neben dem Original */
     @Synchronized fun frei(ordner: File, stamm: String, endung: String): File { val e = if (endung.isEmpty()) "" else ".$endung"; var f = File(ordner, stamm + e); var n = 2; while (f.exists()) f = File(ordner, "$stamm $n$e").also { n++ }; return f }
     /** Foto aus dem Tresor: Die neue Fassung liegt wieder dort */

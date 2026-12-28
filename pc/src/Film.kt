@@ -63,6 +63,8 @@ class Plan {
     val l = ArrayList<Stueck>()
     var format = 0; var fuellen = false; /** Ränder: 0 weich, 1 schwarz, 2 mit anderen Aufnahmen */ var balken = 0; /** andere Zahl, andere Mischung */ var balkenSaat = 1L; /** geladenes Profil, nur zum Anzeigen */ var profil = ""; var weich = true; /** Übergänge oder Effekte sind von Hand gewählt, nicht vom Autoschnitt */ var hand = false
     var ueber = Wirkung.HART; var fx = 0; var fxWo = Wirkung.JE_TAKT; var kraft = .6f; var filter = 0
+    /** Feuer-Look 0 (aus) bis 1, [spur] = Lichtspuren in Sekunden ([Feuer]) */
+    var feuer = 0f; var spur = 0f
     var musik: Ding? = null; var musikAb = 0L; var musikLaut = .8f; var tonLaut = 1f; var ausblenden = true
     /** Musik wird leiser, sobald im Originalton jemand spricht */
     var platz = false
@@ -192,7 +194,7 @@ class Plan {
         return o
     }
 
-    fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "profil" to profil, "weich" to weich, "hand" to hand, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter,
+    fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "profil" to profil, "weich" to weich, "hand" to hand, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter, "feuer" to feuer, "spur" to spur,
         "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
 
     /** Was die Oberfläche zum Zeichnen braucht. Übergänge, Rampen und Fahrten kommen fertig gerechnet, damit die Vorschau nichts nachbauen muss. */
@@ -230,7 +232,7 @@ class Plan {
         fun lies(j: J): Plan {
             val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(HOECHSTENS).forEach { p.l += it }
             p.format = j.i("format").coerceIn(0, 5); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.profil = j.s("profil").take(40); p.weich = j.b("weich", true); p.hand = j.b("hand")
-            p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices)
+            p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices); p.feuer = j.f("feuer").coerceIn(0f, 1f); p.spur = if (p.feuer > 0) j.f("spur").coerceIn(0f, 5f) else 0f
             p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
             p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(2000); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }

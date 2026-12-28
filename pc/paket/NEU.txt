@@ -1,6 +1,8 @@
-Alle Werkzeuge auch im Tresor, Fotos aufräumen
+Videos bearbeiten, Feuer-Look, Fotocollage
 
-- Aufnahmen im Tresor: rückwärts und Bumerang, Videocollage, Guter Ton, Lichtspur, Momente markieren und Fotos bearbeiten gehen jetzt auch dort. Auswählen und „Mehr“, oder groß ansehen und die drei Punkte. Alles Neue landet wieder verschlüsselt im Tresor.
-- Unter „Doppelte“ gibt es jetzt auch „Fast gleich“ und „Unscharf“: Piks findet Fotoreihen, stellt das schärfste nach vorn und zeigt Verwackeltes. Gelöscht wird nur, was du markierst, und nur in den Papierkorb.
-- Zauberstab beim Bearbeiten: gleicht Licht und Farben mit einem Klick aus und rückt einen schiefen Horizont gerade.
-- Neuer Reiter „Zeichnen“: mit dem Stift malen, Text ins Bild setzen, verpixeln (auch alle Gesichter auf einmal) und Störendes entfernen.
+- Einzelne Videos bearbeiten (Stift oder Taste E): kürzen, Tempo, Wackeln beruhigen, Licht und Farben, Zuschnitt, Text, Musik darunterlegen, ein Bild als Foto speichern. Geht auch im Tresor.
+- Feuer-Look für Filme: Flammen leuchten, der Hintergrund wird schwarz, auf Wunsch mit Lichtspuren. Im Film unter „Farben“.
+- Fotocollage aus zwei bis neun Bildern, mit Goldrahmen oder Passepartout.
+- Lange Stücke im Film in Schnipsel zerlegen: Rechtsklick auf das Stück.
+- Eigene Looks merken und auf andere Fotos und Videos anwenden.
+- „Heute vor … Jahren“ über der Galerie, wenn es Bilder von diesem Tag gibt.
