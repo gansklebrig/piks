@@ -52,6 +52,29 @@ object Farbmittel {
 
 /** Zwei Lieder mit Überblendung zu einem zusammenfügen; gewechselt wird auf einer Eins beider Lieder, damit der Takt durchläuft */
 object LiedFolge {
+    /** Mehrere Lieder nacheinander, alle aus den Originalen in einem Durchgang ([LiedReihe] rechnet die Stellen) */
+    fun reihe(c: Context, l: List<Medium>, lf: Rechnet.Lauf, ab: () -> Boolean): Medium {
+        val name = "reihe:" + l.joinToString(",") { it.id.toString() }; Lieder.da(name)?.takeIf { it.datei?.exists() == true }?.let { return it }
+        if (l.sumOf { it.dauer } > 25 * 60_000) throw Arbeit.Grund("Zusammen sind die Lieder zu lang. Bis 25 Minuten geht es.")
+        val g = l.mapIndexed { i, m -> hoeren(c, m, ab).let { (h, t) -> lf.stand(.4f * (i + 1) / l.size); LiedReihe.Lied(m.dauer / 1000.0, h, t) } }; val p = LiedReihe.planen(g) ?: throw Arbeit.Grund("Eines der Lieder ist dafür zu kurz.")
+        val r = FilmTon.RATE; val h = Math.round(LiedReihe.HALB * r); val grenze = LongArray(l.size + 1); var z = 0.0; for (i in l.indices) { z += p.teile[i].lang; grenze[i + 1] = Math.round(z * r) }; val n = grenze[l.size]
+        if (c.cacheDir.usableSpace < n * 10 + (50L shl 20)) throw Arbeit.Grund("Auf dem Handy ist nicht genug Platz.")
+        val fm = File.createTempFile("folge_m", ".pcm", c.cacheDir); val teil = File.createTempFile("folge", ".m4a", c.cacheDir)
+        /** ein Lied von kurz vor seinem Einsatz bis kurz nach seinem Ende */
+        fun holen(i: Int): File { val f = File.createTempFile("folge_t", ".pcm", c.cacheDir); val von = Math.round(p.teile[i].von * r) - if (i == 0) 0 else h; val lang = grenze[i + 1] - grenze[i] + (if (i == 0) 0 else h) + if (i == l.size - 1) 0 else h
+            try { FileOutputStream(f).buffered(1 shl 16).use { o -> if (von < 0) o.write(ByteArray((-von * 4).toInt())); FilmTon.lesen(c, l[i].uri, maxOf(0, von) * 1_000_000 / r, lang + minOf(0, von), o, true, abbruch = ab) } } catch (e: Throwable) { f.delete(); throw e }; return f }
+        try { FileOutputStream(fm).buffered(1 shl 16).use { o -> var jetzt = holen(0); var ein = jetzt.inputStream().buffered(1 shl 16)
+                try { val x = ByteArray(4); val y = ByteArray(4); val block = ByteArray(1 shl 15); fun voll(i: java.io.InputStream, d: ByteArray) { if (i.readNBytes(d, 0, 4) < 4) d.fill(0) }; fun s(d: ByteArray, i: Int) = ((d[i].toInt() and 255) or (d[i + 1].toInt() shl 8)).toShort().toFloat()
+                    for (i in l.indices) { var allein = grenze[i + 1] - grenze[i] - (if (i == 0) 0 else h) - if (i == l.size - 1) 0 else h
+                        while (allein > 0) { if (ab()) throw InterruptedException("abgebrochen"); val k = (minOf(allein, (block.size / 4).toLong()) * 4).toInt(); val m = ein.readNBytes(block, 0, k); if (m < k) block.fill(0, m, k); o.write(block, 0, k); allein -= k / 4 }
+                        if (i < l.size - 1) { val naechste = holen(i + 1); val e2 = naechste.inputStream().buffered(1 shl 16)
+                            for (q in 0 until 2 * h) { voll(ein, x); voll(e2, y); val w = q.toDouble() / (2 * h) * Math.PI / 2; val ga = Math.cos(w).toFloat(); val gb = Math.sin(w).toFloat(); for (j in intArrayOf(0, 2)) { val v = (s(x, j) * ga + s(y, j) * gb).toInt().coerceIn(-32768, 32767); o.write(v); o.write(v shr 8) } }
+                            ein.close(); jetzt.delete(); jetzt = naechste; ein = e2 }; lf.stand(.4f + .4f * (i + 1) / l.size) }
+                } finally { ein.close(); jetzt.delete() } }
+            val sp = FilmTon.mischen(emptyList(), fm, n, 1f, false, true, ab); teil.delete(); val mx = MediaMuxer(teil.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); try { val t = mx.addTrack(sp.format); mx.start(); val info = MediaCodec.BufferInfo(); for (k in sp.stuecke) { info.set(0, k.daten.size, k.zeit, MediaCodec.BUFFER_FLAG_KEY_FRAME); mx.writeSampleData(t, ByteBuffer.wrap(k.daten), info) }; mx.stop() } finally { mx.release() }
+            val neu = Lieder.ablegen(c, MukkeLied(name, l.joinToString(" + ") { it.name.substringBeforeLast('.') }.take(120), "", "Mehrere Lieder", 0, 0, "", 0, 0f), teil); p.takt?.let { Lieder.taktMerken(neu, it) }; android.util.Log.i("piks", "Liedreihe: " + p.teile.joinToString { "${it.von} bis ${it.bis}" }); return neu
+        } finally { fm.delete(); teil.delete() }
+    }
     private fun hoeren(c: Context, m: Medium, ab: () -> Boolean) = (Wellen.da(m) ?: Wellen.untersuchen(c, m, {}, ab).also { x -> haupt.post { Wellen.merken(m, x) } }).let { it to Lieder.takt(m, it) }
     /** [wechsel] = Stelle im ersten Lied, [ab2] = Einstieg ins zweite, [blende] = Länge der Überblendung, alles ms */
     fun machen(c: Context, a: Medium, b: Medium, wechsel: Long, ab2: Long, blende: Long, lf: Rechnet.Lauf, ab: () -> Boolean): Medium {
