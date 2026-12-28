@@ -56,15 +56,17 @@ object Ff {
     fun start(vararg a: String, fehlerNach: File? = null): Process { val b = ProcessBuilder(listOf(ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin") + a); b.redirectError(if (fehlerNach != null) ProcessBuilder.Redirect.to(fehlerNach) else ProcessBuilder.Redirect.DISCARD); val p = b.start(); merken(p); return p }
     /** Läuft bis zum Ende; wirft bei Fehlern */
     fun lauf(vararg a: String, ab: () -> Boolean = { false }) { val f = File.createTempFile("ffm", ".txt", Orte.temp); try { val p = start(*a, fehlerNach = f); p.outputStream.close(); while (!p.waitFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)) if (ab()) { p.destroyForcibly().waitFor(); throw InterruptedException("abgebrochen") }; if (p.exitValue() != 0) throw IllegalStateException("ffmpeg: " + f.readText().take(800)) } finally { f.delete() } }
-    fun probe(f: File): J { val p = ProcessBuilder(ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", f.path).redirectError(ProcessBuilder.Redirect.DISCARD).start(); laufend += p; val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8); if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly(); laufend -= p; return J(runCatching { Js.lies(t) }.getOrNull()) }
+    fun probe(f: File) = probe(f.path)
+    fun probe(f: String): J { val p = ProcessBuilder(ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", f).redirectError(ProcessBuilder.Redirect.DISCARD).start(); laufend += p; val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8); if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly(); laufend -= p; return J(runCatching { Js.lies(t) }.getOrNull()) }
     /** Zahl der Bilder in einem Video, ohne sie zu entschlüsseln */
-    fun bilder(f: File): Long { val p = ProcessBuilder(ffprobe, "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", f.path).redirectError(ProcessBuilder.Redirect.DISCARD).start(); merken(p); val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8); if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly(); return t.trim().trim(',').toLongOrNull() ?: -1 }
+    fun bilder(f: File) = bilder(f.path)
+    fun bilder(f: String): Long { val p = ProcessBuilder(ffprobe, "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", f).redirectError(ProcessBuilder.Redirect.DISCARD).start(); merken(p); val t = p.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8); if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly(); return t.trim().trim(',').toLongOrNull() ?: -1 }
     /** Bilder ohne Farbvermerk rechnet ffmpeg ab Fassung 8 sonst um, sobald am Ziel „bt709“ steht */
     const val FARBMARKE = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
     /** Einkanalton auf beide Seiten in voller Stärke; „-ac 2“ machte ihn 3 dB leiser */
     const val MONO = "pan=stereo|c0=c0|c1=c0"
     /** Ton als 48 kHz Stereo, 16 Bit; genau [n] Abtastpaare, Fehlendes ist still */
-    fun ton(f: File, vonUs: Long, n: Long, aus: java.io.OutputStream, ab: () -> Boolean, mono: Boolean = false) { val p = start("-ss", "%.6f".format(java.util.Locale.US, vonUs / 1e6), "-i", f.path, "-vn", "-sn", "-map", "0:a:0", *(if (mono) arrayOf("-af", MONO) else arrayOf("-ac", "2")), "-ar", "48000", "-t", "%.6f".format(java.util.Locale.US, n / 48000.0 + .1), "-f", "s16le", "-"); p.outputStream.close()
+    fun ton(f: String, vonUs: Long, n: Long, aus: java.io.OutputStream, ab: () -> Boolean, mono: Boolean = false) { val p = start("-ss", "%.6f".format(java.util.Locale.US, vonUs / 1e6), "-i", f, "-vn", "-sn", "-map", "0:a:0", *(if (mono) arrayOf("-af", MONO) else arrayOf("-ac", "2")), "-ar", "48000", "-t", "%.6f".format(java.util.Locale.US, n / 48000.0 + .1), "-f", "s16le", "-"); p.outputStream.close()
         try { var rest = n * 4; val b = ByteArray(1 shl 16); p.inputStream.use { i -> while (rest > 0) { if (ab()) throw InterruptedException("abgebrochen"); val m = i.read(b, 0, minOf(b.size.toLong(), rest).toInt()); if (m < 0) break; aus.write(b, 0, m); rest -= m } }; stille(rest, aus) } finally { p.destroyForcibly() } }
     fun stille(byte: Long, aus: java.io.OutputStream) { var r = byte; val b = ByteArray(1 shl 14); while (r > 0) { val m = minOf(r, b.size.toLong()).toInt(); aus.write(b, 0, m); r -= m } }
 }
@@ -94,15 +96,15 @@ fun InputStream.voll(b: ByteArray, n: Int = b.size): Boolean { var k = 0; while 
 /** Eine lange Arbeit im Hintergrund mit Fortschritt; es läuft immer nur eine */
 /** Filme und Collagen speichern: einer nach dem anderen, während man im nächsten Projekt weiterarbeitet (dessen Arbeiten laufen über [Arbeit]) */
 object Schlange {
-    class Auftrag(val nr: Int, val titel: String, internal val tun: ((String, Float) -> Unit, () -> Boolean) -> Pair<String, List<String>>) { @Volatile var text = ""; @Volatile var anteil = -1f; @Volatile var halt = false }
+    class Auftrag(val nr: Int, val titel: String, /** herausgenommen, bevor er dran war */ internal val nie: () -> Unit, internal val tun: ((String, Float) -> Unit, () -> Boolean) -> Pair<String, List<String>>) { @Volatile var text = ""; @Volatile var anteil = -1f; @Volatile var halt = false }
     private val reihe = ArrayDeque<Auftrag>(); private var jetzt: Auftrag? = null; private var zaehler = 0; private val fertige = ArrayDeque<Map<String, Any?>>()
     val laeuft: Boolean get() = synchronized(this) { jetzt != null }
     /** Liefert den Platz: 0 = beginnt sofort */
-    @Synchronized fun dazu(titel: String, tun: ((String, Float) -> Unit, () -> Boolean) -> Pair<String, List<String>>): Map<String, Any?> { val a = Auftrag(++zaehler, titel, tun); val platz = if (jetzt == null) 0 else reihe.size + 1; if (jetzt == null) { jetzt = a; Thread({ rechnen() }, "schlange").start() } else reihe += a; return mapOf("nr" to a.nr, "platz" to platz) }
+    @Synchronized fun dazu(titel: String, nie: () -> Unit = {}, tun: ((String, Float) -> Unit, () -> Boolean) -> Pair<String, List<String>>): Map<String, Any?> { val a = Auftrag(++zaehler, titel, nie, tun); val platz = if (jetzt == null) 0 else reihe.size + 1; if (jetzt == null) { jetzt = a; Thread({ rechnen() }, "schlange").start() } else reihe += a; return mapOf("nr" to a.nr, "platz" to platz) }
     private fun rechnen() { while (true) { val a = synchronized(this) { jetzt } ?: return; var fehler = ""; var gut: Pair<String, List<String>> = "" to emptyList()
         try { gut = a.tun({ t, x -> a.text = t; a.anteil = x }, { a.halt }) } catch (e: InterruptedException) { gut = "Abgebrochen" to emptyList() } catch (e: Grund) { fehler = e.message ?: "" } catch (e: Throwable) { protokoll(a.titel, e); fehler = "„${a.titel}“ hat nicht geklappt. Einzelheiten stehen im Protokoll." }
         synchronized(this) { fertige += mapOf("nr" to a.nr, "ergebnis" to gut.first, "neu" to gut.second, "fehler" to fehler); while (fertige.size > 30) fertige.removeFirst(); jetzt = reihe.removeFirstOrNull() } } }
-    @Synchronized fun ab(nr: Int) { jetzt?.let { if (it.nr == nr) it.halt = true }; reihe.removeAll { it.nr == nr } }
+    @Synchronized fun ab(nr: Int) { jetzt?.let { if (it.nr == nr) it.halt = true }; reihe.removeAll { (it.nr == nr).also { x -> if (x) it.nie() } } }
     @Synchronized fun stand(): Map<String, Any?> = mapOf("l" to (listOfNotNull(jetzt) + reihe).map { mapOf("nr" to it.nr, "titel" to it.titel, "text" to it.text, "anteil" to it.anteil) }, "fertig" to fertige.toList())
 }
 

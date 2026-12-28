@@ -54,8 +54,8 @@ object GuterTon {
         val n = lang * RATE / 1000; val g = gang; var p0 = stelle - versatz / 1000.0 + g * vonMs / 1000.0; val start = maxOf(0.0, p0 - 1); val ende = minOf(a.dauer / 1000.0, p0 + lang / 1000.0 * g + 1); val m = maxOf(0L, ((ende - start) * RATE).toLong())
         val fo = File.createTempFile("handy", ".pcm", Orte.temp); val fa = File.createTempFile("gut", ".pcm", Orte.temp); var spitze = 0
         try {
-            BufferedOutputStream(FileOutputStream(fo), 1 shl 16).use { if (handy > 0 || m < n || p0 < 0 || p0 + lang / 1000.0 > a.dauer / 1000.0) Ff.ton(v.datei, vonMs * 1000, n, it, ab, Spur.von(v).mono) else Ff.stille(n * 4, it) }
-            val aus = BufferedOutputStream(FileOutputStream(fa), 1 shl 16); aus.use { o -> if (m > 0) Ff.ton(a.datei, Math.round(start * 1e6), m, object : OutputStream() { override fun write(b: Int) { o.write(b) }; override fun write(b: ByteArray, off: Int, len: Int) { o.write(b, off, len) } }, ab, Spur.von(a).mono) }
+            BufferedOutputStream(FileOutputStream(fo), 1 shl 16).use { if (handy > 0 || m < n || p0 < 0 || p0 + lang / 1000.0 > a.dauer / 1000.0) Ff.ton(v.ein, vonMs * 1000, n, it, ab, Spur.von(v).mono) else Ff.stille(n * 4, it) }
+            val aus = BufferedOutputStream(FileOutputStream(fa), 1 shl 16); aus.use { o -> if (m > 0) Ff.ton(a.ein, Math.round(start * 1e6), m, object : OutputStream() { override fun write(b: Int) { o.write(b) }; override fun write(b: ByteArray, off: Int, len: Int) { o.write(b, off, len) } }, ab, Spur.von(a).mono) }
             spitze = spitzeVon(a, ab); val laut = if (spitze > 33) (.89f * 32768 / spitze).coerceIn(1f, 8f) * (1 - handy * .3f) else 1f   // zu leise Aufnahmen anheben, nie übersteuern
             if (g == 1.0) p0 = start + Math.round((p0 - start) * RATE) / RATE.toDouble(); val sDauer = a.dauer / 1000.0
             RandomAccessFile(fa, "r").use { r -> DataInputStream(BufferedInputStream(FileInputStream(fo), 1 shl 16)).use { e -> BufferedOutputStream(FileOutputStream(ziel), 1 shl 16).use { o ->
@@ -75,7 +75,7 @@ object GuterTon {
     /** Kurze Hörprobe mit Bild. [nur] true = nur der Originalton zum Vergleich */
     fun probe(v: Ding, a: Ding, f: Abgleich.Fund, vonMs: Long, handy: Float, versatz: Float, nur: Boolean, ziel: File, ab: () -> Boolean) {
         val lang = minOf(12_000L, v.dauer - vonMs).coerceAtLeast(500); val w = File.createTempFile("probe", ".wav", Orte.temp); val t = File(ziel.parentFile, ziel.name + ".teil.mp4")
-        try { if (nur) BufferedOutputStream(FileOutputStream(w), 1 shl 16).use { o -> o.write(FilmBau.wavKopf(lang * RATE / 1000, RATE, 2)); Ff.ton(v.datei, vonMs * 1000, lang * RATE / 1000, o, ab, Spur.von(v).mono) } else mischen(v, a, f.stelle, f.gang, vonMs, lang, handy, versatz, w, ab)
+        try { if (nur) BufferedOutputStream(FileOutputStream(w), 1 shl 16).use { o -> o.write(FilmBau.wavKopf(lang * RATE / 1000, RATE, 2)); Ff.ton(v.ein, vonMs * 1000, lang * RATE / 1000, o, ab, Spur.von(v).mono) } else mischen(v, a, f.stelle, f.gang, vonMs, lang, handy, versatz, w, ab)
             Ff.lauf("-y", "-ss", dez(vonMs / 1000.0), "-i", v.datei.path, "-i", w.path, "-map", "0:v:0", "-map", "1:a", "-t", dez(lang / 1000.0), "-vf", "scale='min(960,iw)':-2,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", t.path, ab = ab); ziel.delete(); t.renameTo(ziel) } finally { w.delete(); t.delete() }
     }
     fun sichern(v: Ding, a: Ding, stelle: Double, gang: Double, handy: Float, versatz: Float, melde: (Float) -> Unit, ab: () -> Boolean): Ding {

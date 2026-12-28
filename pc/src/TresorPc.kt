@@ -20,7 +20,7 @@ object TresorPc {
     fun eingerichtet() = schluessel.exists()
     private fun dateien(o: File = ordner) = o.listFiles { f -> NAME.matches(f.name) }?.toList() ?: emptyList()
     fun stand(): Map<String, Any?> = mapOf("offen" to offen, "da" to eingerichtet(), "fremd" to fremd, "anzahl" to dateien(eigen).size + Eingang.briefe(eigen).size, /* Hineinlegen geht ohne Passwort */ "brief" to (Eingang.offen(eigen) != null), "wartet" to Eingang.briefe(eigen).size)
-    @Synchronized fun zu() { haupt?.fill(0); haupt = null; faecher = null; ordner = eigen; angaben.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear() }
+    @Synchronized fun zu() { Kammer.zu(); haupt?.fill(0); haupt = null; faecher = null; ordner = eigen; angaben.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear() }
     fun genutzt() { zuletzt = System.currentTimeMillis() }
     fun ruhe() { if (offen && !Arbeit.laeuft && System.currentTimeMillis() - zuletzt > 5 * 60_000) zu() }
     private fun k(): ByteArray { genutzt(); return haupt ?: throw Grund("Der Tresor ist zu.") }
@@ -28,7 +28,7 @@ object TresorPc {
     private fun warteZeit(): Long { val n = Merk.hole<Number>("tresorFalsch", 0).toInt(); if (n < 5) return 0; val seit = System.currentTimeMillis() - Merk.hole<Number>("tresorFalschUm", 0L).toLong(); val soll = minOf(30_000L shl minOf(n - 5, 5), 600_000L); return if (seit < 0) soll else maxOf(0, soll - seit) }
     fun anlegen(pw: CharArray) {
         if (eingerichtet()) throw Grund("Es gibt schon einen Tresor."); if (pw.size < 6) throw Grund("Nimm mindestens 6 Zeichen."); if (dateien(eigen).isNotEmpty()) throw Grund("Im Tresor liegen Dateien, aber der Schlüssel fehlt.")
-        val s = Safe.zufall(32); val h = Safe.einpacken(s, pw, Safe.zufall(4).joinToString("") { "%02x".format(it) }); if (Safe.auspacken(h, pw)?.contentEquals(s) != true) throw Grund("Der Schlüssel ließ sich nicht anlegen."); huelleSchreiben(h); zu(); haupt = s; genutzt(); briefkasten()
+        val s = Safe.zufall(32); val h = Safe.einpacken(s, pw, Safe.zufall(4).joinToString("") { "%02x".format(it) }); if (Safe.auspacken(h, pw)?.contentEquals(s) != true) throw Grund("Der Schlüssel ließ sich nicht anlegen."); huelleSchreiben(h); zu(); haupt = s; if (!fremd) Kammer.auf(s); genutzt(); briefkasten()
     }
     private fun huelleSchreiben(h: Safe.Huelle) { val t = File(eigen, "schluessel.neu"); java.io.FileOutputStream(t).use { it.write(h.text().toByteArray()); it.fd.sync() }; if (Safe.Huelle.lies(t.readText()).text() != h.text()) throw Grund("Die Festplatte ist voll."); java.nio.file.Files.move(t.toPath(), schluessel.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE) }
     /** [woher] = Ordner einer Sicherung, null = der eigene Tresor */
@@ -37,7 +37,7 @@ object TresorPc {
         val l = if (woher == null) listOf(schluessel) else woher.listFiles { f -> f.name.startsWith("schluessel") && f.name.endsWith(".txt") }?.sortedByDescending { it.lastModified() } ?: emptyList(); if (l.none { it.exists() }) throw Grund("Hier fehlt die Schlüsseldatei.")
         val s = l.firstNotNullOfOrNull { f -> runCatching { Safe.auspacken(Safe.Huelle.lies(f.readText()), pw) }.getOrNull() }
         if (s == null) { Merk.setze("tresorFalsch", Merk.hole<Number>("tresorFalsch", 0).toInt() + 1); Merk.setze("tresorFalschUm", System.currentTimeMillis()); throw Grund("Das Passwort stimmt nicht.") }
-        Merk.setze("tresorFalsch", 0); zu(); ordner = woher ?: eigen; haupt = s; genutzt(); briefkasten()
+        Merk.setze("tresorFalsch", 0); zu(); ordner = woher ?: eigen; haupt = s; if (!fremd) Kammer.auf(s); genutzt(); briefkasten()
     }
     private fun briefkasten() { if (!fremd) try { Eingang.schloss(k(), eigen) } catch (e: Exception) { protokoll("Briefkasten", e) } }
     /** Was ohne Passwort hineingelegt wurde, jetzt richtig einsortieren */
@@ -55,7 +55,7 @@ object TresorPc {
 
     // ---------- Lesen ----------
     private fun lies(f: File, o: Safe.Offen): Inhalt { val j = J(Js.lies(o.angaben)); return Inhalt(f.name.removeSuffix(Safe.ENDUNG), f, j.i("a"), j.s("n"), j.s("m"), j.l("d"), j.i("b"), j.i("h"), j.l("l"), o.laenge, j.s("p")) }
-    fun liste(): List<Inhalt> { val s = k(); return dateien().parallelStream().map { f -> angaben[f.name] ?: runCatching { Safe.Offen(s, f).use { lies(f, it) } }.onSuccess { angaben[f.name] = it }.onFailure { protokoll("Eine Tresordatei ist nicht lesbar: ${it.message}") }.getOrNull() }.toList().filterNotNull().sortedByDescending { it.datum } }
+    fun liste(): List<Inhalt> { val s = k(); return dateien().parallelStream().map { f -> angaben[f.name] ?: runCatching { Safe.Offen(s, f).use { lies(f, it) } }.onSuccess { angaben[f.name] = it }.onFailure { protokoll("Eine Tresordatei ist nicht lesbar: ${it.message}") }.getOrNull() }.toList().filterNotNull().sortedByDescending { it.datum }.also { if (!fremd) Kammer.melden(it) } }
     fun inhalt(id: String): Inhalt { if (!NAME.matches(id + Safe.ENDUNG)) throw Grund("Diese Datei gibt es nicht."); val s = k(); return angaben["$id.piks"] ?: File(ordner, "$id.piks").let { f -> Safe.Offen(s, f).use { lies(f, it) } } }
     fun offenFuer(id: String): Safe.Offen { val i = inhalt(id); return Safe.Offen(k(), i.datei) }
     /** Als JPEG, höchstens [kante] groß; [adresse] = eigene Adresse, von der ffmpeg das Entschlüsselte liest, ohne dass etwas auf die Platte kommt */
@@ -73,6 +73,16 @@ object TresorPc {
     /** Kam der ganze Ordner von diesem PC, der Platz, an dem er lag; sonst null */
     fun alterPlatz(fach: String): File? { if (fremd) return null; val f = faecher(); val l = f.ids(fach, true).mapNotNull { runCatching { inhalt(it) }.getOrNull() }; if (l.isEmpty()) return null; val wurzeln = l.map { i -> wurzel(i, f.lage(i.id), fach) ?: return null }.distinct(); return wurzeln.singleOrNull()?.takeIf { it.parentFile?.isDirectory == true } }
     private fun wurzel(i: Inhalt, lage: String, fach: String): File? { var d = File(i.pfad); if (i.pfad.isEmpty() || !d.isAbsolute) return null; var p = lage; while (true) { if (Faecher.sauber(d.name) != p.substringAfterLast('/')) return null; if (p == fach) return d; d = d.parentFile ?: return null; p = Faecher.drueber(p) } }
+
+    // ---------- Angefangene Filme ----------
+    /** Stehen verschlüsselt in `filme.dat`: Schon ein Titel oder Dateiname kann etwas verraten */
+    private val filmDatei get() = File(eigen, "filme.dat")
+    private fun filme(): LinkedHashMap<String, Any?> = if (fremd || !filmDatei.exists()) LinkedHashMap() else LinkedHashMap(J(Safe.Offen(k(), filmDatei).strom().use { Js.lies(it.readBytes().toString(Charsets.UTF_8)) }).m)
+    @Synchronized private fun filme(m: Map<String, Any?>) { frei(); val s = k(); val t = File(eigen, "filme.dat.teil"); try { val b = Js.text(m).toByteArray(); val (n, sha) = Safe.schreiben(s, b.inputStream(), t) { "filme" }; if (!Safe.stimmt(s, t, n, sha)) throw Grund("Die Festplatte ist voll."); java.nio.file.Files.move(t.toPath(), filmDatei.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) } finally { t.delete() } }
+    @Synchronized fun filmSichern(n: String, titel: String, plan: Any?) = filme(filme().also { it[n] = mapOf("titel" to titel, "plan" to plan, "zeit" to System.currentTimeMillis()) })
+    @Synchronized fun filmWeg(n: String): Boolean { if (!offen || fremd) return false; val m = filme(); if (m.remove(n) == null) return false; filme(m); return true }
+    fun filmLesen(n: String): Any? = if (!offen || fremd) null else filme()[n]
+    fun filmListe(): List<Map<String, Any?>> = if (fremd) emptyList() else runCatching { filme() }.onFailure { protokoll("Angefangene Filme im Tresor", it) }.getOrDefault(LinkedHashMap()).map { (n, x) -> val j = J(x); val l = j.j("plan").a("l"); mapOf("name" to n, "titel" to j.s("titel"), "zeit" to j.l("zeit"), "stuecke" to l.size, "bild" to l.firstOrNull()?.let { J(it).s("id") }) }.sortedByDescending { it["zeit"] as Long }
 
     // ---------- Hinein und heraus ----------
     private fun frei() { if (fremd) throw Grund("Die Sicherung vom Handy lässt sich hier nur ansehen und herausholen.") }
@@ -93,6 +103,12 @@ object TresorPc {
         melde("Die Originale kommen in den Papierkorb", 1f); val weg = ArrayList<String>(); var fehler = ""; for ((d, f) in neu) try { Fenster.papierkorb(d.datei); weg += d.id } catch (e: Grund) { Eingang.weg(f); fehler = e.message ?: "" }
         Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; if (fehler.isNotEmpty()) throw Grund(fehler + if (weg.isNotEmpty()) " ${weg.size} andere liegen jetzt im Tresor." else ""); return if (weg.size == 1) "Eine Datei liegt jetzt im Tresor." else "${weg.size} Dateien liegen jetzt im Tresor." }
     private fun angabe(d: Ding) = Js.text(mapOf("n" to d.name.take(200), "p" to d.ordner.take(300), "d" to d.datum, "m" to mime(d), "a" to d.art, "b" to d.breite, "h" to d.hoehe, "l" to d.dauer))
+    /** Ein fertiger Film aus [Kammer]: gleich verschlüsselt ablegen, auch wenn der Tresor inzwischen zu ist. [s] = Hauptschlüssel */
+    fun filmHinein(s: ByteArray, f: Kammer.Fach, name: String, wohin: String, b: Int, h: Int, dauer: Long, ab: () -> Boolean, fort: (Float) -> Unit): String { val id = java.util.UUID.randomUUID().toString(); val z = File(eigen, "$id.piks"); val t = File(eigen, "$id.piks.teil")
+        try { val (n, sha) = f.ein().buffered(1 shl 17).use { i -> Safe.schreiben(s, i, t, ab, { fort(it.toFloat() / maxOf(1, f.laenge)) }) { Js.text(mapOf("n" to name, "p" to "", "d" to System.currentTimeMillis(), "m" to "video/mp4", "a" to VIDEO, "b" to b, "h" to h, "l" to dauer)) } }; if (n != f.laenge || n < 500 || !Safe.stimmt(s, t, n, sha) || !t.renameTo(z)) throw Grund("Der Film ließ sich nicht im Tresor ablegen. Ist die Festplatte voll?") } finally { t.delete() }
+        if (wohin.isNotEmpty() && !fremd) runCatching { ordnen(s) { it.legen(listOf(id), wohin) } }.onFailure { protokoll("Film einordnen", it) }; return id }
+    /** Ordner, in dem die meisten dieser Aufnahmen liegen */
+    fun ordnerVon(ids: List<String>): String = if (fremd || !offen) "" else faecher().let { f -> ids.groupingBy { f.lage(it) }.eachCount().maxByOrNull { it.value }?.key ?: "" }
     private fun mime(d: Ding): String = when (val e = d.datei.extension.lowercase()) { "jpg", "jpeg" -> "image/jpeg"; "mov" -> "video/quicktime"; "mkv" -> "video/x-matroska"; "3gp" -> "video/3gpp"; "tif" -> "image/tiff"; else -> (if (d.art == VIDEO) "video/" else "image/") + e }
     /** Schreibt die Dateien offen nach [ziel]; beim eigenen Tresor wandert die verschlüsselte danach in den Papierkorb */
     /** [fach]: ein ganzer Ordner, er entsteht samt Unterordnern in [ziel0] neu */

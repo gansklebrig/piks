@@ -73,6 +73,8 @@ class Plan {
     /** Material für den Autoschnitt, auch wenn gerade nichts davon im Film ist */
     var quellen: List<String> = emptyList()
 
+    /** Etwas darin kommt aus dem Tresor: Dann bleibt auch jeder Zwischenstand und der fertige Film verschlüsselt ([Kammer]) */
+    val geheim: Boolean get() = l.any { Kammer.ist(it.herkunft) } || musik?.geheim == true || quellen.any(Kammer::ist)
     val getaktet get() = imTakt && musik != null && takt != null
     private val dropStueck get() = if (drop < 0) -1 else l.indexOfFirst { it.drop }
     val erster: Int get() {
@@ -128,7 +130,7 @@ class Plan {
         return if (bw < w - 4) { val b = (w - bw) / 2 - g; if (b < w / 20.0) null else listOf(doubleArrayOf(0.0, 0.0, b / w, 1.0), doubleArrayOf(1 - b / w, 0.0, b / w, 1.0)) } else { val b = (h - bh) / 2 - g; if (b < h / 20.0) null else listOf(doubleArrayOf(0.0, 0.0, 1.0, b / h), doubleArrayOf(0.0, 1 - b / h, 1.0, b / h)) } }
     /** Füllt freie Ränder mit zufälligen anderen Aufnahmen des Films. Lange Stücke wechseln dort alle paar Sekunden, im Takt auf dem Schlag. Dieselbe Rechnung für Vorschau und Film. */
     fun raender(g: LongArray): List<Rand> {
-        if (balken != 2 || fuellen || l.isEmpty()) return emptyList(); val (w, h) = masse(1920); val alle = (quellen.mapNotNull { Bestand.nach[it] } + l.mapNotNull { Bestand.nach[it.herkunft] }).filter { it.art != AUDIO && !it.fern && it.breite > 0 }.distinctBy { it.id }; if (alle.isEmpty()) return emptyList()
+        if (balken != 2 || fuellen || l.isEmpty()) return emptyList(); val (w, h) = masse(1920); val alle = (quellen.mapNotNull { Bestand.ding(it) } + l.mapNotNull { Bestand.ding(it.herkunft) }).filter { it.art != AUDIO && !it.fern && it.breite > 0 }.distinctBy { it.id }; if (alle.isEmpty()) return emptyList()
         val o = ArrayList<Rand>(); val zuletzt = ArrayDeque<String>(); val t = takt; var beat = if (getaktet) erster else 0; val z0 = if (getaktet) t!!.zeit(beat) else 0.0
         for ((i, k) in l.withIndex()) { val s = if (getaktet) maxOf(1, k.schlaege) else 0; val f = flaechen(k, w, h); if (f == null) { beat += s; continue }; val lang = (g[i + 1] - g[i]) / 1e6
             val n = if (lang <= 8) 1 else Math.ceil(lang / 6).toInt(); val g1 = (0..n).map { j -> if (j == 0) g[i] else if (j == n) g[i + 1] else if (getaktet) Math.round((t!!.zeit(beat + s * j / n) - z0) * 1e6) else g[i] + (g[i + 1] - g[i]) * j / n }; beat += s
@@ -229,7 +231,7 @@ class Plan {
             val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(HOECHSTENS).forEach { p.l += it }
             p.format = j.i("format").coerceIn(0, 5); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.profil = j.s("profil").take(40); p.weich = j.b("weich", true); p.hand = j.b("hand")
             p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices)
-            p.musik = Bestand.nach[j.s("musik")]; p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
+            p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
             p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(2000); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
             val m = p.musik
@@ -253,7 +255,7 @@ object Lied {
     private fun neu(d: Ding): Gehoert {
         if (d.fern) throw Grund("„${d.name}“ liegt nur in OneDrive. Hol das Lied zuerst auf den PC.")
         if (d.dauer > 3 * 3_600_000L) throw Grund("Für den Takt ist dieses Lied zu lang (höchstens drei Stunden).")
-        val p = Ff.start("-i", d.datei.path, "-vn", "-sn", "-map", "0:a:0", "-ac", "1", "-ar", Takt.RATE.toString(), "-f", "f32le", "-"); p.outputStream.close()
+        val p = Ff.start("-i", d.ein, "-vn", "-sn", "-map", "0:a:0", "-ac", "1", "-ar", Takt.RATE.toString(), "-f", "f32le", "-"); p.outputStream.close()
         // Gleich in Zahlen umwandeln: Ein langes Set stünde sonst doppelt im Speicher
         var f = FloatArray((d.dauer / 1000 + 3).toInt() * Takt.RATE); var n = 0; val b = ByteArray(1 shl 16); val z = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
         p.inputStream.use { e -> while (true) { val m = e.readNBytes(b, 0, b.size) / 4; if (m == 0) break; if (n + m > f.size) f = f.copyOf(n + m + f.size / 4); z.asFloatBuffer().get(f, n, m); n += m } }; if (n < 2000) throw Grund(if (d.art == VIDEO) "In diesem Video ist kein Ton." else "Dieses Lied lässt sich nicht lesen."); if (n != f.size) f = f.copyOf(n)
@@ -273,14 +275,14 @@ object Farbmittel {
     private val da = ConcurrentHashMap<String, FloatArray>()
     private fun von(d: Ding): FloatArray = da.getOrPut("${d.id}/${d.geaendert}") {
         val l = (if (d.art == VIDEO) listOf(.15, .5, .85) else listOf(0.0)).mapNotNull { a -> runCatching {
-            val b = Bilder.masse(if (d.art == VIDEO) Bilder.ausFf(d.datei, (d.dauer * a).toLong(), 160) else Bilder.lesen(d.datei, 160), 48, 48); val s = FloatArray(3); var n = 0
+            val b = Bilder.masse(if (d.art == VIDEO) Bilder.ausFf(d, (d.dauer * a).toLong(), 160) else Bilder.lesen(d, 160), 48, 48); val s = FloatArray(3); var n = 0
             // Ausgefressenes und reines Schwarz sagen nichts über die Farbe
             for (c in px(b)) { val r = c shr 16 and 255; val g = c shr 8 and 255; val u = c and 255; val m = maxOf(r, g, u); if (m > 250 || m < 6) continue; s[0] += r / 255f; s[1] += g / 255f; s[2] += u / 255f; n++ }
             if (n < 60) null else FloatArray(3) { s[it] / n } }.getOrNull() }
         if (l.isEmpty()) FloatArray(0) else FloatArray(3) { i -> l.map { it[i] }.average().toFloat() }
     }
     fun rechnen(p: Plan, melde: (String, Float) -> Unit): Map<String, FloatArray> {
-        val l = p.l.map { it.herkunft }.distinct().mapNotNull { Bestand.nach[it] }; val w = java.util.concurrent.atomic.AtomicInteger()
+        val l = p.l.map { it.herkunft }.distinct().mapNotNull { Bestand.ding(it) }; val w = java.util.concurrent.atomic.AtomicInteger()
         val m = l.parallelStream().map { d -> von(d).also { melde("Farben werden verglichen", w.incrementAndGet() / l.size.toFloat()) } }.toList()
         val gut = l.indices.filter { m[it].isNotEmpty() }; val r = Angleich.rechnen(gut.map { m[it] }); return gut.indices.associate { l[gut[it]].id to r[it] }
     }

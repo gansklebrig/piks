@@ -1,6 +1,7 @@
-Tresor ohne Nachfrage, mehrere Ordner zugleich, Effekte auf der Grafikkarte
+Filme aus dem Tresor, Hineinlegen ohne Passwort, mehrere Ordner zugleich
 
 - In den Tresor legen geht jetzt ohne Passwort. Gefragt wirst du nur noch beim Öffnen. Einmal musst du ihn nach dem Update noch mit Passwort öffnen, ab dann gilt das.
+- Filme aus Aufnahmen im Tresor: dort Bilder auswählen oder bei einem Ordner auf die drei Punkte, dann „Film schneiden“ oder „Autoschnitt“. Der fertige Film und der Entwurf liegen verschlüsselt im Tresor, nichts davon kommt offen auf die Festplatte.
 - Titelbild für Ordner und Alben selbst wählen: über die drei Punkte, auch bei Ordnern im Tresor. Oder im Ordner ein Bild auswählen, „Mehr“, „Als Titelbild nehmen“.
 - Effekte und Übergänge malt jetzt die Grafikkarte, wenn sie dieselben Bilder liefert wie der Prozessor. Das prüft Piks einmal selbst.
 - Mit Grafikkarte rechnet Piks bis zu sechs Abschnitte eines Films zugleich und nutzt dafür mehr Arbeitsspeicher.

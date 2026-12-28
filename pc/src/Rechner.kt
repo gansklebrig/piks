@@ -56,10 +56,10 @@ object Leser {
     private fun unterschied(a: ByteArray, b: ByteArray): Double { var s = 0L; for (i in a.indices) s += Math.abs((a[i].toInt() and 255) - (b[i].toInt() and 255)); return s.toDouble() / maxOf(1, a.size) }
     /** Zwei Sekunden lesen, wie der Film es tut: erst auf Full HD, dann winzig zum Vergleichen */
     private fun lesen(d: Ding, w: Weg?): Pair<ByteArray, Double>? { val f = minOf(1.0, 1920.0 / maxOf(1, maxOf(d.breite, d.hoehe))); val b = maxOf(2, (d.breite * f / 2).toInt() * 2); val h = maxOf(2, (d.hoehe * f / 2).toInt() * 2); val t = System.nanoTime()
-        val p = Ff.start(*((w?.vor ?: emptyList()) + listOf("-ss", dez(maxOf(0.0, d.dauer / 2000.0 - 1)), "-i", d.datei.path, "-an", "-sn", "-t", "2", "-vf", "fps=30," + (w?.dazu(d, b, h) ?: "") + Spur.von(d).filter(b, h) + ",scale=32:32:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-")).toTypedArray()); p.outputStream.close()
+        val p = Ff.start(*((w?.vor ?: emptyList()) + listOf("-ss", dez(maxOf(0.0, d.dauer / 2000.0 - 1)), "-i", d.ein, "-an", "-sn", "-t", "2", "-vf", "fps=30," + (w?.dazu(d, b, h) ?: "") + Spur.von(d).filter(b, h) + ",scale=32:32:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-")).toTypedArray()); p.outputStream.close()
         val wache = Thread { if (!p.waitFor(20, TimeUnit.SECONDS)) p.destroyForcibly() }.apply { isDaemon = true; start() }; val o = p.inputStream.use { it.readBytes() }; wache.join(); return if (p.exitValue() != 0 || o.size < 32 * 32 * 3) null else o to (System.nanoTime() - t) / 1e9 }
     /** Mitten im Lesen ausgefallen: diese Art liest bis zum Neustart der Prozessor */
-    fun weg(d: Ding) { protokoll("Grafikkarte liest ${d.name} nicht mehr"); funde[art(d)] = Fund(null) }
+    fun weg(d: Ding) { protokoll("Grafikkarte liest ${if (d.geheim) "eine Aufnahme aus dem Tresor" else d.name} nicht mehr"); funde[art(d)] = Fund(null) }
     internal fun setzen(d: Ding, w: Weg?) { funde[art(d)] = Fund(w) }
     internal fun leeren() = funde.clear()
     /** Welche Wege gerade benutzt werden, für die Einstellungen */

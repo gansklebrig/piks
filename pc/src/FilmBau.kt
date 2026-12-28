@@ -38,7 +38,7 @@ class Spur(val fps: Double, val hdr: String, val matrix: String, val codec: Stri
     companion object {
         private val da = ConcurrentHashMap<String, Spur>()
         fun von(d: Ding): Spur = da.getOrPut("${d.id}/${d.geaendert}") {
-            val j = Ff.probe(d.datei); val l = j.a("streams").map { J(it) }; val v = l.firstOrNull { it.s("codec_type") == "video" && it.j("disposition").i("attached_pic") == 0 } ?: J(null)
+            val j = Ff.probe(d.ein); val l = j.a("streams").map { J(it) }; val v = l.firstOrNull { it.s("codec_type") == "video" && it.j("disposition").i("attached_pic") == 0 } ?: J(null)
             fun bruch(s: String): Double { val x = s.split('/').mapNotNull { it.toDoubleOrNull() }; return if (x.size == 2 && x[1] > 0) x[0] / x[1] else 0.0 }
             val t = v.s("color_transfer"); val m = v.s("color_space")
             Spur(bruch(v.s("avg_frame_rate")).takeIf { it in 1.0..1000.0 } ?: 30.0, if (t == "arib-std-b67" || t == "smpte2084") t else "", when { m == "bt709" -> "bt709"; m == "smpte170m" || m == "bt470bg" -> "bt601"; m.startsWith("bt2020") -> "bt2020"; min(d.breite, d.hoehe) >= 700 -> "bt709"; else -> "bt601" }, v.s("codec_name"), l.any { it.s("codec_type") == "audio" }, l.firstOrNull { it.s("codec_type") == "audio" }?.i("channels") == 1)
@@ -127,19 +127,22 @@ private class Maler(val w: Int, val h: Int, /** Effekte darf die Grafikkarte mal
 object FilmBau {
     // ---------- Ton ----------
     /** Ton als WAV, auf den Abtastwert genau gemischt: Musik, dazu jedes Stück in seiner Lautstärke; weich begrenzt statt abgeschnitten */
-    fun ton(p: Plan, g: LongArray, ziel: File, ab: () -> Boolean): Boolean {
+    fun ton(p: Plan, g: LongArray, ziel: File, ab: () -> Boolean) = ton(p, g, Platte(ziel), ab)
+    /** Zwischenstände: offen in temp, bei Aufnahmen aus dem Tresor verschlüsselt */
+    private fun zwischen(p: Plan, name: String, endung: String): Ablage = if (p.geheim) Kammer.Fach() else Platte(File.createTempFile(name, endung, Orte.temp))
+    fun ton(p: Plan, g: LongArray, ziel: Ablage, ab: () -> Boolean): Boolean {
         fun st(us: Long): Long { return us * TON / 1_000_000 }
         val n = st(g.last()); val hoerbar = p.l.map { it.video && it.normal && !p.zumTon(it) && it.laut * p.tonLaut > .005f && Spur.von(it.d).ton }; val orig = hoerbar.any { it }; val mu = p.musik?.takeIf { p.musikLaut > .005f && (p.l.isEmpty() || p.l.any { it.haupt > .005f }) }
         if (!orig && mu == null) return false
-        val fa = File.createTempFile("orig", ".pcm", Orte.temp); val fb = File.createTempFile("musik", ".pcm", Orte.temp); val laut = FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }; val grenze = LongArray(p.l.size + 1) { st(g[it]) }
+        val fa = zwischen(p, "orig", ".pcm"); val fb = zwischen(p, "musik", ".pcm"); val laut = FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }; val grenze = LongArray(p.l.size + 1) { st(g[it]) }
         try {
-            if (orig) BufferedOutputStream(FileOutputStream(fa), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (hoerbar[i]) Ff.ton(k.d.datei, p.quelle(i, g).first * 1000, m, o, ab, Spur.von(k.d).mono) else Ff.stille(m * 4, o) } }
-            if (mu != null) BufferedOutputStream(FileOutputStream(fb), 1 shl 16).use { Ff.ton(mu.datei, p.musikAbUs, n, it, ab, Spur.von(mu).mono) }
+            if (orig) BufferedOutputStream(fa.aus(), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (hoerbar[i]) Ff.ton(k.d.ein, p.quelle(i, g).first * 1000, m, o, ab, Spur.von(k.d).mono) else Ff.stille(m * 4, o) } }
+            if (mu != null) BufferedOutputStream(fb.aus(), 1 shl 16).use { Ff.ton(mu.ein, p.musikAbUs, n, it, ab, Spur.von(mu).mono) }
             val raum = if (orig && mu != null && p.platz) vortritt(fa, n, grenze, laut) else null; val je = (TON * Vortritt.SCHRITT).toInt()
             fun platz(q: Long): Float { if (raum == null || raum.isEmpty()) return 1f; val x = q / je.toFloat(); val i = x.toInt().coerceIn(0, raum.size - 1); val a = raum[i]; return a + (raum[min(i + 1, raum.size - 1)] - a) * (x - i).coerceIn(0f, 1f) }
-            val a = if (orig) BufferedInputStream(FileInputStream(fa), 1 shl 16) else null; val b = if (mu != null) BufferedInputStream(FileInputStream(fb), 1 shl 16) else null; val pa = ByteArray(8192); val pb = ByteArray(8192); val z = ByteArray(8192)
+            val a = if (orig) BufferedInputStream(fa.ein(), 1 shl 16) else null; val b = if (mu != null) BufferedInputStream(fb.ein(), 1 shl 16) else null; val pa = ByteArray(8192); val pb = ByteArray(8192); val z = ByteArray(8192)
             fun w(q: ByteArray, x: Int): Float { return ((q[x].toInt() and 255) or (q[x + 1].toInt() shl 8)).toShort().toFloat() }
-            BufferedOutputStream(FileOutputStream(ziel), 1 shl 16).use { o ->
+            BufferedOutputStream(ziel.aus(), 1 shl 16).use { o ->
                 o.write(wavKopf(n, TON, 2)); val aus = if (p.ausblenden) min(n / 2f, TON * 2.5f) else TON * .3f; val ein = TON * if (p.getaktet) .003f else .2f; val schluss = TON * .15f; var k = 0L; var i = 0; var gg = p.l.firstOrNull()?.haupt ?: 1f; val grenz = (orig && mu != null) || p.musikLaut > 1 || laut.any { it > 1 }
                 while (k < n) {
                     if (ab()) throw InterruptedException("abgebrochen"); val m = min(2048L, n - k).toInt(); a?.voll(pa, m * 4); b?.voll(pb, m * 4)
@@ -151,13 +154,13 @@ object FilmBau {
                             val r = Math.round(v * ge).coerceIn(-32768, 32767); z[x] = r.toByte(); z[x + 1] = (r shr 8).toByte() } }
                     o.write(z, 0, m * 4); k += m } }
             a?.close(); b?.close(); return true
-        } finally { fa.delete(); fb.delete() }
+        } finally { fa.weg(); fb.weg() }
     }
     /** Wie laut die Musik gerade sein darf, für die Vorschau im Fenster */
-    fun platzKurve(p: Plan): FloatArray? { val g = p.grenzen(); val grenze = LongArray(p.l.size + 1) { g[it] * TON / 1_000_000 }; val f = File.createTempFile("platz", ".pcm", Orte.temp)
-        try { var da = false; BufferedOutputStream(FileOutputStream(f), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (k.video && k.normal && k.laut * p.tonLaut > .005f && Spur.von(k.d).ton) { da = true; Ff.ton(k.d.datei, p.quelle(i, g).first * 1000, m, o, { false }, Spur.von(k.d).mono) } else Ff.stille(m * 4, o) } }; return if (da) vortritt(f, grenze.last(), grenze, FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }) else null } finally { f.delete() } }
-    private fun vortritt(f: File, n: Long, grenze: LongArray, laut: FloatArray): FloatArray { val v = Vortritt(TON); var q = 0L; var i = 0; val b = ByteArray(1 shl 14)
-        BufferedInputStream(FileInputStream(f), 1 shl 16).use { e -> var rest = min(n * 4, f.length()); while (rest > 0) { val m = min(rest, b.size.toLong()).toInt(); if (!e.voll(b, m)) break; rest -= m; var p = 0; while (p < m) { while (i < laut.size - 1 && q >= grenze[i + 1]) i++; val w = ((b[p].toInt() and 255) or (b[p + 1].toInt() shl 8)).toShort() + ((b[p + 2].toInt() and 255) or (b[p + 3].toInt() shl 8)).toShort(); v.rein(w / 65536f * laut[i]); p += 4; q++ } } }
+    fun platzKurve(p: Plan): FloatArray? { val g = p.grenzen(); val grenze = LongArray(p.l.size + 1) { g[it] * TON / 1_000_000 }; val f = zwischen(p, "platz", ".pcm")
+        try { var da = false; BufferedOutputStream(f.aus(), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (k.video && k.normal && k.laut * p.tonLaut > .005f && Spur.von(k.d).ton) { da = true; Ff.ton(k.d.ein, p.quelle(i, g).first * 1000, m, o, { false }, Spur.von(k.d).mono) } else Ff.stille(m * 4, o) } }; return if (da) vortritt(f, grenze.last(), grenze, FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }) else null } finally { f.weg() } }
+    private fun vortritt(f: Ablage, n: Long, grenze: LongArray, laut: FloatArray): FloatArray { val v = Vortritt(TON); var q = 0L; var i = 0; val b = ByteArray(1 shl 14)
+        BufferedInputStream(f.ein(), 1 shl 16).use { e -> var rest = min(n * 4, f.laenge); while (rest > 0) { val m = min(rest, b.size.toLong()).toInt(); if (!e.voll(b, m)) break; rest -= m; var p = 0; while (p < m) { while (i < laut.size - 1 && q >= grenze[i + 1]) i++; val w = ((b[p].toInt() and 255) or (b[p + 1].toInt() shl 8)).toShort() + ((b[p + 2].toInt() and 255) or (b[p + 3].toInt() shl 8)).toShort(); v.rein(w / 65536f * laut[i]); p += 4; q++ } } }
         return v.verlauf() }
     fun wavKopf(n: Long, rate: Int, kanaele: Int): ByteArray { val d = (n * 2 * kanaele).toInt(); return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).put("RIFF".toByteArray()).putInt(36 + d).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(kanaele.toShort()).putInt(rate).putInt(rate * 2 * kanaele).putShort((2 * kanaele).toShort()).putShort(16).put("data".toByteArray()).putInt(d).array() }
 
@@ -177,17 +180,17 @@ object FilmBau {
                     val puffer = Bildfelder.holeRoh(b * hh * 4); roh = puffer; var weg = Leser.fuer(k.d, false); var n = 0L
                     // Steigt die Grafikkarte aus, liest der Prozessor ab derselben Stelle weiter
                     while (!zu) { val hw = weg; var ueber = n
-                    try { r = Rohr.auf(null) { ziel -> Ff.GRUND + (hw?.vor ?: emptyList()) + (if (faeden > 0) listOf("-threads", "${if (hw != null) 2 else faeden}") else emptyList()) + listOf("-ss", dez(q.first / 1000.0), "-i", k.d.datei.path, "-an", "-sn", "-t", dez((q.second - q.first) / 1000.0 + .5), "-vf", "fps=${dez(rate, 3)}," + (hw?.dazu(k.d, gb0, gh0) ?: "") + filter, "-f", "rawvideo", "-pix_fmt", "bgra", ziel) } } catch (e: java.io.IOException) { if (hw == null) throw e; Leser.weg(k.d); weg = null; continue }; rohr = r; val rr = r
+                    try { r = Rohr.auf(null) { ziel -> Ff.GRUND + (hw?.vor ?: emptyList()) + (if (faeden > 0) listOf("-threads", "${if (hw != null) 2 else faeden}") else emptyList()) + listOf("-ss", dez(q.first / 1000.0), "-i", k.d.ein, "-an", "-sn", "-t", dez((q.second - q.first) / 1000.0 + .5), "-vf", "fps=${dez(rate, 3)}," + (hw?.dazu(k.d, gb0, gh0) ?: "") + filter, "-f", "rawvideo", "-pix_fmt", "bgra", ziel) } } catch (e: java.io.IOException) { if (hw == null) throw e; Leser.weg(k.d); weg = null; continue }; rohr = r; val rr = r
                     while (!zu && rr.lies(puffer)) { if (ueber > 0) { ueber--; continue }; n++; val z = leer.poll() ?: Bildfelder.hole(b * hh); puffer.asIntBuffer().get(z); while (!zu && !voll.offer(z, 100, TimeUnit.MILLISECONDS)) { } }
                     if (zu || hw == null || (rr.p.waitFor(5, TimeUnit.SECONDS) && rr.p.exitValue() == 0 && n > 0)) break; rr.close(); rr.p.destroyForcibly(); Leser.weg(k.d); weg = null }
                 } catch (_: java.io.IOException) { } finally { r?.close(); r?.p?.destroyForcibly(); roh?.let { Bildfelder.gibRoh(it) }; while (!zu && !voll.offer(ENDE, 100, TimeUnit.MILLISECONDS)) { } } }, "bilder").apply { isDaemon = true }.start() }
-            else { rate = fps.toDouble(); filter = ""; val v = Bilder.masse(Bilder.lesen(k.d.datei, max(gb, gh)), gb, gh); System.arraycopy(px(if (teil.isEmpty()) v else BufferedImage(b, hh, BufferedImage.TYPE_INT_RGB).also { z -> val gr = z.createGraphics(); gr.drawImage(v, -x, -y, null); gr.dispose() }), 0, bild, 0, bild.size) }
+            else { rate = fps.toDouble(); filter = ""; val v = Bilder.masse(Bilder.lesen(k.d, max(gb, gh)), gb, gh); System.arraycopy(px(if (teil.isEmpty()) v else BufferedImage(b, hh, BufferedImage.TYPE_INT_RGB).also { z -> val gr = z.createGraphics(); gr.drawImage(v, -x, -y, null); gr.dispose() }), 0, bild, 0, bild.size) }
         }
         /** Bringt [bild] auf den Zeitpunkt [t0] (s ab Stückanfang) */
         fun bei(t0: Double, ab: () -> Boolean) {
             if (!k.video) return; val t = min(t0, stand); val ms = if (ra != null) ra.video(t / lang) * lang * 1000 else t * 1000 * k.tempo; val soll = max(0L, Math.floor(ms / 1000 * rate + 1e-3).toLong())
             while (da < soll) { var z = voll.poll(100, TimeUnit.MILLISECONDS); while (z == null) { if (ab()) throw InterruptedException("abgebrochen"); z = voll.poll(100, TimeUnit.MILLISECONDS) }
-                if (z === ENDE) { if (da < 0) runCatching { System.arraycopy(px(Bilder.masse(Bilder.ausFf(k.d.datei, max(0, q.first - 200), max(b, hh)), b, hh)), 0, bild, 0, bild.size) }.onFailure { throw Grund("„${k.d.name}“ lässt sich nicht lesen. Nimm die Aufnahme aus dem Film.") }; da = Long.MAX_VALUE; return }
+                if (z === ENDE) { if (da < 0) runCatching { System.arraycopy(px(Bilder.masse(Bilder.ausFf(k.d, max(0, q.first - 200), max(b, hh)), b, hh)), 0, bild, 0, bild.size) }.onFailure { throw Grund("„${k.d.name}“ lässt sich nicht lesen. Nimm die Aufnahme aus dem Film.") }; da = Long.MAX_VALUE; return }
                 if (!leer.offer(bild)) Bildfelder.gib(bild); bild = z; da++ }
         }
         /** Legt das Bild in die Szene */
@@ -225,9 +228,10 @@ object FilmBau {
         return t }
 
     /** Rechnet den ganzen Film. [genau] = zum Speichern, sonst schnelle Vorschau mit denselben Schnitten und Wirkungen */
-    fun schreiben(p: Plan, ziel: File, kante: Int, klein: Boolean, genau: Boolean, ab: () -> Boolean, fps: Int = 30, /** Zwischenfilm für eine Collage: ohne Ton, dafür fast verlustfrei */ stumm: Boolean = false, melde: (String, Float) -> Unit) {
+    fun schreiben(p: Plan, ziel: File, kante: Int, klein: Boolean, genau: Boolean, ab: () -> Boolean, fps: Int = 30, stumm: Boolean = false, melde: (String, Float) -> Unit) { if (p.geheim) throw IllegalStateException("Aufnahmen aus dem Tresor nie offen schreiben"); schreiben(p, Platte(ziel), kante, klein, genau, ab, fps, stumm, melde) }
+    fun schreiben(p: Plan, ziel: Ablage, kante: Int, klein: Boolean, genau: Boolean, ab: () -> Boolean, fps: Int = 30, /** Zwischenfilm für eine Collage: ohne Ton, dafür fast verlustfrei */ stumm: Boolean = false, melde: (String, Float) -> Unit) {
         if (p.l.isEmpty()) throw Grund("Im Film ist noch nichts."); p.l.firstOrNull { it.d.id != Bestand.KARTE && !it.d.datei.exists() }?.let { throw Grund("„${it.d.name}“ ist nicht mehr da.") }; p.l.firstOrNull { it.d.fern }?.let { throw Grund("„${it.d.name}“ liegt nur in OneDrive. Hol die Datei zuerst auf den PC.") }
-        val (w, h) = p.masse(kante); val g = p.grenzen(); val wav = File.createTempFile("ton", ".wav", Orte.temp); val rand = p.raender(g); var tonFehler: Throwable? = null; var mitTon = false; var ende = false; val n = Math.round(g.last() / 1e6 * fps)
+        val (w, h) = p.masse(kante); val g = p.grenzen(); val wav = zwischen(p, "ton", ".wav"); val rand = p.raender(g); var tonFehler: Throwable? = null; var mitTon = false; var ende = false; val n = Math.round(g.last() / 1e6 * fps)
         val halt = { ende || ab() }; val tonFaden = Thread({ try { mitTon = !stumm && ton(p, g, wav, halt) } catch (e: Throwable) { tonFehler = e } }, "ton")
         try {
             melde("Der Film wird vorbereitet", -1f); tonFaden.start(); val gewinn = if (p.angleich) Farbmittel.rechnen(p, melde) else emptyMap(); val quelle = p.l.maxOf { if (it.video) it.d.breite.toLong() * it.d.hoehe else 0L }; val h265 = klein && genau
@@ -238,14 +242,14 @@ object FilmBau {
                     val t0 = System.nanoTime(); zusammen(p, g, rand, gewinn, ziel, wav.takeIf { mitTon }, w, h, fps, n, viele, kod + dicht + fd + listOf("-pix_fmt", if (karte != null) "nv12" else "yuv420p"), h265, halt) { x -> val s = (System.nanoTime() - t0) / 1e9; val noch = s / x * (1 - x); melde((if (genau) "Film wird gerechnet$wer" else "Vorschau wird gerechnet") + if (genau && !stumm && s > 8 && x > .02f && noch >= 5) ", noch etwa " + (if (noch < 90) "${(noch / 5).toInt() * 5 + 5} Sekunden" else "${Math.round(noch / 60)} Minuten") else "", x) }
                     if (genau && !stumm) { val s = (System.nanoTime() - t0) / 1e9; protokoll("${w}x$h, $n Bilder in ${dez(s, 1)} s, ${if (karte != null) "Grafikkarte" else "Prozessor"}${if (liest) ", gelesen auf der Karte" else ""}, $viele zugleich"); if (n > 90) Merk.setze("rechnung", "Letzter Film: $w × $h, ${dez(n / s, 0)} Bilder je Sekunde, verpackt ${if (karte != null) "von der Grafikkarte" else "vom Prozessor"}, Effekte ${if (Gl.bereit()) "von der Grafikkarte" else "vom Prozessor"}, eingelesen ${if (liest) "von der Grafikkarte" else "vom Prozessor"}, $viele ${if (viele == 1) "Abschnitt" else "Abschnitte"} zugleich, ${Zugleich.kerne} Kerne.") }; break
                 } catch (e: OutOfMemoryError) { protokoll("Speicher knapp bei $viele zugleich", e); if (viele == 1) throw Grund("Für diese Größe reicht der Arbeitsspeicher nicht. Nimm eine Stufe kleiner."); viele = 1
-                } catch (e: Kodierfehler) { protokoll("Kodieren, ${if (karte != null) "Grafikkarte" else "Prozessor"}, $viele zugleich", e); if (karte != null && viele > Karte.SICHER) viele = Karte.SICHER else if (karte != null) { Karte.weg(w, h, h265); karte = null; viele = Zugleich.zahl(w, h, quelle, false, liest) } else if (viele > 1) viele = 1 else throw if (Orte.temp.usableSpace < 300L shl 20 || (ziel.absoluteFile.parentFile?.usableSpace ?: 0) < 300L shl 20) Grund("Der Film ließ sich nicht schreiben. Auf der Festplatte ist kein Platz mehr.") else e } }
-        } finally { ende = true; tonFaden.join(5000); wav.delete() }
+                } catch (e: Kodierfehler) { protokoll("Kodieren, ${if (karte != null) "Grafikkarte" else "Prozessor"}, $viele zugleich", e); if (karte != null && viele > Karte.SICHER) viele = Karte.SICHER else if (karte != null) { Karte.weg(w, h, h265); karte = null; viele = Zugleich.zahl(w, h, quelle, false, liest) } else if (viele > 1) viele = 1 else throw if (Orte.temp.usableSpace < 300L shl 20 || ((ziel as? Platte)?.f?.absoluteFile?.parentFile ?: Orte.temp).usableSpace < 300L shl 20) Grund("Der Film ließ sich nicht schreiben. Auf der Festplatte ist kein Platz mehr.") else e } }
+        } finally { ende = true; tonFaden.join(5000); wav.weg() }
     }
     private class Kodierfehler(t: String, e: Throwable? = null) : IllegalStateException(t, e)
 
     /** Teilt den Film an seinen Schnitten auf, rechnet mehrere Abschnitte zugleich und hängt sie ohne neues Kodieren aneinander */
-    private fun zusammen(p: Plan, g: LongArray, rand: List<Rand>, gewinn: Map<String, FloatArray>, ziel: File, wav: File?, w: Int, h: Int, fps: Int, n: Long, zugleich: Int, kod: List<String>, h265: Boolean, ab: () -> Boolean, melde: (Float) -> Unit) {
-        val teile = abschnitte(p, g, fps, n, zugleich); val dateien = teile.indices.map { File(ziel.absoluteFile.parentFile, ziel.name + ".teil$it.mp4") }; val liste = File.createTempFile("teile", ".txt", Orte.temp); val mitte = File(ziel.absoluteFile.parentFile, ziel.name + ".teil.mp4"); val log = File.createTempFile("ffm", ".txt", Orte.temp)
+    private fun zusammen(p: Plan, g: LongArray, rand: List<Rand>, gewinn: Map<String, FloatArray>, ziel: Ablage, wav: Ablage?, w: Int, h: Int, fps: Int, n: Long, zugleich: Int, kod: List<String>, h265: Boolean, ab: () -> Boolean, melde: (Float) -> Unit) {
+        val teile = abschnitte(p, g, fps, n, zugleich); val platte = (ziel as? Platte)?.f?.absoluteFile; val dateien: List<Ablage> = teile.indices.map { if (platte != null) Platte(File(platte.parentFile, platte.name + ".teil$it.mp4")) else Kammer.Fach() }; val liste = File.createTempFile("teile", ".txt", Orte.temp); val mitte = if (platte != null) Platte(File(platte.parentFile, platte.name + ".teil.mp4")) else ziel; val log = File.createTempFile("ffm", ".txt", Orte.temp)
         val fertig = java.util.concurrent.atomic.AtomicLong(); val dran = java.util.concurrent.atomic.AtomicInteger(); val fehler = java.util.concurrent.atomic.AtomicReference<Throwable>(); val halt = { fehler.get() != null || ab() }; val tabellen = HashMap<String, IntArray?>()
         fun tab(k: String): IntArray? = synchronized(tabellen) { tabellen.getOrPut(k) { tabelle(p.filter, gewinn[k]) } }
         fun rechnen() { while (true) { val i = dran.getAndIncrement(); if (i >= teile.size || halt()) return; try { abschnitt(p, g, rand, ::tab, dateien[i], teile[i].first, teile[i].last + 1, w, h, fps, kod, Zugleich.faeden(zugleich), halt) { fertig.incrementAndGet() } } catch (e: Throwable) { fehler.compareAndSet(null, e); return } } }
@@ -253,12 +257,12 @@ object FilmBau {
             val faeden = List(minOf(zugleich, teile.size)) { Thread({ rechnen() }, "film$it").apply { start() } }
             while (faeden.any { it.isAlive }) { faeden.first { it.isAlive }.join(200); val f = fertig.get(); if (f > 0) melde((f / n.toFloat()).coerceAtMost(1f)) }
             if (ab()) throw InterruptedException("abgebrochen"); fehler.get()?.let { throw it }
-            liste.writeText(dateien.joinToString("\n") { "file '" + it.path.replace("'", "'\\''") + "'" })
-            val a = arrayListOf("-y"); if (dateien.size == 1) a += listOf("-i", dateien[0].path) else a += listOf("-f", "concat", "-safe", "0", "-i", liste.path); if (wav != null) a += listOf("-i", wav.path); a += listOf("-map", "0:v", "-c:v", "copy"); if (h265) a += listOf("-tag:v", "hvc1"); if (wav != null) a += listOf("-map", "1:a", "-c:a", "aac", "-b:a", "192k"); a += listOf("-video_track_timescale", "${fps * 512}", "-movflags", "+faststart", mitte.path)
+            liste.writeText(dateien.joinToString("\n") { "file '" + it.lesen.replace("'", "'\\''") + "'" })
+            val a = arrayListOf("-y"); if (dateien.size == 1) a += listOf("-i", dateien[0].lesen) else a += listOf("-f", "concat", "-safe", "0") + (if (platte == null) listOf("-protocol_whitelist", "file,http,tcp") else emptyList()) + listOf("-i", liste.path); if (wav != null) a += listOf("-i", wav.lesen); a += listOf("-map", "0:v", "-c:v", "copy"); if (h265) a += listOf("-tag:v", "hvc1"); if (wav != null) a += listOf("-map", "1:a", "-c:a", "aac", "-b:a", "192k"); a += listOf("-video_track_timescale", "${fps * 512}") + (if (platte != null) listOf("-movflags", "+faststart") else Kammer.MP4) + listOf(mitte.schreiben)
             val e = Ff.start(*a.toTypedArray(), fehlerNach = log); e.outputStream.close(); while (!e.waitFor(100, TimeUnit.MILLISECONDS)) if (ab()) { e.destroyForcibly().waitFor(); throw InterruptedException("abgebrochen") }
-            if (e.exitValue() != 0) throw Kodierfehler("Zusammenfügen: " + log.readText().take(800)); val da = Ff.bilder(mitte); if (da != n) throw Kodierfehler("Zusammenfügen: $da statt $n Bilder")
-            if (ziel.exists()) ziel.delete(); if (!mitte.renameTo(ziel)) throw Grund("Der Film ließ sich nicht speichern.")
-        } finally { dateien.forEach { it.delete() }; liste.delete(); mitte.delete(); log.delete() }
+            if (e.exitValue() != 0) throw Kodierfehler("Zusammenfügen: " + log.readText().take(800)); (mitte as? Kammer.Fach)?.angekommen(); val da = Ff.bilder(mitte.lesen); if (da != n) throw Kodierfehler("Zusammenfügen: $da statt $n Bilder")
+            if (platte != null) { if (platte.exists()) platte.delete(); if (!(mitte as Platte).f.renameTo(platte)) throw Grund("Der Film ließ sich nicht speichern.") }
+        } finally { dateien.forEach { it.weg() }; liste.delete(); if (platte != null) mitte.weg(); log.delete() }
     }
     /** Bildnummern der Abschnitte. Getrennt wird nur an Schnitten, möglichst nicht mitten in einer Überblendung (dort müsste das vorige Stück noch einmal gerechnet werden). */
     fun abschnitte(p: Plan, g: LongArray, fps: Int, n: Long, zugleich: Int): List<LongRange> { if (zugleich < 2) return listOf(0 until n)
@@ -270,10 +274,10 @@ object FilmBau {
     private fun blendet(p: Plan, i: Int) = p.ueberVon(i) == Wirkung.WEICH || p.ueberVon(i) == Wirkung.GLUT
 
     /** Rechnet die Bilder [von] bis vor [bis] in eine eigene Datei ohne Ton */
-    private fun abschnitt(p: Plan, g: LongArray, rand: List<Rand>, farben: (String) -> IntArray?, ziel: File, von: Long, bis: Long, w: Int, h: Int, fps: Int, kod: List<String>, faeden: Int, ab: () -> Boolean, eins: () -> Unit) {
+    private fun abschnitt(p: Plan, g: LongArray, rand: List<Rand>, farben: (String) -> IntArray?, ziel: Ablage, von: Long, bis: Long, w: Int, h: Int, fps: Int, kod: List<String>, faeden: Int, ab: () -> Boolean, eins: () -> Unit) {
         val log = File.createTempFile("ffm", ".txt", Orte.temp); var en: Process? = null; val offen = HashMap<Int, Quelle>(); val randOffen = HashMap<Rand, RandBild>(); var ende = false; var maler: Maler? = null; var schreiber: Thread? = null; val eigene = ArrayList<IntArray>(); fun feld() = Bildfelder.hole(w * h).also { eigene += it }
         try {
-            val rohr = Rohr.auf(log) { u -> listOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${w}x$h", "-r", "$fps", "-i", u, "-map", "0:v", "-vf", Karte.FARBEN) + kod + listOf("-video_track_timescale", "${fps * 512}", ziel.path) }; en = rohr.p
+            val rohr = Rohr.auf(log) { u -> listOf(Ff.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${w}x$h", "-r", "$fps", "-i", u, "-map", "0:v", "-vf", Karte.FARBEN) + kod + listOf("-video_track_timescale", "${fps * 512}") + (if (ziel is Platte) emptyList() else Kammer.MP4) + listOf(ziel.schreiben) }; en = rohr.p
             // Schreiben läuft neben dem Malen her
             val gross = w * h > 4_000_000; val fertig = ArrayBlockingQueue<IntArray>(if (gross) 2 else 3); val leer = ArrayBlockingQueue<IntArray>(if (gross) 4 else 6); var schreibFehler: Throwable? = null
             schreiber = Thread({ val roh = Bildfelder.holeRoh(w * h * 4); try { rohr.use { while (true) { val z = fertig.poll(100, TimeUnit.MILLISECONDS) ?: if (ende) break else continue; if (z.isEmpty()) break; roh.clear(); roh.asIntBuffer().put(z); it.schreib(roh); leer.offer(z) } } } catch (e: Throwable) { schreibFehler = e } finally { Bildfelder.gibRoh(roh) } }, "schreiben").apply { isDaemon = true; start() }
@@ -332,14 +336,14 @@ object Umkehr {
     fun herkunft(id: String) = if (id.startsWith("u:")) id.substringAfterLast(':') else id
     fun teile(id: String): List<Long>? = if (id.startsWith("u:")) id.split(':').let { listOf(it[1].toLong(), it[2].toLong(), it[3].toLong()) } else null
     private fun datei(o: Ding, id: String) = File(ordner, o.id + "_" + Bestand.kennung(File(id + "/" + o.geaendert)) + ".mp4")
-    fun ding(id: String): Ding? { val (art, von, bis) = teile(id) ?: return null; val o = Bestand.nach[herkunft(id)] ?: return null; val (b, h) = masse(o); val f = datei(o, id); return Ding(id, VIDEO, f, f.length(), o.geaendert, o.datum, b, h, (bis - von) * (if (art == BUMERANG.toLong()) 2 else 1), false, o.name) }
+    fun ding(id: String): Ding? { val (art, von, bis) = teile(id) ?: return null; val o = Bestand.ding(herkunft(id)) ?: return null; val (b, h) = masse(o); val f = datei(o, id); return Ding(id, VIDEO, f, f.length(), o.geaendert, o.datum, b, h, (bis - von) * (if (art == BUMERANG.toLong()) 2 else 1), false, o.name) }
     private fun masse(o: Ding): Pair<Int, Int> { val s = min(1.0, 1920.0 / max(1, max(o.breite, o.hoehe))); return max(16, (o.breite * s / 2).toInt() * 2) to max(16, (o.hoehe * s / 2).toInt() * 2) }
     /** Zwischenfilme, die seit 60 Tagen niemand gebraucht hat; bei Bedarf entstehen sie neu */
     fun aufraeumen() { ordner.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 60L * 86_400_000) it.delete() } }
     fun weg(id: String) { ordner.listFiles()?.forEach { if (it.name.startsWith(id)) it.delete() } }
     /** Fehlt der Zwischenfilm (neuer PC, aufgeräumt), wird er neu gerechnet */
-    fun sicherstellen(p: Plan, melde: (String, Float) -> Unit, ab: () -> Boolean) { for (k in p.l.map { it.d }.distinctBy { it.id }) if (k.id.startsWith("u:")) { if (!k.datei.exists()) { val (art, von, bis) = teile(k.id)!!; machen(Bestand.nach[herkunft(k.id)]!!, von, bis, art.toInt(), melde, ab) } else k.datei.setLastModified(System.currentTimeMillis()) } }
-    @Synchronized fun machen(o: Ding, von: Long, bis: Long, art: Int, melde: (String, Float) -> Unit, ab: () -> Boolean): Ding {
+    fun sicherstellen(p: Plan, melde: (String, Float) -> Unit, ab: () -> Boolean) { for (k in p.l.map { it.d }.distinctBy { it.id }) if (k.id.startsWith("u:")) { if (!k.datei.exists()) { val (art, von, bis) = teile(k.id)!!; machen(Bestand.ding(herkunft(k.id))!!, von, bis, art.toInt(), melde, ab) } else k.datei.setLastModified(System.currentTimeMillis()) } }
+    @Synchronized fun machen(o: Ding, von: Long, bis: Long, art: Int, melde: (String, Float) -> Unit, ab: () -> Boolean): Ding { if (o.geheim) throw Grund("Rückwärts und Bumerang gehen mit Aufnahmen aus dem Tresor noch nicht.")
         if (bis - von > 60_000) throw Grund("Rückwärts geht für höchstens eine Minute. Kürze das Stück zuerst."); val id = "u:$art:$von:$bis:${o.id}"; val f = datei(o, id); if (f.exists()) return ding(id)!!
         val (w, h) = masse(o); val s = Spur.von(o); val fps = min(60.0, s.fps); val roh = w * h * 3 / 2; val t = File(ordner, f.name + ".teil.mp4"); val log = File.createTempFile("ffm", ".txt", Orte.temp)
         // In kurzen Häppchen umdrehen, damit nie die ganze Aufnahme im Speicher liegt

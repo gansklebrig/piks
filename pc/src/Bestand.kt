@@ -19,7 +19,7 @@ const val BILD = 0; const val VIDEO = 1; const val AUDIO = 2
 
 /** [fern] = liegt nur in OneDrive und wird erst beim Öffnen geladen */
 class Ding(val id: String, val art: Int, val datei: File, val groesse: Long, val geaendert: Long, val datum: Long, val breite: Int, val hoehe: Int, val dauer: Long, val fern: Boolean, private val titel: String? = null) {
-    val name: String get() = titel ?: datei.name; val ordner: String get() = datei.parent ?: ""
+    val name: String get() = titel ?: datei.name; /** aus dem Tresor, siehe [Kammer] */ val geheim get() = Kammer.ist(id); /** woraus ffmpeg liest */ val ein: String get() = if (geheim) Kammer.adresse(id) else datei.path; val ordner: String get() = if (geheim) "Tresor" else datei.parent ?: ""
     fun kurz() = mapOf("id" to id, "a" to art, "n" to name, "o" to ordner, "d" to datum, "b" to breite, "h" to hoehe, "l" to dauer, "g" to groesse, "f" to fern, "z" to geaendert)
 }
 
@@ -32,7 +32,7 @@ object Bestand {
     @Volatile var fassung = 0; private set
     /** Titelkarte: ein schwarzes Bild, auf dem nur Text steht */
     const val KARTE = "karte"; private val karte = Ding(KARTE, BILD, File("Titelkarte"), 0, 0, 0, 0, 0, 0, false)
-    fun ding(id: String): Ding? = nach[id] ?: if (id == KARTE) karte else if (id.startsWith("u:")) runCatching { Umkehr.ding(id) }.getOrNull() else null
+    fun ding(id: String): Ding? = nach[id] ?: if (Kammer.ist(id)) Kammer.ding(id) else if (id == KARTE) karte else if (id.startsWith("u:")) runCatching { Umkehr.ding(id) }.getOrNull() else null
     fun alle() = nach.values.filter { it.art != AUDIO }.sortedByDescending { it.datum }
     /** Bleibt eine Aufnahme für sich (Einstellung `ohne`, siehe `galerie.js`)? Dann darf sie in keiner Übersicht auftauchen, auch nicht als Porträt */
     fun fuerSich(): (Ding) -> Boolean {
@@ -102,6 +102,8 @@ object Bilder {
     fun lesen(f: File, kante: Int): BufferedImage { if (f.path == "Titelkarte") return BufferedImage(64, 36, BufferedImage.TYPE_INT_RGB); val endung = f.extension.lowercase(); val e = if (endung in setOf("jpg", "jpeg")) Exif.lesen(f) else null; var b: BufferedImage? = null
         if (endung in setOf("jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff")) runCatching { ImageIO.createImageInputStream(f).use { s -> val r = ImageIO.getImageReaders(s).next(); try { r.input = s; val p = r.defaultReadParam; if (kante > 0) { val k = maxOf(r.getWidth(0), r.getHeight(0)) / (kante * 2); if (k > 1) p.setSourceSubsampling(k, k, 0, 0) }; b = r.read(0, p) } finally { r.dispose() } } }
         val x = b?.let { drehen(rgb(it), e?.lage ?: 1) } ?: ausFf(f, 0, kante); if (kante <= 0) return x; val s = kante.toDouble() / maxOf(x.width, x.height); return if (s >= 1) x else masse(x, maxOf(1, Math.round(x.width * s).toInt()), maxOf(1, Math.round(x.height * s).toInt())) }
+    fun ausFf(d: Ding, ms: Long, kante: Int) = ausQuelle(d.ein, ms, kante)
+    fun lesen(d: Ding, kante: Int): BufferedImage = if (d.geheim) Kammer.lesen(d, kante) else lesen(d.datei, kante)
     fun ausFf(f: File, ms: Long, kante: Int) = ausQuelle(f.path, ms, kante)
     /** Bilder aus dem Speicher, für den Tresor; null = das kann nur ffmpeg */
     fun ausSpeicher(d: ByteArray, name: String, kante: Int): BufferedImage? { if (name.substringAfterLast('.').lowercase() !in setOf("jpg", "jpeg", "png", "gif", "bmp")) return null; val b = runCatching { ImageIO.createImageInputStream(d.inputStream()).use { s -> val r = ImageIO.getImageReaders(s).next(); try { r.input = s; val p = r.defaultReadParam; val k = maxOf(r.getWidth(0), r.getHeight(0)) / (kante * 2); if (k > 1) p.setSourceSubsampling(k, k, 0, 0); r.read(0, p) } finally { r.dispose() } } }.getOrNull() ?: return null
