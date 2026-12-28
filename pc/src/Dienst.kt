@@ -134,6 +134,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "loeschen" -> { val l = dinge(j); val weg = ArrayList<String>(); var grund = ""; for (d in l) try { Fenster.papierkorb(d.datei); weg += d.id } catch (e: Grund) { grund = e.message ?: "" }; Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; return mapOf("weg" to weg, "grund" to grund) }
             "holen" -> { val l = dinge(j).filter { it.fern }; return arbeit("Aus OneDrive holen") { m, ab -> val g = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; for (d in l) { d.datei.inputStream().use { i -> val b = ByteArray(1 shl 18); while (true) { if (ab()) throw InterruptedException("abgebrochen"); val k = i.read(b); if (k < 0) break; n += k; m(d.name, n.toFloat() / g) } }; Bestand.dazu(d.datei) }; if (l.size == 1) "Die Datei liegt jetzt auf dem PC." else "${l.size} Dateien liegen jetzt auf dem PC." } }
             "leicht" -> { val d = ding(j); if (d.fern) throw Grund("Diese Datei liegt nur in OneDrive."); if (d.art != VIDEO) return mapOf("noetig" to false, "da" to false); val n = j.b("sicher") || Leicht.noetig(d); if (n) Leicht.bestellen(d, j.b("eilig")); return mapOf("noetig" to n, "da" to (Leicht.da(d) != null), "kaputt" to Leicht.misslungen(d)) }
+            "karte" -> return Karte.stand()
             "schlange/ab" -> { Schlange.ab(j.i("nr")); return null }
             "arbeit/ab" -> { Arbeit.abbrechen(); return null }
 

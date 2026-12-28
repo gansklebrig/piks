@@ -26,6 +26,7 @@ class Stueck(val d: Ding) {
     var bis = if (d.art == VIDEO) maxOf(200L, d.dauer) else 3500L
     var tempo = 1f; var rampe = 0; var schlaege = 4; var ueber = -1; var fx = -1; var laut = 1f; var drop = false; var fest = false
     /** zeigt das Video, von dem der Ton kommt, genau an der Stelle, die gerade zu hören ist; siehe [Plan.zumTon] */ var gleich = false
+    /** wie laut an diesem Stück der Ton ist, der durch den ganzen Film läuft; 0 = hier herausgeschnitten */ var haupt = 1f
     var text = ""; var textLage = 2
     var zoom = 1f; var zx = 0f; var zy = 0f; var fahrt = 0
 
@@ -37,7 +38,7 @@ class Stueck(val d: Ding) {
     fun mittel(n: Int) = rampe(n)?.mittel ?: tempo.toDouble()
     val frei get() = if (video) ((bis - von) / mittel(0)).toLong() else bis
 
-    fun json(): Map<String, Any?> = mapOf("id" to d.id, "von" to von, "bis" to bis, "tempo" to tempo, "rampe" to rampe, "schlaege" to schlaege, "ueber" to ueber, "fx" to fx, "laut" to laut, "drop" to drop, "fest" to fest, "gleich" to gleich,
+    fun json(): Map<String, Any?> = mapOf("id" to d.id, "von" to von, "bis" to bis, "tempo" to tempo, "rampe" to rampe, "schlaege" to schlaege, "ueber" to ueber, "fx" to fx, "laut" to laut, "drop" to drop, "fest" to fest, "gleich" to gleich, "haupt" to haupt,
         "text" to text, "textLage" to textLage, "zoom" to zoom, "zx" to zx, "zy" to zy, "fahrt" to fahrt)
     fun kopie() = Stueck(d).also { it.nimm(J(json())) }
     private fun nimm(j: J) {
@@ -45,7 +46,7 @@ class Stueck(val d: Ding) {
         bis = j.l("bis", bis).let { b -> if (video) b.coerceIn(von + 100, maxOf(von + 100, d.dauer)) else b.coerceIn(200, 600_000) }
         tempo = j.f("tempo", 1f).coerceIn(.25f, 4f); rampe = j.i("rampe").coerceIn(0, 3); schlaege = j.i("schlaege", 4).coerceIn(1, 256)
         ueber = j.i("ueber", -1).coerceIn(-1, 7); fx = j.i("fx", -1).coerceIn(-1, 15); laut = j.f("laut", 1f).coerceIn(0f, 2f)
-        drop = j.b("drop"); fest = j.b("fest"); gleich = j.b("gleich") && video; text = j.s("text").take(200); textLage = j.i("textLage", 2).coerceIn(0, 2)
+        drop = j.b("drop"); fest = j.b("fest"); gleich = j.b("gleich") && video; haupt = j.f("haupt", 1f).coerceIn(0f, 1f); text = j.s("text").take(200); textLage = j.i("textLage", 2).coerceIn(0, 2)
         zoom = j.f("zoom", 1f).coerceIn(1f, 4f); zx = j.f("zx").coerceIn(-1f, 1f); zy = j.f("zy").coerceIn(-1f, 1f); fahrt = j.i("fahrt").coerceIn(0, 4)
     }
     companion object {
@@ -233,6 +234,8 @@ class Plan {
             p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(2000); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
             val m = p.musik
             if (m != null && p.imTakt) p.takt = Lied.hoeren(m).takt?.let { r -> r.kopie().also { if (p.dBpm != 0f) it.tempo(r.bpm + p.dBpm, if (p.drop >= 0) p.drop / 1000 else p.musikAb / 1000.0); it.schub = p.dMs / 1000.0 } }
+            // Wo das Hauptvideo zu Ende ist, kann es nichts Passendes mehr zeigen: Das Stück endet dann mit ihm
+            val tv = p.tonvideo; if (tv != null && !p.getaktet) for (i in p.l.indices) { val k = p.l[i]; if (!p.zumTon(k)) continue; val o = p.musikAb + p.grenzen()[i] / 1000; if (o > tv.dauer - 300) k.gleich = false else if (o + k.frei > tv.dauer) { k.von = o; k.bis = tv.dauer } }
             return p
         }
     }
@@ -300,7 +303,7 @@ object Auto {
         val neu = r.teile.map { s -> Stueck(quellen[s.quelle]).also { k ->
             k.von = s.von; k.bis = if (k.video) maxOf(s.bis, s.von + 100) else maxOf(200, s.bis); k.schlaege = maxOf(1, s.platz.schlaege); k.ueber = s.platz.ueber; k.fx = s.platz.fx
             if (k.video) { k.rampe = s.platz.rampe; k.tempo = s.platz.tempo }
-            k.drop = s.platz.drop; k.laut = laut[k.d.id] ?: 1f } }
+            k.drop = s.platz.drop; k.laut = laut[k.d.id] ?: if (mu.art == VIDEO) 0f else 1f } }
             .mapIndexed { i, k -> val s = r.teile[i].platz
                 // Das Tonvideo dazwischen, genau an der Stelle, die gerade klingt: so passen Bild und Ton immer zusammen
                 if (mu.art != VIDEO || selbst == 0 || s.moment || i % (if (selbst == 2) 2 else 4) != 0) k
