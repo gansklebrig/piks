@@ -1396,12 +1396,12 @@ def main():
         for i, (f, t) in enumerate((("0xA01818", 400), ("0x187818", 800), ("0xA88C14", 1600))): run(f"ffmpeg -y -loglevel error -f lavfi -i \"color={f}:size=640x360:rate=30:duration=3\" -f lavfi -i \"sine=frequency={t}:duration=3\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(300 - i)} /tmp/kammer{i}.mp4; adb push /tmp/kammer{i}.mp4 {P}/kammer{i}.mp4", 90)
         scan(); los()
         try:
-            zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); time.sleep(4); los()
+            zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); braucht("Der Tresor ist leer", 40); time.sleep(3); los(); adb("logcat -c")
             tipp("Alben", True); time.sleep(2); runter("Ordner Kammer"); halte("Ordner Kammer"); runter("Ganzen Ordner in den Tresor"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False)
             for _i in range(8):
                 time.sleep(3); erlauben()
                 if not adb(f"find {P} -type f").strip(): break
-            else: raise RuntimeError("Die Originale liegen noch in der Galerie")
+            else: foto("tf_liegt"); raise RuntimeError("Die Originale liegen noch in der Galerie: " + str([k[1] for k in knoten()][:25]) + adb("logcat -d -s piks")[-900:])
             time.sleep(4); los(); auf(); braucht("Kammer, 3"); halte("Kammer, 3"); foto("tf_menue"); tipp("Film daraus machen"); time.sleep(1); tipp("Selbst schneiden"); time.sleep(4); foto("tf_film"); braucht("Stück 3,")
             adb("logcat -c"); tipp("Stück 1,"); time.sleep(1.5); tipp("Film-Vorschau"); time.sleep(2.5); foto("tf_spielt"); tipp("Film-Vorschau"); time.sleep(1)
             vorher = adb("ls /sdcard/Movies/Piks/ 2>/dev/null"); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); time.sleep(1.5); foto("tf_rechnet"); adb("input keyevent 3"); ende = time.time() + 300; n = []
