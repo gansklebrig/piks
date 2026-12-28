@@ -1155,7 +1155,10 @@ def main():
         tipp("Mehrere Lieder"); time.sleep(1); braucht("Lieder im Film")
         for n in ("Reihezwei", "Reihedrei"): tipp("Noch ein Lied dazu"); time.sleep(1.5); lied_an(n); time.sleep(1.2)
         foto("lieder_blatt"); braucht("3. Reihedrei"); run("adb logcat -c"); tipp("3 Lieder nehmen"); gemeldet("3 Lieder sind verbunden", 200); braucht("Beginnt sofort", 60); braucht("3 Lieder"); foto("lieder_auto3"); tipp("Los", True); braucht("Andere Version", 400); foto("lieder_fertig"); t = run("adb logcat -d -s piks:I", 30)
-        teile = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) bis ([\d.]+)", re.search(r"Liedreihe: (.*)", t).group(1))]; time.sleep(12); film_holen("/tmp/reihe.mp4", 1200); a, o, _ = schnitte("/tmp/reihe.mp4")
+        teile = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) bis ([\d.]+)", re.search(r"Liedreihe: (.*)", t).group(1))]; time.sleep(12); run("adb logcat -c")
+        try: film_holen("/tmp/reihe.mp4", 700)
+        except Exception as e: z = [x[:210] for x in run("adb logcat -d", 60).splitlines() if re.search(r"codec|c2\.|reclaim|piks|lowmemory|oom|died", x, re.I)]; raise RuntimeError(f"{e}; " + " | ".join(z[:25] + ["…"] + z[-15:]))
+        run("true"); a, o, _ = schnitte("/tmp/reihe.mp4")
         # Jeder Schnitt liegt auf einer Bassdrum, die im Film wirklich zu hören ist, auch im zweiten und dritten Lied
         da_ = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/reihe.mp4").split()[0]); neben = [round(1000 * min(abs(x - r) for r in o)) for x in a]
         if da_ < 60: raise RuntimeError(f"Film reicht nicht über alle Lieder: {da_}")

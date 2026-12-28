@@ -244,8 +244,8 @@ object FilmTon {
 
     /** Liest den Ton aus [uri] ab [vonUs] und schreibt genau [n] Abtastpaare (16 Bit, links/rechts) nach [aus]. Was fehlt, wird Stille.
      * [vonAnfang] liest das Lied ab Sekunde 0 und wirft den Anfang weg: Beim Springen in MP3-Dateien liegt Android sonst manchmal deutlich daneben. */
-    fun lesen(c: Context, uri: Uri, vonUs: Long, n: Long, aus: OutputStream, vonAnfang: Boolean = false, genau: Boolean = false, abbruch: () -> Boolean) {
-        var geschrieben = 0L; val pu = ByteArray(1 shl 15); var pf = 0; val kante = minOf(n / 2, 600L).coerceAtLeast(1)
+    fun lesen(c: Context, uri: Uri, vonUs: Long, n: Long, aus: OutputStream, vonAnfang: Boolean = false, genau: Boolean = false, versuch: Int = 0, abbruch: () -> Boolean) {
+        var geschrieben = 0L; var weiter = false; val pu = ByteArray(1 shl 15); var pf = 0; val kante = minOf(n / 2, 600L).coerceAtLeast(1)
         fun raus(l: Float, r: Float) {
             if (geschrieben >= n) return
             val g = if (geschrieben < kante) geschrieben.toFloat() / kante else if (n - geschrieben <= kante) (n - geschrieben).toFloat() / kante else 1f
@@ -291,7 +291,9 @@ object FilmTon {
                     val ende = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; de.releaseOutputBuffer(o, false); if (ende) break
                 }
             }
-        } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Ton lesen", e) } finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; x.release() }
+        } catch (e: InterruptedException) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Ton lesen, Versuch ${versuch + 1}", e); weiter = e is MediaCodec.CodecException } finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; x.release() }
+        // Android nimmt einem Dekoder unter Last manchmal die Arbeit weg. Mit einem frischen geht es an derselben Stelle weiter, statt dass der Rest still bleibt
+        if (weiter && geschrieben < n) { if (pf > 0) aus.write(pu, 0, pf); if (versuch >= 3) throw Arbeit.Grund("Der Ton ließ sich nicht lesen. Schließ andere Apps, die Videos zeigen, und versuch es noch einmal."); Thread.sleep(400L * (versuch + 1)); lesen(c, uri, vonUs + geschrieben * 1_000_000 / RATE, n - geschrieben, aus, vonAnfang, true, versuch + 1, abbruch); return }
         while (geschrieben < n) raus(0f, 0f)
         if (pf > 0) aus.write(pu, 0, pf)
     }
@@ -535,7 +537,7 @@ object FilmBau {
                 val enden = LongArray(p.clips.size) { stelle(h[it + 1]) + spaeter }; val laut = FloatArray(p.clips.size) { if (hoerbar(p.clips[it], v)) p.clips[it].laut * v else 0f }
                 if (z == null) FilmTon.Stimme(fa[r], enden, laut) else { val auf = stelle(z[1]); val zu = stelle(z[2]); val alle = (enden.toList() + listOf(auf, zu)).filter { it in 1..n }.toSortedSet().toList().ifEmpty { listOf(n) }   // außerhalb des Fensters ist es still
                     FilmTon.Stimme(fa[r], alle.toLongArray(), FloatArray(alle.size) { i -> val m = ((if (i == 0) 0L else alle[i - 1]) + alle[i]) / 2; if (m < auf || m >= zu) 0f else laut[enden.indexOfFirst { m < it }.let { if (it < 0) laut.size - 1 else it }] }) } }
-            if (mu != null) { fort("Musik wird vorbereitet", -1f); BufferedOutputStream(FileOutputStream(fb), 1 shl 16).use { FilmTon.lesen(c, mu.uri, plan.musikAbUs, n, it, mu.art != VIDEO, mu.art == VIDEO, abbruch) } }
+            if (mu != null) { fort("Musik wird vorbereitet", -1f); BufferedOutputStream(FileOutputStream(fb), 1 shl 16).use { FilmTon.lesen(c, mu.uri, plan.musikAbUs, n, it, mu.art != VIDEO, mu.art == VIDEO, abbruch = abbruch) } }
             fort("Ton wird gemischt", -1f)
             return FilmTon.mischen(fertig, fb.takeIf { mu != null }, n, plan.musikLaut, plan.ausblenden, plan.getaktet, abbruch, if (plan.platz && mu != null) platz(fertig, n) else null, if (mu != null && plan.clips.any { it.haupt < 1f }) FilmTon.Stimme(fb, LongArray(plan.clips.size) { stelle(g[it + 1]) }, FloatArray(plan.clips.size) { plan.clips[it].haupt }) else null)
         } finally { fa.forEach { it.delete() }; fb.delete() }
