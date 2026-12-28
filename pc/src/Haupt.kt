@@ -15,7 +15,7 @@ fun main(a: Array<String>) {
     if (sperre == null) { runCatching { val (p, g) = merk.readText().trim().split(' '); val v = java.net.URI("http://127.0.0.1:$p/api/fenster").toURL().openConnection(java.net.Proxy.NO_PROXY) as java.net.HttpURLConnection; v.requestMethod = "POST"; v.doOutput = true; v.setRequestProperty("X-Piks", g); v.outputStream.use { it.write("{}".toByteArray()) }; v.responseCode }.onFailure { protokoll("Zweiter Start", it) }; exitProcess(0) }
     Orte.temp.listFiles()?.forEach { it.deleteRecursively() }; Merk.laden(); Bestand.laden(); Erkennen.laden(); Handy.laden(); val d = if (geheim != null) Dienst(port, geheim) else Dienst(port); d.start(); merk.sicherSchreiben("${d.port} ${d.geheim}")
     if (ohneFenster) println("Piks läuft auf ${d.port}") else Fenster.oeffnen(d.adresse)
-    Bestand.lesen(Merk.ordner()) { Vorrat.los(); Erkennen.los() }; Handy.los(); Updater.waechter(); Thread { runCatching { Bildchen.aufraeumen(); Umkehr.aufraeumen() } }.apply { isDaemon = true; start() }
+    Bestand.lesen(Merk.ordner() + Orte.lieder) { Vorrat.los(); Erkennen.los() }; Handy.los(); Updater.waechter(); Thread { runCatching { Bildchen.aufraeumen(); Umkehr.aufraeumen() } }.apply { isDaemon = true; start() }
     val anfang = System.currentTimeMillis(); var gab = false
     while (!d.schluss) { Thread.sleep(300); TresorPc.ruhe(); if (d.fenster.get() > 0) gab = true
         val weg = d.fenster.get() == 0 && System.currentTimeMillis() - d.letztes > 5000; if (weg && TresorPc.offen) TresorPc.zu()

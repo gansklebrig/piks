@@ -1,6 +1,7 @@
 package de.gansklebrig.piks.pc
 
 import de.gansklebrig.piks.Faecher
+import de.gansklebrig.piks.LiedReihe
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import de.gansklebrig.piks.AutoSchnitt
@@ -85,7 +86,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
     private fun strom(x: HttpExchange) { fenster.incrementAndGet(); letztes = System.currentTimeMillis()
         try { kopf(x, "text/event-stream; charset=utf-8", false); x.sendResponseHeaders(200, 0); val o = x.responseBody; var alt = ""; var ping = 0L; while (!schluss) { val t = Js.text(stand()); val jetzt = System.currentTimeMillis(); if (t != alt) { o.write("data: $t\n\n".toByteArray()); o.flush(); alt = t; ping = jetzt } else if (jetzt - ping > 2500) { o.write(": da\n\n".toByteArray()); o.flush(); ping = jetzt }; Thread.sleep(150) } } finally { fenster.decrementAndGet(); letztes = System.currentTimeMillis() } }
     private fun stand(): Map<String, Any?> = mapOf("arbeit" to Arbeit.stand(), "schlange" to Schlange.stand(), "bestand" to Bestand.fassung, "lesen" to Bestand.stand, "tresor" to TresorPc.stand(), "leicht" to Leicht.stand, "update" to Updater.bereit?.let { mapOf("name" to it.name, "neu" to it.neu) }, "updateStand" to Updater.stand, "erkannt" to Erkennen.stand(), "handy" to Handy.stand(), "handyNeu" to Handy.meldungen())
-    private fun neuLesen() = Bestand.lesen(Merk.ordner()) { Erkennen.los() }
+    private fun neuLesen() = Bestand.lesen(Merk.ordner() + Orte.lieder) { Erkennen.los() }
 
     private fun api(x: HttpExchange, was: String) {
         val roh = x.requestBody.readNBytes(20_000_000); val t = roh.toString(Charsets.UTF_8)
@@ -100,6 +101,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
     private fun dinge(j: J) = ids(j).mapNotNull { Bestand.nach[it] }
     private fun ding(j: J) = Bestand.ding(j.s("id")) ?: throw Grund("Diese Datei gibt es nicht mehr.")
     private fun arbeit(t: String, tun: ((String, Float) -> Unit, () -> Boolean) -> String): Map<String, Any?> { if (!Arbeit.start(t, tun)) throw Grund("Piks rechnet gerade noch etwas anderes. Bitte kurz warten oder dort abbrechen."); return mapOf("nr" to Arbeit.nr) }
+    private fun tonquelle(id: String) = Bestand.nach[id]?.takeIf { it.art == AUDIO } ?: throw Grund("Dieses Lied gibt es nicht mehr.")
     private fun lied(j: J) = nah(Bestand.nach[j.s("lied")] ?: throw Grund("Diese Aufnahme gibt es nicht mehr."))
     private fun fund(j: J) = de.gansklebrig.piks.Abgleich.Fund(j.d("stelle"), 1.0, true, j.d("gang", 1.0).coerceIn(.999, 1.001))
     private fun teil(j: J, d: Ding): Pair<Long, Long> { if (d.art != VIDEO) throw Grund("Das geht nur mit Videos."); val v = j.l("von").coerceIn(0, maxOf(0, d.dauer - 200)); return v to j.l("bis", d.dauer).coerceIn(v + 200, maxOf(v + 200, d.dauer)) }
@@ -152,6 +154,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "film/sichern" -> { val p = Plan.lies(j.j("plan")); val kante = j.i("kante", 1920).coerceIn(640, 3840); val fps = if (j.i("fps", 30) == 60) 60 else 30; val stamm = stamm(j, "Film")
                 return Schlange.dazu(stamm) { m, ab -> Umkehr.sicherstellen(p, m, ab); val o = filmOrdner(); val z = Foto.frei(o, stamm, "mp4"); val t0 = System.currentTimeMillis(); FilmBau.schreiben(p, z, kante, j.b("klein"), true, ab, fps) { t, a -> m(t, a) }; protokoll("Film gerechnet in ${(System.currentTimeMillis() - t0) / 1000} s"); "„${z.name}“ ist gespeichert." to listOf(Bestand.dazu(z).id) } }
             "momente/suchen" -> { val d = nah(ding(j)); if (d.art != VIDEO) throw Grund("Das geht nur mit Videos."); return arbeit("Gute Stellen suchen") { m, ab -> val l = Auge.vorschlaege(d, m, ab); Arbeit.daten = l; if (l.isEmpty()) "Piks hat keine Stelle gefunden, die heraussticht." else "" } }
+            "lied/reihe" -> { val l = j.a("ids").filterIsInstance<String>().map { nah(tonquelle(it)) }; if (l.size !in 2..LiedReihe.HOECHSTENS) throw Grund("Nimm zwei bis ${LiedReihe.HOECHSTENS} Lieder."); return arbeit("Lieder verbinden") { m, ab -> val d = LiederBau.reihe(l, m, ab); Arbeit.daten = d.id; "Die Lieder sind verbunden." } }
             "lied" -> { val d = nah(ding(j)); val h = Lied.hoeren(d); return mapOf("bpm" to h.takt?.bpm, "drops" to h.drops.map { h.takt!!.zeit(it) * 1000 }, "welle" to Lied.welle(d, j.i("n", 600).coerceIn(50, 4000)).map { Math.round(it * 1000) / 1000.0 }, "dauer" to d.dauer) }
             "entwurf/liste" -> return Entwuerfe.liste()
             "entwurf/lesen" -> return Entwuerfe.lesen(j.s("name"))

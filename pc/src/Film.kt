@@ -254,7 +254,7 @@ object Lied {
         // Gleich in Zahlen umwandeln: Ein langes Set stünde sonst doppelt im Speicher
         var f = FloatArray((d.dauer / 1000 + 3).toInt() * Takt.RATE); var n = 0; val b = ByteArray(1 shl 16); val z = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
         p.inputStream.use { e -> while (true) { val m = e.readNBytes(b, 0, b.size) / 4; if (m == 0) break; if (n + m > f.size) f = f.copyOf(n + m + f.size / 4); z.asFloatBuffer().get(f, n, m); n += m } }; if (n < 2000) throw Grund(if (d.art == VIDEO) "In diesem Video ist kein Ton." else "Dieses Lied lässt sich nicht lesen."); if (n != f.size) f = f.copyOf(n)
-        val h = Takt.huelle(f); val t = Takt.finden(h); return Gehoert(h, t, if (t != null) Takt.drops(h, t) else emptyList())
+        val h = Takt.huelle(f); val t = LiederBau.takt(d.datei) ?: Takt.finden(h); return Gehoert(h, t, if (t != null) Takt.drops(h, t) else emptyList())
     }
     /** Wellenform für die Anzeige, 0..1 */
     fun welle(d: Ding, n: Int): FloatArray {

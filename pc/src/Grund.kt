@@ -37,7 +37,7 @@ class Grund(s: String) : Exception(s)
 val windows = System.getProperty("os.name").startsWith("Windows")
 object Orte {
     val daten: File = File(System.getProperty("piks.daten") ?: ((System.getenv("LOCALAPPDATA") ?: (System.getProperty("user.home") + "/.local/share")) + File.separator + "Piks")).apply { mkdirs() }
-    val klein = File(daten, "klein").apply { mkdirs() }; val bildchen = File(daten, "bildchen").apply { mkdirs() }; val temp = File(daten, "temp").apply { mkdirs() }; val tresor = File(daten, "tresor").apply { mkdirs() }
+    val klein = File(daten, "klein").apply { mkdirs() }; val bildchen = File(daten, "bildchen").apply { mkdirs() }; val temp = File(daten, "temp").apply { mkdirs() }; val tresor = File(daten, "tresor").apply { mkdirs() }; /** verbundene Lieder ([LiederBau]) */ val lieder = File(daten, "Verbundene Lieder").apply { mkdirs() }
     /** Programmordner: hier liegen ffmpeg und die Oberfläche */
     val programm: File = System.getProperty("piks.programm")?.let { File(it) } ?: File(Orte::class.java.protectionDomain.codeSource.location.toURI()).parentFile
 }

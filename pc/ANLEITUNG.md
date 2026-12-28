@@ -51,6 +51,10 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.
 - Piks merkt sich jeden Schnitt von selbst unter **Angefangene Filme**.
 
+### Mehrere Lieder
+
+Im Autoschnitt „Auf mehrere Lieder schneiden“ oder unter „Musik“ auf „Mehrere Lieder“. Du sammelst bis zu acht Lieder und ordnest sie, Piks verbindet sie von Takt zu Takt mit weichem Übergang. Leise Anfänge und Enden fallen an den Übergängen weg. Das geht bei jedem Film, auch bei einem aus einem ganzen Ordner oder Album.
+
 ### Profile
 
 Ganz oben unter „Ganzer Film“ steht das **Profil**. Es merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Takt, Autoschnitt, Übergänge und Effekte (auch je Stück), Farben, Lautstärken, dazu Größe, Bilder je Sekunde und Dateiart beim Speichern. Aufnahmen und Lied gehören nicht dazu. Hast du Übergänge oder Effekte selbst gewählt, gelten sie auch nach dem Autoschnitt.

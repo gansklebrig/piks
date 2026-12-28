@@ -1,5 +1,6 @@
 Warteschlange für Filme, Ordner im Tresor
 
+- Mehrere Lieder: Im Autoschnitt und unter „Musik“ hängst du bis zu acht Lieder aneinander. Piks verbindet sie im Takt und schneidet auf alle, auch bei Filmen aus einem ganzen Ordner.
 - Profile merken sich jetzt auch Übergänge und Effekte je Stück, den Takt und die Lautstärke der Stücke, nicht nur die Grundwerte.
 - Mehrere Filme und Collagen nacheinander speichern: Was dazukommt, stellt sich hinten an. Währenddessen kannst du das nächste Projekt schneiden, auch mit Autoschnitt.
 - Ganze Ordner und Alben lassen sich mit einem Klick in den Tresor legen und wieder an ihren alten Platz zurückholen, samt Unterordnern.
