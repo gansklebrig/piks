@@ -1476,10 +1476,10 @@ def main():
             else: raise RuntimeError("Die Originale liegen noch in der Galerie")
             time.sleep(4); vorher = offen(); n = 2
             # 1. Video bearbeiten: Einzelbild, Lichtspur, Schwarzweiß
-            eins(n); foto("tw_leiste"); tipp("Bearbeiten", True); time.sleep(3); foto("tw_schnitt"); run("adb logcat -c"); tipp("Einzelbild", True); gemeldet("Das Einzelbild liegt", 40); n += 1
+            eins(n); foto("tw_leiste"); tipp("Bearbeiten", True); time.sleep(3); foto("tw_schnitt"); run("adb logcat -c"); tipp("Einzelbild", True); gemeldet("Das Einzelbild liegt", 40); n += 1; time.sleep(7)   # die Meldung liegt über den Knöpfen
             tipp("Lichtspur", True); time.sleep(3); ende = time.time() + 90
             while time.time() < ende and da("entsteht", 1): time.sleep(2)
-            foto("tw_spur"); rechnet("Die Lichtspur liegt als neues Foto", 40); n += 1; time.sleep(1.5); tipp("Farbe", True); filterwahl("Schwarzweiß"); rechnet("Das neue Video liegt im Tresor", 240); n += 1; time.sleep(1); foto("tw_danach")
+            foto("tw_spur"); rechnet("Die Lichtspur liegt als neues Foto", 40); n += 1; time.sleep(7); tipp("Farbe", True); filterwahl("Schwarzweiß"); rechnet("Das neue Video liegt im Tresor", 240); n += 1; time.sleep(1); foto("tw_danach")
             # 2. Musik dazu und die übrigen Seiten
             eins(n); foto("tw_eins"); tipp("Mehr", True); time.sleep(1); foto("tw_mehr"); tipp("Beste Momente"); time.sleep(3); foto("tw_moment"); zurueck(); time.sleep(1.5)
             if not da("Mehr", 2): mitte()
