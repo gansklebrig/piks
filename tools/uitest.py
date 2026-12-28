@@ -95,7 +95,7 @@ def erlauben():
 
 def teil(name):
     """Welcher der drei Emulatoren macht diesen Schritt? 1 = Galerie, OneDrive, Design B · 2 = Video und Film von Hand · 3 = Autoschnitt, Collage, Neues"""
-    if name.startswith(("Lichtspur", "Video-Tempo", "Film", "Video beruhigen", "Guter Ton", "Musik von Hand", "Lied wechseln", "Cuts", "Bedienung", "Effekte:")): return "2"
+    if name.startswith(("Lichtspur", "Video-Tempo", "Film", "Video beruhigen", "Guter Ton", "Musik von Hand", "Lied wechseln", "Cuts", "Bedienung", "Effekte:", "Medien", "Autoschnitt auf mehrere", "Autoschnitt: Profil nimmt")): return "2"
     return "3" if name.startswith(("Autoschnitt", "Videocollage", "Ränder", "Lied aus", "Medien", "Bearbeiten 1", "Bearbeiten 2", "Bearbeiten 3", "Mixer", "Bildschirm", "Musikauswahl", "Ganzes Album")) else "1"
 bereit = []
 def schritt(name):
@@ -958,7 +958,7 @@ def main():
         n = int(re.search(r"Gesperrt in Stück (\d+)", next(x for x in z if "Gesperrt in" in x))[1]); tipp(f"Stück {n},"); time.sleep(1); braucht(", gesperrt"); weg("wahl"); return h
     @schritt("Medien: Warteschlange, drei Filme nacheinander")
     def _():
-        for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"reihe{i}", f, 100, -230 - i)
+        for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"reihe{i}", f, 70, -230 - i)
         adb("rm -f /sdcard/Movies/Piks/Film_*"); scan(); run("adb logcat -c")
         def los(k):   # ohne Neustart, sonst wäre die Warteschlange weg
             if k == 1: videos_waehlen(2)
