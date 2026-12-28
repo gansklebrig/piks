@@ -51,6 +51,10 @@ Aufnahmen auswählen, dann **Film schneiden** oder **Autoschnitt**.
 - **Genaue Vorschau** rechnet den Film klein. **Film speichern** gibt es in HD, Full HD, 1440p und 4K. Der fertige Film liegt im Ordner Videos, Piks.
 - Piks merkt sich jeden Schnitt von selbst unter **Angefangene Filme**.
 
+### Hauptvideo
+
+Stück anklicken, „Ton“ aufklappen, „Zum Hauptvideo machen“ (oder unter „Ganzer Film“, „Musik“ auf „Hauptvideo festlegen“). Sein Ton läuft durch den ganzen Film, die anderen sind still. „Eigener Ton“ gibt einem Stück seinen Ton dazu. „Hier herausschneiden“, „Beginnt erst hier“ und „Endet nach diesem Stück“ schneiden den durchlaufenden Ton, das geht auch mit einem Lied. Für eine genaue Stelle das Stück dort mit S teilen. „Ton vom Bild trennen“ löst das Bild, der Ton läuft weiter. Steht das Hauptvideo nicht am Anfang, zeigt es die Stelle, die dort gerade klingt.
+
 ### Fotos im Autoschnitt
 
 Gibt es genug Video, kommt jedes Foto höchstens zweimal vor. Reicht das Video nicht für das ganze Lied, dürfen Fotos gleichmäßig öfter kommen. Doppelte Aufnahmen nimmt der Autoschnitt nur einmal.

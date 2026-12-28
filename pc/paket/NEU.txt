@@ -1,5 +1,9 @@
-Doppelte finden, Warteschlange für Filme
+Hauptvideo, Einlesen mit der Grafikkarte, Doppelte finden
 
+- Hauptvideo: Am Stück unter „Ton“ auf „Zum Hauptvideo machen“. Sein Ton läuft durch den ganzen Film, die anderen sind still, bis du sie einzeln einschaltest. Der Ton lässt sich an jedem Stück herausschneiden, später beginnen oder früher beenden und vom Bild trennen.
+- Die Grafikkarte liest Videos jetzt auch ein, wenn das bei dir schneller geht. Piks probiert es beim ersten Film selbst aus. Beim Speichern steht dabei, ob sie mitrechnet.
+- Ist der Grafiktreiber zu alt, versucht Piks es zusätzlich über Windows.
+- Braucht beim Rechnen weniger Arbeitsspeicher.
 - Neu links: „Doppelte“ findet dieselben Bilder und Videos an mehreren Stellen. Eine bleibt immer, der Rest kommt in den Papierkorb.
 - Autoschnitt: Fotos kommen höchstens zweimal vor, solange genug Video da ist. Doppelte Aufnahmen nimmt er nur einmal.
 - Mehrere Lieder: Im Autoschnitt und unter „Musik“ hängst du bis zu acht Lieder aneinander. Piks verbindet sie im Takt und schneidet auf alle, auch bei Filmen aus einem ganzen Ordner.

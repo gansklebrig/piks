@@ -28,10 +28,11 @@ object Auge {
     }
     private fun bilder(d: Ding, von: Long, bis: Long, w: Int, h: Int, ab: () -> Boolean, fort: (Float) -> Unit): List<Klein> {
         // Viermal so groß lesen und selbst mitteln: „hell und warm“ zählt am einzelnen Punkt, nicht am Mittelwert
-        val gb = w * 4; val gh = h * 4; val p = Ff.start("-skip_loop_filter", "all", "-ss", dez(von / 1000.0), "-i", d.datei.path, "-an", "-sn", "-t", dez((bis - von) / 1000.0), "-vf", "fps=10,scale=$gb:$gh:flags=fast_bilinear", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"); p.outputStream.close(); val b = ByteArray(gb * gh * 3); val l = ArrayList<Klein>()
+        val gb = w * 4; val gh = h * 4; val hw = Leser.fuer(d, true); val p = Ff.start(*(hw?.vor ?: listOf("-skip_loop_filter", "all")).toTypedArray(), "-ss", dez(von / 1000.0), "-i", d.datei.path, "-an", "-sn", "-t", dez((bis - von) / 1000.0), "-vf", "fps=10,${hw?.dazu(d, gb, gh, false) ?: ""}scale=$gb:$gh:flags=fast_bilinear", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"); p.outputStream.close(); val b = ByteArray(gb * gh * 3); val l = ArrayList<Klein>()
         try { p.inputStream.buffered(1 shl 17).use { e -> while (e.voll(b)) { if (ab()) throw InterruptedException("abgebrochen"); val g = ByteArray(w * h); val wa = ByteArray(w * h)
             for (y in 0 until h) for (x in 0 until w) { var s = 0; var n = 0; for (j in 0 until 4) { var q = ((y * 4 + j) * gb + x * 4) * 3; for (i in 0 until 4) { val r = b[q].toInt() and 255; val gr = b[q + 1].toInt() and 255; val bl = b[q + 2].toInt() and 255; s += r * 299 + gr * 587 + bl * 114; if (maxOf(r, gr) >= 199 && r >= bl) n++; q += 3 } }; g[y * w + x] = (s / 16000).toByte(); wa[y * w + x] = (n * 255 / 16).toByte() }
             l += Klein(von + l.size * 100L, g, wa); fort((l.size * 100f / maxOf(1, bis - von)).coerceIn(0f, 1f)) } } } finally { p.destroyForcibly() }
+        if (hw != null && l.isEmpty() && !ab()) { Leser.weg(d); return bilder(d, von, bis, w, h, ab, fort) }
         return l
     }
     private fun lautheit(d: Ding, ab: () -> Boolean): FloatArray { val je = Takt.RATE / 10; val p = Ff.start("-i", d.datei.path, "-vn", "-sn", "-map", "0:a:0", "-ac", "1", "-ar", "${Takt.RATE}", "-f", "f32le", "-"); p.outputStream.close(); val o = ArrayList<Float>(); val b = ByteArray(je * 4)
