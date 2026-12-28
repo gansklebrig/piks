@@ -958,17 +958,20 @@ def main():
         n = int(re.search(r"Gesperrt in Stück (\d+)", next(x for x in z if "Gesperrt in" in x))[1]); tipp(f"Stück {n},"); time.sleep(1); braucht(", gesperrt"); weg("wahl"); return h
     @schritt("Medien: Warteschlange, drei Filme nacheinander")
     def _():
-        for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"reihe{i}", f, 40, -230 - i)
+        for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"reihe{i}", f, 100, -230 - i)
         adb("rm -f /sdcard/Movies/Piks/Film_*"); scan(); run("adb logcat -c")
-        def los(k):
-            neu_ = da("Bild 1,", 1) or da("Video 1,", 1)
-            if not neu_: zurueck()
-            videos_waehlen(2); time.sleep(1.5); tipp("Speichern", True); time.sleep(1); tipp("4K" if da("4K", 1) else "Full HD", True); time.sleep(1); erlauben(); foto(f"reihe_{k}")
-        los(1); time.sleep(1.5); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch", 1) if da("danach noch", 1) else None
+        def los(k):   # ohne Neustart, sonst wäre die Warteschlange weg
+            if k == 1: videos_waehlen(2)
+            else:
+                b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Video 2,"); braucht("2 ausgewählt"); tipp("Mehr", True); tipp("Film schneiden"); time.sleep(3)
+            tipp("Speichern", True); time.sleep(.8); tipp("Film speichern", True); time.sleep(.8)
+            if k == 1: erlauben()
+            foto(f"reihe_{k}")
+        los(1); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2)
         los(2); braucht("Wartet", 3); zurueck(); braucht("Der Film wartet noch"); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); foto("reihe_schild"); braucht("danach noch 1", 5)
         los(3); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch 2", 5)
         # der Dritte kommt wieder heraus; die beiden anderen werden ohne weiteres Zutun fertig
-        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 600); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
+        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 1200); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
         if len(adb("ls /sdcard/Movies/Piks/ | grep Film_").split()) != 2: raise RuntimeError("Der herausgenommene Film wurde trotzdem gerechnet")
         if l.count("Warteschlange:") != 1: raise RuntimeError("Reihenfolge stimmt nicht: " + str(l.count("Warteschlange:")))
         return f"{f}"
