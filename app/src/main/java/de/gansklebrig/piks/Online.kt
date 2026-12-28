@@ -58,7 +58,8 @@ object Online {
     private fun handy(): Map<String, Long> { val n = Lager.nachId; val r = HashMap<String, Long>()
         Lager.db.rawQuery("SELECT id, groesse, geaendert, hash FROM wolke", null).use { while (it.moveToNext()) { val m = n[it.getLong(0)] ?: continue; if (m.groesse == it.getLong(1) && m.geaendert == it.getLong(2)) r[it.getString(3) + "|" + m.groesse] = m.id } }; return r }
     /** Hintergrund-Thread */
-    fun zeigen(nur: Boolean): List<Medium> { if (!geladen) einlesen(); val a = alle; if (!nur || a.isEmpty()) return a; val h = handy(); return a.filter { it.online!!.hash + "|" + it.groesse !in h } }
+    fun zeigen(nur: Boolean): List<Medium> { if (!geladen) einlesen(); var a = alle; if (a.isEmpty()) return a; val h = handy(); val weg = Sicht.versteckt; if (weg.isNotEmpty()) { val aus = h.filterValues { it in weg }.keys; if (aus.isNotEmpty()) a = a.filter { it.online!!.hash + "|" + it.groesse !in aus } }   // was am Handy für sich bleibt, taucht auch hier nicht auf
+        if (!nur) return a; return a.filter { it.online!!.hash + "|" + it.groesse !in h } }
     /** dieselbe Datei auf dem Handy. Hintergrund-Thread */
     fun aufHandy(m: Medium): Medium? = handy()[m.online!!.hash + "|" + m.groesse]?.let { Lager.nachId[it] }
     fun vergessen(c: Context) { alle = emptyList(); geladen = true; val app = c.applicationContext; Lager.io.execute { runCatching { Lager.db.execSQL("DELETE FROM online") }; File(app.cacheDir, "online").deleteRecursively(); alle = emptyList(); Lager.neu() } }
@@ -128,7 +129,7 @@ object Online {
     }
     private fun starten(a: MainActivity, l: List<Medium>, danach: ((Medium) -> Unit)?) {
         a.notizRecht(); val app = a.applicationContext
-        val ok = Arbeit.start(a, "Aus OneDrive holen", Arbeit.DATEN) { melde, ab ->
+        val nr = Arbeit.anstellen(a, "Aus OneDrive holen", Arbeit.DATEN) { melde, ab ->
             val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var vorbei = 0L; val neu = ArrayList<Long>(); val hash = HashMap<Long, String>(); var schlecht = 0; var grund = ""
             for ((i, m) in l.withIndex()) {
                 if (ab()) break; val kopf = if (l.size == 1) m.name else "${i + 1} von ${l.size}: ${m.name}"; melde(kopf, vorbei.toFloat() / gesamt)
@@ -144,7 +145,7 @@ object Online {
             if (neu.isEmpty() && schlecht > 0) throw Arbeit.Grund(grund)
             (if (neu.size == 1) "Auf dem Handy, unverändert in voller Qualität" else if (neu.isEmpty()) "Abgebrochen" else "${zahl(neu.size)} Dateien aufs Handy geholt") + (if (schlecht > 0) ". ${if (schlecht == 1) "Eine ging" else "${zahl(schlecht)} gingen"} nicht: $grund" else if (neu.isNotEmpty() && ab()) ". Abgebrochen" else "")
         }
-        Meldung.zeigen(a, if (ok) "Wird aus OneDrive geholt …" else "Piks ist gerade noch mit etwas anderem beschäftigt. Bitte kurz warten.", if (ok) "Stopp" else null, if (ok) 60000 else 4000) { if (ok) Arbeit.abbrechen() }
+        val sofort = Arbeit.platz(nr) == 0; Meldung.zeigen(a, Arbeit.wort(nr, "Wird aus OneDrive geholt …"), "Stopp", if (sofort) 60000 else 6000) { Arbeit.abbrechen(nr) }
     }
     private fun ablegen(c: Context, f: File, m: Medium): Long {
         val cr = c.contentResolver; val basis = if (m.art == VIDEO) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI

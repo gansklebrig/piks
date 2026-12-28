@@ -42,7 +42,8 @@ object Sicht {
     /** Ohne Alben gerechnet, wenn der Bestand noch nicht geladen ist (Widget) */
     fun filtern(l: List<Medium>, o: Set<String>, inhalt: Map<Long, List<Long>> = emptyMap(), dazu: Set<Long> = emptySet()): List<Medium> { if (o.isEmpty()) return l
         val pfade = o.filter { it.startsWith("o:") }.map { it.substring(2) }; val ids = HashSet(dazu); o.forEach { if (it.startsWith("a:")) it.substring(2).toLongOrNull()?.let { a -> inhalt[a]?.let(ids::addAll) } }
-        val merk = HashMap<String, Boolean>(); return l.filter { m -> m.id !in ids && !merk.getOrPut(m.pfad) { pfade.any { m.pfad == it || m.pfad.startsWith("$it/") } } } }
+        val merk = HashMap<String, Boolean>(); fun weg(m: Medium) = m.id in ids || merk.getOrPut(m.pfad) { pfade.any { m.pfad == it || m.pfad.startsWith("$it/") } }
+        val or = Lager.original; return l.filter { m -> !weg(m) && or[m.id]?.let { Lager.nachId[it] }?.let(::weg) != true } }   // die bearbeitete Kopie bleibt bei ihrem Original
     private fun selbstLesen(c: Context): Set<Long> { val o = ohne(c); val l = Lager.alben.filter { it.regel != null && albumSchl(it.id) in o }; if (l.isEmpty()) return emptySet(); val s = HashSet<Long>(); for (a in l) runCatching { Lager.albumBilder(a).forEach { s += it.id } }; return s }
     fun neuRechnen(c: Context) = Lager.io.execute { val s = selbstLesen(c); if (s != vonSelbst) vonSelbst = s; Lager.neu() }
     private var haengt = false
@@ -57,7 +58,7 @@ object Sicht {
     /** Alle Ordner und Alben mit Schaltern */
     fun wahl(a: MainActivity) { val or = Ordner.baum(Lager.alle); val da = or.map { it.pfad }.toHashSet(); val b = Blatt(a).titel("Was in der Galerie erscheint", "Ausgeschaltetes ist nur noch in seinem Album oder Ordner zu finden: nicht in Galerie, Suche, Personen, Dingen, Videos oder Favoriten.")
         fun s(k: String, n: String, z: String) = b.dazu(a.schalter(n, z, !weg(a, k)) { setze(a, k, it) })
-        b.dazu(a.bereich("Ordner")); or.forEach { s(ordnerSchl(it.pfad), it.name, if (it.anzahl == 1) "1 Bild" else "${zahl(it.anzahl)} Bilder") }
+        b.dazu(a.bereich("Ordner")); or.sortedBy { !weg(a, ordnerSchl(it.pfad)) }.forEach { s(ordnerSchl(it.pfad), it.name, if (it.anzahl == 1) "1 Bild" else "${zahl(it.anzahl)} Bilder") }
         ohne(a).filter { it.startsWith("o:") && it.substring(2) !in da }.sorted().forEach { s(it, Ordner.schoen(it.substringAfterLast('/').removePrefix("o:")), it.substring(2)) }
-        if (Lager.alben.isNotEmpty()) { b.dazu(a.bereich("Alben")); Lager.alben.forEach { s(albumSchl(it.id), it.name, if (it.regel != null) "Füllt sich von selbst" else "") } }; b.zeigen() }
+        if (Lager.alben.isNotEmpty()) { b.dazu(a.bereich("Alben")); Lager.alben.sortedBy { !weg(a, albumSchl(it.id)) }.forEach { s(albumSchl(it.id), it.name, if (it.regel != null) "Füllt sich von selbst" else "") } }; b.zeigen() }
 }

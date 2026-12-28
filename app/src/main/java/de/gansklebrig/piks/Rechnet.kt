@@ -28,7 +28,7 @@ object Rechnet {
     private fun stupsen() { haupt.post { hoerer?.invoke() } }
     /** Was gerade zu zeigen ist: das zuletzt Begonnene, sonst die Hintergrundarbeit. Ganz Kurzes blitzt nicht auf. */
     fun jetzt(): Triple<String, Float, Boolean>? { val n = SystemClock.uptimeMillis(); synchronized(alle) { alle.lastOrNull { n - it.seit > 350 } }?.let { return Triple(it.text, it.anteil, false) }
-        val s = Arbeit.stand; return if (s != null && s.laeuft) Triple(s.titel, s.anteil, true) else null }
+        val s = Arbeit.stand; return if (s != null && s.laeuft) Triple(s.titel + Arbeit.wartende.size.let { if (it == 0) "" else ", danach noch $it" }, s.anteil, true) else null }
     /** Jemand wartet am Bildschirm darauf; Hintergrundarbeit zählt nicht */
     val wartet get() = synchronized(alle) { alle.isNotEmpty() }
     val etwas get() = synchronized(alle) { alle.isNotEmpty() } || Arbeit.laeuft
@@ -46,7 +46,7 @@ class RechenBalken(c: Context) : FrameLayout(c) {
             addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; addView(wort, lin(0, INHALT, 1f)); addView(zahl.apply { gravity = Gravity.END }, lin(INHALT).apply { marginStart = dp(10) }) }); addView(strich, lin(VOLL, dp(3)).apply { topMargin = dp(7) }) }
         addView(k, rahmen(dp(250), INHALT))
         // Nur Hintergrundarbeit nimmt Tipps an, sonst gehen sie an die Seite darunter
-        k.setOnClickListener { if (arbeit) Blatt(c).titel(wort.text.toString(), Arbeit.stand?.text ?: "").zeile(R.drawable.ic_haken, "Anzeige ausblenden", "Es läuft weiter, Piks sagt Bescheid") { weggetippt = Arbeit.stand?.titel; schlag() }.zeile(R.drawable.ic_zu, "Abbrechen", farbe = Stil.WARN) { Arbeit.abbrechen() }.zeigen() }
+        k.setOnClickListener { if (arbeit) Blatt(c).titel(wort.text.toString(), Arbeit.stand?.text ?: "").zeile(R.drawable.ic_haken, "Anzeige ausblenden", "Es läuft weiter, Piks sagt Bescheid") { weggetippt = wort.text.toString(); schlag() }.zeile(R.drawable.ic_zu, "Abbrechen", if (Arbeit.wartende.isEmpty()) "" else "Danach beginnt das Nächste", farbe = Stil.WARN) { Arbeit.abbrechen() }.also { b -> val w = Arbeit.wartende; if (w.isNotEmpty()) { b.dazu(c.bereich("Warteschlange")); w.forEachIndexed { i, x -> b.zeile(R.drawable.ic_film, "${i + 1}. ${x.name}", "Tippen nimmt es heraus") { Arbeit.abbrechen(x.nr); Meldung.zeigen(c.act, "„${x.name}“ ist aus der Warteschlange genommen.") } } } }.zeigen() }
         k.isClickable = false
     }
     private val takt = Runnable { schlag() }

@@ -47,7 +47,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Anfang und Ende:** Im Autoschnitt beginnt der Film sofort, mit einem ruhigen Einstieg oder mit einem Einstieg samt Titel. Am Ende blendet er aus, klingt ruhig aus oder endet hart auf dem Schlag.
 - **Länge und Schnitte:** Der Regler „Länge“ sagt ungefähr, wie lang der Film wird. Schnittzahl, Zeitlupe, Drop und Vorlage stehen unter „Feiner einstellen“. Alle Schnitte bleiben auf dem Beat.
 - **Look für den ganzen Film** (Reiter „Effekte“): eigene Looks und alle Filter. Ab Android 13 siehst du die Farben gleich in der Vorschau.
-- **Profile** (Reiter „Schnitt“, unter „Ganzer Film“): Merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Autoschnitt, Übergänge, Farben, Lautstärke und die Größe beim Speichern. Aufnahmen, Musik und Schnitte gehören nicht dazu. Einmal speichern, danach mit zwei Tipps laden. „Immer nehmen“ lässt jeden neuen Film gleich damit beginnen. Unter „Profile verwalten“ kannst du umbenennen, löschen und die Voreinstellung ändern. Ist der PC verbunden, stehen dieselben Profile auch dort.
+- **Profile** (Reiter „Schnitt“, unter „Ganzer Film“): Merkt sich alle Einstellungen, mit denen du Filme rechnest: Format, Takt, Autoschnitt, Übergänge und Effekte (auch je Stück), Farben, Lautstärken und die Größe beim Speichern. Aufnahmen und Lied gehören nicht dazu. Hast du Übergänge oder Effekte selbst gewählt, gelten sie auch nach dem Autoschnitt. Einmal speichern, danach mit zwei Tipps laden. „Immer nehmen“ lässt jeden neuen Film gleich damit beginnen. Unter „Profile verwalten“ kannst du umbenennen, löschen und die Voreinstellung ändern. Ist der PC verbunden, stehen dieselben Profile auch dort.
 - **Vorlagen** (Reiter „Effekte“, ganz unten): Merkt sich Rhythmus, Tempo, Übergänge, Effekte und Look eines Films. Du kannst sie auf andere Filme anwenden oder im Autoschnitt auswählen.
 - **Tempo-Rampe:** Stück antippen, „Tempo“, dann „Schnell, langsam, schnell“, „In die Zeitlupe hinein“ oder „Aus der Zeitlupe heraus“. Im Takt liegt der Wechsel auf einem Schlag. Am schönsten mit Videos in 60 oder mehr Bildern pro Sekunde.
 - **Entwürfe:** Angefangene Filme merkt sich Piks von selbst. Weiter geht es auf der Seite „Alben“ unter „Angefangene Filme“, auch nach dem Speichern.
@@ -169,15 +169,21 @@ Danach geht es von selbst, sobald Piks auf beiden Geräten offen ist.
 - Heißt dieselbe Person auf beiden Geräten verschieden, fragt Piks am PC nach.
 - Alles bleibt im WLAN und ist verschlüsselt, der Tresor bleibt außen vor. Geschickte Bilder behalten ihren Aufnahmeort.
 
+## Mehrere Filme nacheinander
+
+Speicherst du einen Film, während noch einer gerechnet wird, stellt er sich hinten an und wird von selbst gerechnet. Das Gleiche gilt für Videocollagen, Musik unterlegen, Guter Ton und das Hochladen. Oben steht „danach noch 2“: Antippen zeigt die Warteschlange, Tippen auf einen Eintrag nimmt ihn heraus. Beendest du Piks ganz, ist die Schlange weg; deine Filme bleiben aber als Entwurf erhalten.
+
 ## Tresor
 
 Unter „Alben“. Bilder und Videos hineinlegen: im Bild „Mehr“, „In den Tresor legen“, oder mehrere auswählen.
 
+- **Ordner im Tresor:** Unter „Alben“ einen Ordner oder ein Album gedrückt halten, dann „Ganzen Ordner in den Tresor legen“. Unterordner kommen mit. Zurück geht es genauso: im Tresor den Ordner gedrückt halten, „Ganzen Ordner herausholen“, dann steht er wieder an seinem alten Platz. Eigene Ordner: im Tresor Menü, „Neuer Ordner“, oder Bilder auswählen und auf „Ordner“ tippen. Bei sehr vielen Bildern fragt Android mehrmals, je 800 Bilder einmal.
 - **Eigenes Passwort:** Beim ersten Mal legst du es fest. Alles im Tresor wird damit verschlüsselt, auch Name und Datum. Auf Wunsch öffnet er sich auch mit Fingerabdruck.
 - **Schreib dir das Passwort auf.** Ohne das Passwort kann niemand die Bilder wiederherstellen.
 - **Dateimanager und andere Apps** sehen den Tresor nicht. Verlässt du Piks, geht er von selbst zu.
 - **OneDrive** (im Tresor unter „Menü“): „Nie hochladen“ ist die Voreinstellung. Mit „In einen eigenen Ordner sichern“ kommt alles verschlüsselt in den Ordner „Tresor“ bei Piks. Auf der OneDrive-Seite sind die Bilder nicht zu sehen, öffnen kann sie nur Piks mit deinem Passwort.
 - **Neues Handy:** Piks installieren, mit OneDrive verbinden, „Hochladen erlauben“, dann im Tresor „Früheren Tresor zurückholen“.
+- **Online-Freigabe:** Was du aus dem Tresor herausholst, lädt Piks nie nach OneDrive hoch. Für jedes Bild umstellbar: im Bild oder nach dem Auswählen „Mehr“, dann „Online-Freigabe einschalten“ oder „ausschalten“. Auch Ordner und Alben, die nicht in der Galerie erscheinen, sind von selbst gesperrt. Das gilt nur für Piks: Sichert die OneDrive-App deine Kamera-Ordner selbst, lädt sie auch Herausgeholtes hoch.
 - **Kopien, die schon vorher in OneDrive lagen,** bleiben dort offen. Piks sagt dir nach dem Hineinlegen, wo sie liegen; löschen musst du sie dort selbst.
 - **Ohne Sicherung** sind die Bilder weg, wenn du Piks löschst oder das Handy verlierst.
 

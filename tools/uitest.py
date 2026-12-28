@@ -765,7 +765,7 @@ def main():
         if not any(a <= z(t1) * 1000 <= b and c == .5 and e for a, b, c, d, e in st): raise RuntimeError("Moment mit Zeitlupe liegt nicht auf dem Drop: " + h)
         if not any(a <= z(t2) * 1000 <= b for a, b, *_ in st) or not any(a <= z(t3) * 1000 <= b and d == 1 for a, b, c, d, e in st): raise RuntimeError("Momente fehlen: " + h)
         if not re.search(rf"Moment in Stück {n}: ", l): raise RuntimeError("der letzte Moment beendet den Film nicht: " + h)
-        soll = int(re.search(r"etwa (\d+)", next(x for x in w if x.startswith("Schnitte"))).group(1))
+        soll = int(re.search(r"etwa (\d+)", next(x for x in w if x.startswith("Schnitte") and "etwa" in x)).group(1))
         if abs(n - 1 - soll) > 2: raise RuntimeError("Schnittzahl weit daneben: " + h)
         tipp("Format", True); tipp("Hoch 4:5", True); time.sleep(.7); foto("mom_format"); tipp("Speichern", True); time.sleep(1); tipp("HD", True); foto("mom_speichern"); zurueck(); film_holen("/tmp/mom.mp4"); p = run("ffprobe -v error -select_streams v -show_entries stream=width,height,codec_name:format=duration -of csv=p=0 /tmp/mom.mp4").split(); wf, o, zz = schnitte("/tmp/mom.mp4")
         if min(abs(x - o[0]) for x in wf) > .014: raise RuntimeError(f"Drop sitzt nicht: {wf[:9]}, {o[0]}")
@@ -956,6 +956,22 @@ def main():
         weg("wahl"); [farbvideo(f"wahl{i}", f, 9, -340 - i) for i, f in enumerate(("0xA01818", "0x187818", "0x909090"))]; lied("/tmp/Sperrlied.mp3", 124, .37, 60, 48); adb("rm -f /sdcard/Music/*"); run("adb push /tmp/Sperrlied.mp3 /sdcard/Music/Sperrlied.mp3"); scan(); videos_waehlen(3, "Autoschnitt"); erlauben(); time.sleep(1); lied_an("Sperrlied"); braucht("Beginnt sofort", 60); tipp("Los", True); braucht("Andere Version", 240); time.sleep(13); adb("logcat -c"); tipp("Stück 3,"); time.sleep(1.2); tipp("Sperren", True); time.sleep(5); vorher = [k[0] or k[1] for k in knoten() if "Stück 3 von" in (k[0] or k[1])]; runter("Autoschnitt"); tipp("Autoschnitt", True); braucht("Beginnt sofort", 60); foto("neu_auto"); tipp("Los", True); time.sleep(3); braucht("Andere Version", 240); time.sleep(1); z = [x for x in adb("logcat -d -s piks").splitlines() if "Gesperrt in Stück" in x or "Autoschnitt " in x]; foto("neu_auto_gesperrt"); h = f"{vorher} → {[x.split('piks')[-1] for x in z]}"
         if not any("Gesperrt in Stück" in x for x in z): raise RuntimeError("gesperrtes Stück verloren: " + h)
         n = int(re.search(r"Gesperrt in Stück (\d+)", next(x for x in z if "Gesperrt in" in x))[1]); tipp(f"Stück {n},"); time.sleep(1); braucht(", gesperrt"); weg("wahl"); return h
+    @schritt("Medien: Warteschlange, drei Filme nacheinander")
+    def _():
+        for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"reihe{i}", f, 40, -230 - i)
+        adb("rm -f /sdcard/Movies/Piks/Film_*"); scan(); run("adb logcat -c")
+        def los(k):
+            neu_ = da("Bild 1,", 1) or da("Video 1,", 1)
+            if not neu_: zurueck()
+            videos_waehlen(2); time.sleep(1.5); tipp("Speichern", True); time.sleep(1); tipp("4K" if da("4K", 1) else "Full HD", True); time.sleep(1); erlauben(); foto(f"reihe_{k}")
+        los(1); time.sleep(1.5); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch", 1) if da("danach noch", 1) else None
+        los(2); braucht("Wartet", 3); zurueck(); braucht("Der Film wartet noch"); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); foto("reihe_schild"); braucht("danach noch 1", 5)
+        los(3); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch 2", 5)
+        # der Dritte kommt wieder heraus; die beiden anderen werden ohne weiteres Zutun fertig
+        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 600); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
+        if len(adb("ls /sdcard/Movies/Piks/ | grep Film_").split()) != 2: raise RuntimeError("Der herausgenommene Film wurde trotzdem gerechnet")
+        if l.count("Warteschlange:") != 1: raise RuntimeError("Reihenfolge stimmt nicht: " + str(l.count("Warteschlange:")))
+        return f"{f}"
     @schritt("Mixer: ein Stück stumm, das andere doppelt so laut")
     def _():
         weg("ton"); adb("rm -f /sdcard/DCIM/Camera/laut*")
@@ -1009,7 +1025,7 @@ def main():
                 time.sleep(2); b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1)
                 if da("Titelbild wählen", 2): return
             raise RuntimeError("Gedrückt halten öffnet nichts: " + s)
-        adb("mkdir -p /sdcard/Pictures/Halte"); run(f"for n in 1 2; do convert {HIER}/testbilder/$([ $n = 1 ] && echo see || echo berge).jpg -resize 900x /tmp/halte$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2012:03:0'$n' 12:00:00' /tmp/halte$n.jpg; adb push /tmp/halte$n.jpg /sdcard/Pictures/Halte/halte$n.jpg; done"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Halte"); halte("Ordner Halte"); foto("halten_ordner"); tipp("Umbenennen", True); time.sleep(1); adb("input text Gipfel"); tipp("Umbenennen", True); time.sleep(1.5); erlauben(); time.sleep(3); l = adb("ls /sdcard/Pictures/Gipfel").split()
+        adb("mkdir -p /sdcard/Pictures/Halte"); run(f"for n in 1 2; do convert {HIER}/testbilder/$([ $n = 1 ] && echo see || echo berge).jpg -resize 900x /tmp/halte$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2012:03:0'$n' 12:00:00' /tmp/halte$n.jpg; adb push /tmp/halte$n.jpg /sdcard/Pictures/Halte/halte$n.jpg; done"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Halte"); halte("Ordner Halte"); foto("halten_ordner"); tipp("Umbenennen", True); time.sleep(1); adb("input text Gipfel"); tipp("Umbenennen", True); time.sleep(1.5); erlauben(); time.sleep(3); tipp("So lassen", True, 1, muss=False); l = adb("ls /sdcard/Pictures/Gipfel").split()
         if sorted(l) != ["halte1.jpg", "halte2.jpg"]: raise RuntimeError(f"Ordner nicht umbenannt: {l}")
         braucht("Ordner Gipfel"); halte("Ordner Gipfel"); tipp("Titelbild wählen"); time.sleep(1.5); tipp("Bild 2,"); time.sleep(2); foto("titelbild"); halte("Ordner Gipfel"); braucht("wieder automatisch"); zurueck()
         tipp("Personen & Dinge", True); time.sleep(2.5); runter("See,"); halte("See,"); foto("halten_ding"); tipp("Als Album behalten"); time.sleep(1); adb("input text Seen"); tipp("Anlegen", True); time.sleep(2); tipp("Alben", True); time.sleep(2); wisch(.5, .3, .5, .85, 300); wisch(.5, .3, .5, .85, 300); runter("Seen,"); halte("Seen,"); foto("halten_album"); tipp("Umbenennen", True); time.sleep(1); adb("input text Wasser"); tipp("Umbenennen", True); time.sleep(2); wisch(.5, .3, .5, .85, 300); runter("Wasser,"); return "Ordner, Titelbild, Ding, Album"
@@ -1034,10 +1050,16 @@ def main():
             if marke not in erstes(): break
             time.sleep(20)
         adb("mkdir -p /sdcard/Pictures/Ausblick"); run(f"for n in 1 2 3; do convert {HIER}/testbilder/see.jpg -resize $((700+n*40))x /tmp/aus$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal={jetzt}:0'$n /tmp/aus$n.jpg; adb push /tmp/aus$n.jpg /sdcard/Pictures/Ausblick/aus$n.jpg; done"); scan()
+        def videos():
+            neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Videos"); k = finde("Videos", True); tippen(k[2]); time.sleep(2); foto("sicht_videos"); return {re.sub(r"^Video \d+, ", "", x[1]) for x in knoten() if x[1].startswith("Video ")}
+        run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30:duration=3 -c:v libx264 -pix_fmt yuv420p -metadata creation_time={vor(2)} /tmp/ausfilm.mp4; adb push /tmp/ausfilm.mp4 /sdcard/Pictures/Ausblick/ausfilm.mp4"); scan()
         try:
-            soll(True, "vorher"); foto("sicht_vorher")
+            soll(True, "vorher"); foto("sicht_vorher"); filme = videos(); neu()
             tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); halte("Ordner Ausblick", "Titelbild wählen"); foto("sicht_halten"); run("adb logcat -c"); tipp("Nicht in der Galerie zeigen"); gemeldet("„Ausblick“ bleibt jetzt für sich"); time.sleep(1); braucht("Ordner Ausblick"); foto("sicht_ordner")
             soll(False, "Ordner herausgenommen"); foto("sicht_galerie")
+            danach = videos()
+            if not filme - danach: raise RuntimeError(f"Der Film aus dem Ordner steht noch unter „Videos“: {filme} / {danach}")
+            adb("rm /sdcard/Pictures/Ausblick/ausfilm.mp4"); scan(); neu()
             tipp("Alben", True); time.sleep(2); runter("Ordner Ausblick"); tipp("Ordner Ausblick"); time.sleep(1.5); braucht("Bild 3,"); zurueck()   # nicht versteckt
             def suche():
                 neu(); tipp("Suchen", True); time.sleep(1); adb("input text ausblick"); time.sleep(2.5); return [k[1] for k in knoten() if marke in k[1]]
@@ -1072,6 +1094,20 @@ def main():
         videos_waehlen(2); runter("Profil „Feuer“"); braucht("Geladen"); j = json_profil(); tipp("Speichern", True); time.sleep(1.5); foto("profil_speichern"); braucht("Bildpunkte"); braucht("2560 × 1080"); zurueck(); time.sleep(.6)
         runter("Profil „Feuer“"); tipp("Profil „Feuer“"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); braucht("Gilt für jeden neuen Film"); foto("profile_verwalten"); tipp("Feuer"); time.sleep(1); foto("profil_eins"); run("adb logcat -c"); tipp("Profil löschen"); gemeldet("Profil gelöscht"); time.sleep(3); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1)
         videos_waehlen(2); runter("Profil"); braucht("Einstellungen speichern oder laden"); tipp("Schließen", True); time.sleep(1); return f"{wort}; {j}"
+    @schritt("Autoschnitt: Profil nimmt Übergang, Effekt, Format und Takt mit")
+    def _():
+        import json
+        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"folge{i}", f, 9, -160 - i)
+        lied("/tmp/Folgelied.mp3", 124, .37, 60, 48); run("adb push /tmp/Folgelied.mp3 /sdcard/Music/Folgelied.mp3"); scan(); videos_waehlen(3); tipp("Effekte", True); time.sleep(1); tipp("Zoom", True); time.sleep(.6); tipp("Format", True); time.sleep(.8); chip("Hoch 9:16", "Quer 16:9", "Quadrat"); time.sleep(.6); tipp("Schnitt", True); time.sleep(.6)
+        profil_speichern("Folge"); time.sleep(3); tipp("Schließen", True); time.sleep(1); tipp("Als Entwurf behalten", muss=False); time.sleep(1.5)
+        videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); tipp("Folge", True); braucht("ist geladen", 8); time.sleep(2); tipp("Effekte", True); time.sleep(1); foto("profil_folge"); tipp("Schließen", True); time.sleep(1); tipp("Als Entwurf behalten", muss=False); time.sleep(2)
+        adb(f"am force-stop {PKG}"); run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30); q = f"/data/data/{PKG}/databases/galerie.db"; t = subprocess.run(["adb", "shell", f'sqlite3 {q} "select plan from film order by id desc limit 1"'], capture_output=True, text=True, timeout=60).stdout; pr = subprocess.run(["adb", "shell", f"cat /data/data/{PKG}/shared_prefs/einstellungen.xml"], capture_output=True, text=True, timeout=60).stdout; run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
+        if "&quot;folge&quot;" not in pr or "&quot;hand&quot;:true" not in pr: raise RuntimeError("Übergänge fehlen im Profil")
+        p = json.loads(t); s = json.dumps(p)
+        if p.get("ha") is not True: raise RuntimeError("Übergänge kamen nicht mit: " + s[:600])
+        u = [c["u"] if c["u"] >= 0 else p["ue"] for c in p["c"]]
+        if u[1:] != [2] or p["fo"] != 1: raise RuntimeError(f"falscher Übergang oder falsches Format: {u}, {p['fo']}")
+        neu(); videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); tipp("Folge"); time.sleep(1); tipp("Profil löschen"); time.sleep(2); tipp("Schließen", True); time.sleep(1); return s[:500]
     @schritt("PC: koppeln, abgleichen, hin und her senden")
     def _():
         """Gegen das echte PC-Programm (Zweig pc), verbunden über „adb forward“ statt WLAN"""
@@ -1136,11 +1172,14 @@ def main():
             p.kill(); log.close(); run(f"cat {O}/daten/*.log {O}/daten/protokoll* >> {OUT}/pc.txt"); run("adb forward --remove tcp:47817"); adb("rm -f /sdcard/Movies/Piks/vom-pc.mp4 /sdcard/DCIM/Camera/vom-handy.jpg"); scan()
     @schritt("OneDrive: Anzeige mit erfundenem Stand (nur im Testbau)")
     def _():
-        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); tipp("Menü", True); time.sleep(1); foto("menue"); tipp("in OneDrive gesichert"); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
+        adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez wolke_probe true"); time.sleep(5); foto("A_wolke_raster"); braucht("nicht in OneDrive"); b = next(k for k in knoten() if k[1].endswith("nicht in OneDrive"))[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Mehr", True); runter("Online-Freigabe ausschalten"); foto("freigabe_aus"); tipp("Online-Freigabe ausschalten"); time.sleep(8); tipp("Menü", True); time.sleep(1); foto("menue"); tipp("in OneDrive gesichert"); time.sleep(1.5); foto("A_wolke"); braucht("in OneDrive gesichert"); k = finde("Noch nicht gesichert")
         tipp("Noch nicht gesichert", True); time.sleep(1.5); foto("wolke_offen"); braucht("Bild "); zurueck(); tipp("In OneDrive gesichert", True); time.sleep(1.5); foto("wolke_sicher"); braucht("Bild "); zurueck(); tipp("Im Raster markieren"); zurueck(); time.sleep(1); foto("wolke_ohne_marke")
         if da("nicht in OneDrive", 1): raise RuntimeError("Marke lässt sich nicht abschalten")
         tipp("Menü", True); time.sleep(1); tipp("in OneDrive gesichert"); time.sleep(1); tipp("Im Raster markieren"); zurueck(); tipp("Alben", True); time.sleep(2); runter("Fast gleiche und unscharfe"); tipp("Fast gleiche und unscharfe"); time.sleep(4); foto("aufraeumen_wolke"); braucht("Schon in OneDrive")
-        tipp("Schon in OneDrive"); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); time.sleep(1.5); braucht("Ziel in OneDrive"); foto("hochladen_frage"); tipp("Alles Fehlende"); braucht("Es fehlt nichts", 120); foto("hochgeladen"); braucht("Alles ist in OneDrive")
+        tipp("Schon in OneDrive"); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); time.sleep(1.5); braucht("Ziel in OneDrive"); foto("hochladen_frage"); tipp("Alles Fehlende"); braucht("Es fehlt nichts", 120); foto("hochgeladen"); braucht("Ohne Online-Freigabe")   # das gesperrte Bild blieb hier
+        tipp("Ohne Online-Freigabe", True); time.sleep(1.5); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
+        if da("Bild 2,", 1): raise RuntimeError("mehr gesperrt als gewählt")
+        adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Mehr", True); runter("Online-Freigabe einschalten"); foto("freigabe_ein"); tipp("Online-Freigabe einschalten"); time.sleep(1.5); zurueck(); time.sleep(1); runter("Fehlendes hochladen"); tipp("Fehlendes hochladen"); braucht("Alles Fehlende"); zurueck()
         runter("Von OneDrive abmelden"); tipp("Von OneDrive abmelden"); time.sleep(1); foto("wolke_abgemeldet"); braucht("Mit OneDrive verbinden"); neu()
         if da("nicht in OneDrive", 1): raise RuntimeError("Probe-Stand überlebt den Neustart")
     offen = []
@@ -1230,8 +1269,52 @@ def main():
         if len(k) != 3 or "alt.jpg" in l: raise RuntimeError(f"Alte Tresordatei nicht verschlüsselt: {l}")
         los(); oeffnen(); time.sleep(3); tipp("Bild 2,"); time.sleep(1.5); mitte(); tipp("Herausholen", True); time.sleep(5); run("rm -f /tmp/zurueck.jpg; adb pull /sdcard/DCIM/Camera/geheim.jpg /tmp/zurueck.jpg")
         if not os.path.exists("/tmp/zurueck.jpg") or open("/tmp/zurueck.jpg", "rb").read() != open("/tmp/geheim.jpg", "rb").read(): raise RuntimeError("Herausgeholtes Bild ist nicht Byte für Byte gleich")
+        time.sleep(1); foto("freigabe_tresor"); los(); tipp("OneDrive", True); time.sleep(8); tipp("Menü", True); tipp("Stand, Hochladen und Konto"); time.sleep(1.5); foto("freigabe_stand"); braucht("Ohne Online-Freigabe")
         if d.fehler: raise RuntimeError("OneDrive-Dienst beanstandet: " + "; ".join(sorted(set(d.fehler)))[:400])
         adb(f"am force-stop {PKG}"); adb("rm -f /sdcard/DCIM/Camera/geheim*"); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d); return f"verschlüsselt: {len(k)} Dateien, in OneDrive {[x for x, _ in oben]}"
+    @schritt("Ordner im Tresor: ganzer Ordner hinein, ordnen, sichern, heraus")
+    def _():
+        D = f"/data/data/{PKG}/files/tresor"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=60).stdout.strip()
+        def als_root(f):
+            run("adb root", 20); time.sleep(3); run("adb wait-for-device", 30)
+            try: return f()
+            finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30); run("adb reverse tcp:8099 tcp:8099")
+        def los(): adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --es wolke_dienst http://127.0.0.1:8099 --ez wolke_schreiben true --ez tresor_bild true"); time.sleep(4)
+        def oeffnen(): tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); braucht("Tresor öffnen"); time.sleep(.6); adb("input text Feuer1234"); time.sleep(.6); tipp("Öffnen", True); time.sleep(3)
+        def halte(s): b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1.2)
+        P = "/sdcard/Pictures/Lagerfeuer"; adb(f"am force-stop {PKG}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); adb(f"mkdir -p {P}/Nacht")
+        for i, z in enumerate(("eins.jpg", "zwei.jpg", "Nacht/drei.jpg")): run(f"convert {HIER}/testbilder/see.jpg -resize {620 + i * 30}x /tmp/lf{i}.jpg; adb push /tmp/lf{i}.jpg {P}/{z}")
+        scan(); d = dienst_an(); d.hoch = True; los()
+        try:
+            tipp("Alben", True); time.sleep(2); runter("Ordner Lagerfeuer"); halte("Ordner Lagerfeuer"); foto("tf_halten"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1); tipp("Verstanden", True, 2, muss=False); braucht("mindestens 6 Zeichen")
+            for w in ("mindestens 6 Zeichen", "Noch einmal"): tipp(w); adb("input text Feuer1234"); time.sleep(.6)
+            tipp("Tresor anlegen", True); time.sleep(4); erlauben(); time.sleep(4)
+            if adb(f"find {P} -type f").strip(): raise RuntimeError("Originale liegen noch da: " + adb(f"find {P} -type f"))
+            los(); oeffnen(); foto("tf_tresor"); braucht("Lagerfeuer, 3")
+            if da("Bild 1,", 1): raise RuntimeError("Bilder aus dem Ordner liegen auch lose im Tresor")
+            tipp("Lagerfeuer, 3"); time.sleep(1.5); foto("tf_ordner"); braucht("Nacht, 1"); braucht("Bild 2,")
+            if da("Bild 3,", 1): raise RuntimeError("Unterordner ist nicht getrennt")
+            # ein Bild in einen neuen Ordner, danach steht man noch im selben Ordner und der Tresor ist offen
+            halte("Bild 1,"); foto("tf_auswahl"); tipp("Ordner", True); foto("tf_wohin"); tipp("Neuer Ordner"); time.sleep(1); adb("input text Eigenes"); tipp("Anlegen", True); time.sleep(2.5); foto("tf_verschoben"); braucht("Nacht, 1"); braucht("Bild 1,")
+            if da("Bild 2,", 1): raise RuntimeError("Verschobenes Bild steht noch da")
+            zurueck(); time.sleep(1.2); braucht("Eigenes, 1"); braucht("Lagerfeuer, 2"); foto("tf_zwei"); halte("Eigenes, 1"); foto("tf_menue"); tipp("Umbenennen"); time.sleep(1); adb("input keyevent KEYCODE_MOVE_END"); adb("input text Neu"); tipp("Umbenennen", True); time.sleep(2); braucht("EigenesNeu, 1")
+            # Sicherung samt Ordnern, dann alles weg wie auf einem neuen Handy
+            tipp("Menü", True); tipp("Sicherung in OneDrive"); time.sleep(.8); tipp("In einen eigenen Ordner sichern"); braucht("verschlüsselt in OneDrive gesichert", 60); oben = [(x["name"], open(p, "rb").read()) for x, p in d.dinge if "/Piks/Tresor/" in x["parentReference"]["path"]]
+            if sum(n.startswith("ordnung-") for n, _ in oben) != 1 or any(b"Lagerfeuer" in b or b"Eigenes" in b or b"piks-ordnung" in b for _, b in oben): raise RuntimeError(f"Ordnung nicht oder offen gesichert: {[n for n, _ in oben]}")
+            adb(f"am force-stop {PKG}"); offen = als_root(lambda: (geraet(f"grep -rlE 'Lagerfeuer|EigenesNeu' {D}"), geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml"))[0])
+            if offen: raise RuntimeError("Ordnername steht offen auf dem Handy: " + offen)
+            los(); tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); time.sleep(1)
+            if not da("Früheren Tresor", 2): tipp("Tresor", True)
+            tipp("Früheren Tresor zurückholen"); braucht("Passwort dieser Sicherung", 30); time.sleep(.6); adb("input text Feuer1234"); tipp("Zurückholen", True); braucht("3 Dateien sind zurück im Tresor", 60); time.sleep(3); foto("tf_zurueck"); braucht("Lagerfeuer, 2"); braucht("EigenesNeu, 1")
+            # auflösen: das Bild liegt danach lose im Tresor; dann der ganze Ordner wieder an seinen Platz
+            halte("EigenesNeu, 1"); tipp("Ordner auflösen"); time.sleep(2); braucht("Bild 1,"); halte("Lagerfeuer, 2"); tipp("Ganzen Ordner herausholen"); time.sleep(5); foto("tf_heraus"); da_ = sorted(adb(f"find {P} -type f").split())
+            if len(da_) != 2 or not any("/Nacht/" in x for x in da_): raise RuntimeError(f"Ordner nicht am alten Platz: {da_}")
+            if any(k[1].startswith("Lagerfeuer, ") for k in knoten()): raise RuntimeError("Leerer Ordner bleibt im Tresor stehen")
+            run(f"adb pull {P}/Nacht/drei.jpg /tmp/lfz.jpg")
+            if open("/tmp/lfz.jpg", "rb").read() != open("/tmp/lf2.jpg", "rb").read(): raise RuntimeError("nicht Byte für Byte gleich")
+            los(); tipp("Alben", True); time.sleep(2); runter("Ordner Lagerfeuer"); braucht("Ordner Lagerfeuer"); return f"{[n for n, _ in oben]}, zurück: {da_}"
+        finally:
+            adb(f"am force-stop {PKG}"); adb(f"rm -r {P}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); scan(); los(); tipp("OneDrive", True); time.sleep(1); dienst_aus(d)
     @schritt("OneDrive-Reiter: Video, Bearbeiten, mehrere holen, ohne Netz")
     def _():
         d = dienst_an(); mit_dienst(); braucht("Bild 2,", 90); time.sleep(2); n0 = len(adb("ls /sdcard/Pictures/OneDrive/").split())
