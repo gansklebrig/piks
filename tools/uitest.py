@@ -541,8 +541,7 @@ def main():
         if not laut or float(laut.group(1)) < -45: raise RuntimeError("Film ist stumm: " + h)
         if abs(a) < .3 or abs(b) < .3 or a * b < 0: raise RuntimeError("Hochkant-Video falsch gedreht: " + h)
         return h
-    @schritt("Film auf die Länge der Musik: von selbst, Rückgängig, Wiederholen")
-    def _():
+    def strecken():
         adb("rm -f /sdcard/DCIM/Camera/str*.mp4"); [farbvideo(f"str{i}", f, 4, -300 - i) for i, f in enumerate(("0xA01818", "0x187818"))]
         lied("/tmp/Strecklied.mp3", 120, .4, 21); run("adb push /tmp/Strecklied.mp3 /sdcard/Music/Strecklied.mp3"); scan(); videos_waehlen(2); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2.5); lied_an("Strecklied"); time.sleep(2); braucht("Musik beginnt bei")
         def an(art=""):
@@ -552,9 +551,13 @@ def main():
         a = an(); foto("strecken_danach"); tipp("Rückgängig"); time.sleep(1.5); braucht("Stück 1 von 2"); time.sleep(6); tipp("Musik", True); time.sleep(.8); b = an("Wiederholen")
         if "von 2" in b: raise RuntimeError("Wiederholen hat nichts angehängt: " + b)
         tipp("Speichern", True); time.sleep(1); tipp("Full HD", True); run("adb logcat -c"); tipp("Film speichern", True); time.sleep(1.5); erlauben(); gemeldet("Film gespeichert", 400); f = adb("ls -t /sdcard/Movies/Piks/Film_*.mp4").split(); run(f"adb pull '{f[0]}' /tmp/streck.mp4", 120)
-        d = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/streck.mp4") or 0); adb("rm -f /sdcard/DCIM/Camera/str*.mp4 /sdcard/Music/Strecklied.mp3"); scan()
+        d = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/streck.mp4") or 0)
         if not 20.7 < d < 21.4: raise RuntimeError(f"Länge falsch: {d}")
         return f"{a} / {b} / {d:.2f} s"
+    @schritt("Film auf die Länge der Musik: von selbst, Rückgängig, Wiederholen")
+    def _():
+        try: return strecken()
+        finally: adb("rm -f /sdcard/DCIM/Camera/str*.mp4 /sdcard/Music/Strecklied.mp3"); scan()
     @schritt("Film im Takt: Schnitte auf dem Schlag, ein Takt ausgesetzt")
     def _():
         for i, f in enumerate(("0xD02020", "0x20A020", "0xD0D0D0")): farbvideo(f"takt{i}", f, 8, -20 - i)
