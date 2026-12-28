@@ -395,6 +395,7 @@ class Raster(c: Context, private val merke: String) : View(c) {
         override fun createAccessibilityNodeInfo(id: Int): AccessibilityNodeInfo? {
             if (id == HOST_VIEW_ID) {
                 val n = AccessibilityNodeInfo.obtain(this@Raster); onInitializeAccessibilityNodeInfo(n)
+                if (liste.isEmpty()) n.contentDescription = leerText.replace('\n', ' ')   // gezeichnet, also muss es TalkBack eigens gesagt werden
                 n.isScrollable = max() > 0; if (pos > 0) n.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD); if (pos < max()) n.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
                 if (liste.isNotEmpty() && ys.size == liste.size) { var i = erstes(); while (i < liste.size && ys[i] - pos < height) { n.addChild(this@Raster, i); i++ } }
                 return n

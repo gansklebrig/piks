@@ -212,6 +212,12 @@ def schnitte(f):
         else: still += 1
     return w, o, z
 def farbvideo(name, farbe, sek, minuten): run(f"ffmpeg -y -loglevel error -f lavfi -i color={farbe}:size=640x360:rate=30:duration={sek} -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time={vor(minuten)} /tmp/{name}.mp4; adb push /tmp/{name}.mp4 /sdcard/DCIM/Camera/{name}.mp4", 60)
+def wlan():
+    """Der Emulator verliert manchmal sein WLAN; dann wartet Piks beim Hochladen zu Recht darauf"""
+    for _ in range(12):
+        if "NOT_METERED" in run("adb shell dumpsys connectivity | grep -m3 'WIFI.*VALIDATED\\|WIFI.*NOT_METERED'"): return True
+        adb("svc wifi enable"); adb("cmd wifi connect-network AndroidWifi open"); time.sleep(5)
+    print("kein WLAN im Emulator", flush=True); return False
 def videos_waehlen(n, was="Film schneiden"):
     neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Videos", True); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); braucht("1 ausgewählt")
     for i in range(2, n + 1): tipp(f"Video {i},")
@@ -1337,7 +1343,7 @@ def main():
         if da("Herausholen", 1): zurueck(); time.sleep(1)
         # Ab Werk wird nichts hochgeladen; eingeschaltet nur Verschlüsseltes
         if d.offen: raise RuntimeError("Tresor wurde ungefragt hochgeladen")
-        tipp("Menü", True); braucht("wird nie hochgeladen"); tipp("Sicherung in OneDrive"); time.sleep(.8); tipp("In einen eigenen Ordner sichern"); braucht("verschlüsselt in OneDrive gesichert", 60); oben = [(x["name"], open(p, "rb").read()) for x, p in d.dinge if "/Piks/Tresor/" in x["parentReference"]["path"]]
+        tipp("Menü", True); braucht("wird nie hochgeladen"); wlan(); tipp("Sicherung in OneDrive"); time.sleep(.8); tipp("In einen eigenen Ordner sichern"); braucht("verschlüsselt in OneDrive gesichert", 90); oben = [(x["name"], open(p, "rb").read()) for x, p in d.dinge if "/Piks/Tresor/" in x["parentReference"]["path"]]
         if len(oben) != 3 or sum(b[:8] == b"PIKSAFE1" for _, b in oben) != 2 or any(w in b for _, b in oben for w in (b"GEHEIMESBILD", b"geheim", b"Feuer1234")): raise RuntimeError(f"Sicherung stimmt nicht: {[(x, len(b)) for x, b in oben]}")
         # Neues Handy: Tresor und Einstellungen weg, dazu eine Datei aus der Zeit vor dem Passwort
         adb(f"am force-stop {PKG}"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); los(); tipp("Alben", True); time.sleep(1.5); runter("Gelöschtes bleibt"); tipp("Tresor", True); braucht("Früheren Tresor zurückholen"); zurueck(1); time.sleep(.8)
