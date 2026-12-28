@@ -1,5 +1,6 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.Eingang
 import de.gansklebrig.piks.Faecher
 import com.sun.net.httpserver.HttpServer
 import de.gansklebrig.piks.AutoSchnitt
@@ -197,7 +198,7 @@ class Selbsttest(private val o: File, private val nur: String = "") {
     }
     private fun tresor() { val r = Random(3); val f = File(z, "geheim.jpg"); val b = BufferedImage(900, 600, BufferedImage.TYPE_INT_RGB); for (i in px(b).indices) px(b)[i] = r.nextInt() and 0x3F3FFF; f.outputStream().use { Bilder.jpeg(b, .9f, it) }; val roh = f.readBytes(); val v = File(z, "geheim.mp4"); rot.datei.copyTo(v, true); val vr = v.readBytes(); val d = listOf(Bestand.dazu(f), Bestand.dazu(v)); val pw = "Prüfung-1234"
         check(System.getProperty("piks.daten") != null) { "nur im eigenen Ordner" }; Orte.tresor.listFiles()?.forEach { it.delete() }; Merk.setze("tresorFalsch", 0); TresorPc.anlegen(pw.toCharArray()); TresorPc.hinein(d, still, nie); pruefe("Originale sind weg, zwei Dateien im Tresor", !f.exists() && !v.exists() && TresorPc.liste().size == 2); pruefe("Nichts Lesbares auf der Platte", Orte.tresor.listFiles()!!.filter { it.name.endsWith(".piks") }.all { x -> val t = x.readBytes().toString(Charsets.ISO_8859_1); "geheim" !in t && "JFIF" !in t && "ftyp" !in t })
-        TresorPc.zu(); pruefe("Falsches Passwort", runCatching { TresorPc.oeffnen("falsch123".toCharArray(), null) }.isFailure && !TresorPc.offen); TresorPc.oeffnen(pw.toCharArray(), null); val l = TresorPc.liste(); val ziel = File(o, "heraus").apply { deleteRecursively() }
+        TresorPc.zu(); ohnePasswort(z); pruefe("Falsches Passwort", runCatching { TresorPc.oeffnen("falsch123".toCharArray(), null) }.isFailure && !TresorPc.offen); TresorPc.oeffnen(pw.toCharArray(), null); val l = TresorPc.liste(); val ziel = File(o, "heraus").apply { deleteRecursively() }
         // Das Handy legt seine Sicherung genauso ab: Ordner mit Schlüsseldatei und *.piks
         val one = File(o, "OneDrive/Apps/Piks App/Piks/Tresor/abcd1234").apply { mkdirs() }; Orte.tresor.listFiles()!!.forEach { x -> x.copyTo(File(one, if (x.name == "schluessel.txt") "schluessel-1a2b3c4d.txt" else x.name), true) }; System.setProperty("piks.onedrive", File(o, "OneDrive").path)
         faecher(); schlange(); reihe()
@@ -221,6 +222,30 @@ class Selbsttest(private val o: File, private val nur: String = "") {
         pruefe("Ordnernamen stehen nirgends offen", Orte.tresor.listFiles()!!.none { "Ausflug" in it.name || "Ausflug" in it.readBytes().toString(Charsets.ISO_8859_1) }); u.delete(); w.delete(); val p = TresorPc.alterPlatz("Ausflug"); pruefe("Alter Platz gefunden", p?.path == w.path, p)
         val aus = TresorPc.heraus(emptyList(), p!!.parentFile, still, nie, "Ausflug"); pruefe("Ganzer Ordner wieder am alten Platz, Byte für Byte gleich", aus.size == 3 && l.all { it.first.readBytes().contentEquals(it.second) } && "Ausflug" !in TresorPc.faecher().ordner && TresorPc.liste().size == vorher)
         val id = TresorPc.liste()[0].id; TresorPc.fachNeu("", "Meins"); TresorPc.ordnen { it.legen(listOf(id), "Meins") }; pruefe("Eigener Ordner ohne alten Platz", TresorPc.alterPlatz("Meins") == null); TresorPc.fachName("Meins", "Deins"); pruefe("Ordner umbenannt", TresorPc.faecher().lage(id) == "Deins")
+    }
+    /** Hineinlegen, während der Tresor zu ist */
+    private fun ohnePasswort(z: File) { val pw = "briefkasten-7"; val alt = Orte.tresor; fun auf() = TresorPc.oeffnen(pw.toCharArray(), null)
+        TresorPc.zu(); val beiseite = File(alt.parentFile, "tresor-beiseite"); beiseite.deleteRecursively(); check(alt.renameTo(beiseite)); alt.mkdirs()
+        try { TresorPc.anlegen(pw.toCharArray()); TresorPc.zu(); pruefe("Tresor zu, Briefkasten da", !TresorPc.offen && TresorPc.stand()["brief"] == true)
+            val w = File(z, "Briefe").apply { deleteRecursively(); mkdirs() }; val b = BufferedImage(200, 120, BufferedImage.TYPE_INT_RGB)
+            fun bild(o: String, n: String, f: Int) = File(File(w, o).apply { mkdirs() }, n).also { x -> px(b).fill(f); x.outputStream().use { s -> Bilder.jpeg(b, .9f, s) } }
+            val l = listOf(bild("Rot", "a.jpg", 0x802020), bild("Rot/Tief", "b.jpg", 0x902020), bild("Gelb", "c.jpg", 0x808020)); val inhalt = l.associate { it.name to it.readBytes() }
+            fun ziel(d: Ding) = Faecher.sauberPfad(d.ordner.substring(w.path.length + 1).replace('\\', '/'))
+            TresorPc.hinein(l.map { Bestand.dazu(it) }, still, nie, ::ziel)
+            pruefe("Ohne Passwort hineingelegt, Originale weg", !TresorPc.offen && l.none { it.exists() } && TresorPc.stand()["wartet"] == 3, TresorPc.stand())
+            pruefe("Wartendes verrät nichts", alt.listFiles()!!.none { f -> val t = f.name + f.readBytes().toString(Charsets.ISO_8859_1); listOf("Rot", "Gelb", "a.jpg", "JFIF").any { it in t } })
+            auf(); var n = 0; TresorPc.einsortieren(still) { n++ >= 4 }; pruefe("Abgebrochen: nichts verloren", TresorPc.liste().size + (TresorPc.stand()["wartet"] as Int) >= 3, TresorPc.stand())
+            val schlecht = TresorPc.einsortieren(still, nie); val li = TresorPc.liste(); val f = TresorPc.faecher()
+            pruefe("Beim Öffnen einsortiert", schlecht == 0 && li.size == 3 && TresorPc.stand()["wartet"] == 0 && f.ids("Rot", true).size == 2 && f.ids("Rot/Tief", false).size == 1 && f.ids("Gelb", false).size == 1, f.text())
+            pruefe("Byte für Byte gleich", li.all { i -> TresorPc.offenFuer(i.id).strom().use { it.readBytes() }.contentEquals(inhalt[i.name]!!) })
+            // Abbruch nach dem Umschreiben, vor dem Aufräumen: nichts doppelt
+            val d = bild("Neu", "d.jpg", 0x208020); TresorPc.zu(); TresorPc.hinein(listOf(Bestand.dazu(d)), still, nie, ::ziel); val br = Eingang.briefe(alt).single(); val sch = File(br.path.removeSuffix(Eingang.BRIEF) + Eingang.SCHLUESSEL); val k1 = br.readBytes(); val k2 = sch.readBytes(); auf(); TresorPc.einsortieren(still, nie); br.writeBytes(k1); sch.writeBytes(k2); TresorPc.einsortieren(still, nie); pruefe("Zweimal einsortiert, trotzdem nur einmal da", TresorPc.liste().size == 4 && Eingang.briefe(alt).isEmpty() && TresorPc.faecher().ids("Neu", false).size == 1)
+            // Beschädigter Brief bleibt liegen, der Rest kommt an
+            val e = bild("X", "e.jpg", 0x505050); val g = bild("X", "g.jpg", 0x606060); TresorPc.zu(); TresorPc.hinein(listOf(Bestand.dazu(e)), still, nie, ::ziel); Eingang.briefe(alt).single().let { x -> val y = x.readBytes(); y[y.size - 5] = (y[y.size - 5] + 1).toByte(); x.writeBytes(y) }; TresorPc.hinein(listOf(Bestand.dazu(g)), still, nie, ::ziel); auf(); val m = TresorPc.einsortieren(still, nie); pruefe("Beschädigtes hält den Rest nicht auf", m == 1 && TresorPc.liste().size == 5 && Eingang.briefe(alt).size == 1, m)
+            Eingang.briefe(alt).forEach { Eingang.weg(it) }
+            // Ausgetauschtes Schloss fällt beim Öffnen auf
+            val s = File(alt, Eingang.SCHLOSS); val vor = s.readText(); val fremd = java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(3072) }.generateKeyPair().public; s.writeText(vor.lines().let { listOf(it[0], java.util.Base64.getEncoder().encodeToString(fremd.encoded), it[2]).joinToString("\n") }); TresorPc.zu(); auf(); pruefe("Ausgetauschtes Schloss wird berichtigt", s.readText() == vor)
+        } finally { TresorPc.zu(); alt.deleteRecursively(); beiseite.renameTo(alt) }
     }
     private fun TresorPc.neuesPasswortTest(alt: String) { zu(); oeffnen(alt.toCharArray(), null); neuesPasswort(alt.toCharArray(), "Neu-567890".toCharArray()); zu(); pruefe("Passwort geändert", runCatching { oeffnen(alt.toCharArray(), null) }.isFailure && runCatching { oeffnen("Neu-567890".toCharArray(), null) }.isSuccess) }
     /** Derselbe Film in einem Zug und in mehreren Abschnitten zugleich: jedes Bild muss gleich aussehen und zur selben Zeit kommen */

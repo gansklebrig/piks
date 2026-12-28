@@ -1,5 +1,6 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.Eingang
 import de.gansklebrig.piks.Faecher
 import de.gansklebrig.piks.Safe
 import java.io.ByteArrayOutputStream
@@ -18,7 +19,7 @@ object TresorPc {
     val offen get() = haupt != null; val fremd get() = ordner != eigen
     fun eingerichtet() = schluessel.exists()
     private fun dateien(o: File = ordner) = o.listFiles { f -> NAME.matches(f.name) }?.toList() ?: emptyList()
-    fun stand(): Map<String, Any?> = mapOf("offen" to offen, "da" to eingerichtet(), "fremd" to fremd, "anzahl" to dateien(eigen).size)
+    fun stand(): Map<String, Any?> = mapOf("offen" to offen, "da" to eingerichtet(), "fremd" to fremd, "anzahl" to dateien(eigen).size + Eingang.briefe(eigen).size, /* Hineinlegen geht ohne Passwort */ "brief" to (Eingang.offen(eigen) != null), "wartet" to Eingang.briefe(eigen).size)
     @Synchronized fun zu() { haupt?.fill(0); haupt = null; faecher = null; ordner = eigen; angaben.clear(); bilder.values.forEach { it.fill(0) }; bilder.clear() }
     fun genutzt() { zuletzt = System.currentTimeMillis() }
     fun ruhe() { if (offen && !Arbeit.laeuft && System.currentTimeMillis() - zuletzt > 5 * 60_000) zu() }
@@ -27,7 +28,7 @@ object TresorPc {
     private fun warteZeit(): Long { val n = Merk.hole<Number>("tresorFalsch", 0).toInt(); if (n < 5) return 0; val seit = System.currentTimeMillis() - Merk.hole<Number>("tresorFalschUm", 0L).toLong(); val soll = minOf(30_000L shl minOf(n - 5, 5), 600_000L); return if (seit < 0) soll else maxOf(0, soll - seit) }
     fun anlegen(pw: CharArray) {
         if (eingerichtet()) throw Grund("Es gibt schon einen Tresor."); if (pw.size < 6) throw Grund("Nimm mindestens 6 Zeichen."); if (dateien(eigen).isNotEmpty()) throw Grund("Im Tresor liegen Dateien, aber der Schlüssel fehlt.")
-        val s = Safe.zufall(32); val h = Safe.einpacken(s, pw, Safe.zufall(4).joinToString("") { "%02x".format(it) }); if (Safe.auspacken(h, pw)?.contentEquals(s) != true) throw Grund("Der Schlüssel ließ sich nicht anlegen."); huelleSchreiben(h); zu(); haupt = s; genutzt()
+        val s = Safe.zufall(32); val h = Safe.einpacken(s, pw, Safe.zufall(4).joinToString("") { "%02x".format(it) }); if (Safe.auspacken(h, pw)?.contentEquals(s) != true) throw Grund("Der Schlüssel ließ sich nicht anlegen."); huelleSchreiben(h); zu(); haupt = s; genutzt(); briefkasten()
     }
     private fun huelleSchreiben(h: Safe.Huelle) { val t = File(eigen, "schluessel.neu"); java.io.FileOutputStream(t).use { it.write(h.text().toByteArray()); it.fd.sync() }; if (Safe.Huelle.lies(t.readText()).text() != h.text()) throw Grund("Die Festplatte ist voll."); java.nio.file.Files.move(t.toPath(), schluessel.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE) }
     /** [woher] = Ordner einer Sicherung, null = der eigene Tresor */
@@ -36,8 +37,11 @@ object TresorPc {
         val l = if (woher == null) listOf(schluessel) else woher.listFiles { f -> f.name.startsWith("schluessel") && f.name.endsWith(".txt") }?.sortedByDescending { it.lastModified() } ?: emptyList(); if (l.none { it.exists() }) throw Grund("Hier fehlt die Schlüsseldatei.")
         val s = l.firstNotNullOfOrNull { f -> runCatching { Safe.auspacken(Safe.Huelle.lies(f.readText()), pw) }.getOrNull() }
         if (s == null) { Merk.setze("tresorFalsch", Merk.hole<Number>("tresorFalsch", 0).toInt() + 1); Merk.setze("tresorFalschUm", System.currentTimeMillis()); throw Grund("Das Passwort stimmt nicht.") }
-        Merk.setze("tresorFalsch", 0); zu(); ordner = woher ?: eigen; haupt = s; genutzt()
+        Merk.setze("tresorFalsch", 0); zu(); ordner = woher ?: eigen; haupt = s; genutzt(); briefkasten()
     }
+    private fun briefkasten() { if (!fremd) try { Eingang.schloss(k(), eigen) } catch (e: Exception) { protokoll("Briefkasten", e) } }
+    /** Was ohne Passwort hineingelegt wurde, jetzt richtig einsortieren */
+    fun einsortieren(melde: (String, Float) -> Unit, ab: () -> Boolean): Int { if (fremd) return 0; val s = k().clone(); try { return Eingang.leeren(s, eigen, { ab() || !offen }, { genutzt(); melde("Neues wird einsortiert", it) }) { m -> ordnen(s) { x -> m.forEach { (p, i) -> x.legen(i, p) } } } } finally { s.fill(0) } }
     fun neuesPasswort(alt: CharArray, neu: CharArray) { if (fremd) throw Grund("Das geht nur beim eigenen Tresor."); if (neu.size < 6) throw Grund("Nimm mindestens 6 Zeichen."); val h = Safe.Huelle.lies(schluessel.readText()); warteZeit().let { if (it > 0) throw Grund("Zu viele Versuche. Bitte kurz warten.") }; val s = Safe.auspacken(h, alt) ?: throw Grund("Das bisherige Passwort stimmt nicht."); val n = Safe.einpacken(s, neu, h.kennung); if (Safe.auspacken(n, neu)?.contentEquals(s) != true) throw Grund("Das neue Passwort ließ sich nicht setzen."); huelleSchreiben(n) }
 
     // ---------- Sicherungen des Handys im OneDrive-Ordner ----------
@@ -73,9 +77,9 @@ object TresorPc {
     // ---------- Hinein und heraus ----------
     private fun frei() { if (fremd) throw Grund("Die Sicherung vom Handy lässt sich hier nur ansehen und herausholen.") }
     /** Erst liegt die geprüfte Kopie im Tresor, dann geht das Original in den Papierkorb */
-    fun hinein(l: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean, ziel: (Ding) -> String = { "" }): String { val s = k().clone(); frei(); val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; val neu = ArrayList<Pair<Ding, File>>()
+    fun hinein(l: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean, ziel: (Ding) -> String = { "" }): String { if (!offen || fremd) return briefe(l, melde, ab, ziel); val s = k().clone(); val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; val neu = ArrayList<Pair<Ding, File>>()
         try { for (d in l) { if (d.fern) throw Grund("„${d.name}“ liegt nur in OneDrive. Hol die Datei zuerst auf den PC."); val f = File(eigen, java.util.UUID.randomUUID().toString() + Safe.ENDUNG); val t = File(eigen, f.name + ".teil")
-            try { val (m, sha) = d.datei.inputStream().buffered(1 shl 16).use { i -> Safe.schreiben(s, i, t, ab, { melde("„${d.name}“ wird verschlüsselt", (n + it * .8f) / gesamt) }) { Js.text(mapOf("n" to d.name.take(200), "p" to d.ordner.take(300), "d" to d.datum, "m" to mime(d), "a" to d.art, "b" to d.breite, "h" to d.hoehe, "l" to d.dauer)) } }
+            try { val (m, sha) = d.datei.inputStream().buffered(1 shl 16).use { i -> Safe.schreiben(s, i, t, ab, { melde("„${d.name}“ wird verschlüsselt", (n + it * .8f) / gesamt) }) { angabe(d) } }
                 if (m == 0L || m != d.datei.length() || !Safe.stimmt(s, t, m, sha)) throw Grund("„${d.name}“ ließ sich nicht sicher kopieren. Es wurde nichts verändert."); if (!t.renameTo(f)) throw Grund("Die Festplatte ist voll."); neu += d to f; n += d.groesse } finally { t.delete() } } }
         catch (e: Throwable) { neu.forEach { it.second.delete() }; s.fill(0); throw e }
         melde("Die Originale kommen in den Papierkorb", 1f); val weg = ArrayList<String>(); val wo = LinkedHashMap<String, ArrayList<String>>(); var fehler = ""
@@ -83,6 +87,12 @@ object TresorPc {
         try { if (wo.isNotEmpty()) ordnen(s) { x -> wo.forEach { (p, i) -> x.legen(i, p) } } } finally { s.fill(0) }
         Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; if (fehler.isNotEmpty()) throw Grund(fehler + if (weg.isNotEmpty()) " ${weg.size} andere liegen jetzt im Tresor." else "")
         return if (weg.size == 1) "Eine Datei liegt jetzt im Tresor." else "${weg.size} Dateien liegen jetzt im Tresor." }
+    /** Ohne Passwort: verschlossen in den Briefkasten, beim nächsten Öffnen einsortiert */
+    private fun briefe(l: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean, ziel: (Ding) -> String): String { val schloss = Eingang.offen(eigen) ?: throw Grund("Öffne den Tresor einmal, danach geht das ohne Passwort."); val gesamt = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; val neu = ArrayList<Pair<Ding, File>>()
+        try { for (d in l) { if (d.fern) throw Grund("„${d.name}“ liegt nur in OneDrive. Hol die Datei zuerst auf den PC."); val (f, m) = d.datei.inputStream().buffered(1 shl 16).use { i -> Eingang.legen(schloss, eigen, ziel(d), i, ab, { melde("„${d.name}“ wird verschlüsselt", (n + it * .8f) / gesamt) }) { angabe(d) } }; neu += d to f; if (m == 0L || m != d.datei.length()) throw Grund("„${d.name}“ ließ sich nicht sicher kopieren. Es wurde nichts verändert."); n += d.groesse } } catch (e: Throwable) { neu.forEach { Eingang.weg(it.second) }; throw e }
+        melde("Die Originale kommen in den Papierkorb", 1f); val weg = ArrayList<String>(); var fehler = ""; for ((d, f) in neu) try { Fenster.papierkorb(d.datei); weg += d.id } catch (e: Grund) { Eingang.weg(f); fehler = e.message ?: "" }
+        Bestand.weg(weg); weg.forEach { Bestand.spurenWeg(it) }; if (fehler.isNotEmpty()) throw Grund(fehler + if (weg.isNotEmpty()) " ${weg.size} andere liegen jetzt im Tresor." else ""); return if (weg.size == 1) "Eine Datei liegt jetzt im Tresor." else "${weg.size} Dateien liegen jetzt im Tresor." }
+    private fun angabe(d: Ding) = Js.text(mapOf("n" to d.name.take(200), "p" to d.ordner.take(300), "d" to d.datum, "m" to mime(d), "a" to d.art, "b" to d.breite, "h" to d.hoehe, "l" to d.dauer))
     private fun mime(d: Ding): String = when (val e = d.datei.extension.lowercase()) { "jpg", "jpeg" -> "image/jpeg"; "mov" -> "video/quicktime"; "mkv" -> "video/x-matroska"; "3gp" -> "video/3gpp"; "tif" -> "image/tiff"; else -> (if (d.art == VIDEO) "video/" else "image/") + e }
     /** Schreibt die Dateien offen nach [ziel]; beim eigenen Tresor wandert die verschlüsselte danach in den Papierkorb */
     /** [fach]: ein ganzer Ordner, er entsteht samt Unterordnern in [ziel0] neu */

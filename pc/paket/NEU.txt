@@ -1,5 +1,6 @@
-Effekte auf der Grafikkarte, mehr zugleich
+Tresor ohne Nachfrage, mehrere Ordner zugleich, Effekte auf der Grafikkarte
 
+- In den Tresor legen geht jetzt ohne Passwort. Gefragt wirst du nur noch beim Öffnen. Einmal musst du ihn nach dem Update noch mit Passwort öffnen, ab dann gilt das.
 - Effekte und Übergänge malt jetzt die Grafikkarte, wenn sie dieselben Bilder liefert wie der Prozessor. Das prüft Piks einmal selbst.
 - Mit Grafikkarte rechnet Piks bis zu sechs Abschnitte eines Films zugleich und nutzt dafür mehr Arbeitsspeicher.
 - Mehrere Ordner oder Alben auf einmal: den Kreis oben links anklicken, dann alle zusammen in den Tresor legen, aus der Galerie nehmen oder zu einem Film machen.
