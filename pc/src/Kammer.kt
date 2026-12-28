@@ -78,7 +78,7 @@ object Kammer {
         internal val schreibt = java.util.concurrent.atomic.AtomicInteger(); fun angekommen() { val ende = System.nanoTime() + 60_000_000_000L; while (schreibt.get() > 0 && System.nanoTime() < ende) Thread.sleep(5) }
         override fun aus(): OutputStream = object : OutputStream() { var p = 0L; override fun write(x: Int) = write(byteArrayOf(x.toByte()), 0, 1); override fun write(b: ByteArray, off: Int, m: Int) { rein(p, b, off, m); p += m } }
         override fun ein(): InputStream = object : InputStream() { var p = 0L; val e = ByteArray(1); override fun read() = if (read(e, 0, 1) < 1) -1 else e[0].toInt() and 255; override fun read(b: ByteArray, off: Int, m: Int): Int { if (m == 0) return 0; val x = raus(p, b, off, m); if (x > 0) p += x; return x } }
-        override fun weg() { faecher.remove(name); runCatching { r.close() }; f.delete() }
+        override fun weg() { faecher.remove(name); runCatching { r.close() }; if (!f.delete()) { f.deleteOnExit(); Thread { repeat(40) { Thread.sleep(250); if (f.delete() || !f.exists()) return@Thread } }.apply { isDaemon = true }.start() } }   // Windows löscht nicht, solange z. B. der Virenschutz hineinsieht
     }
 
     /** Gerade so viel FTP, wie ffmpeg zum Schreiben braucht: anmelden, an einer Stelle ansetzen (REST), ablegen (STOR), nachlesen (RETR) */

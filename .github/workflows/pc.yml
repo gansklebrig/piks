@@ -51,7 +51,7 @@ jobs:
           7z x -y -o"$RUNNER_TEMP/mesa" "$RUNNER_TEMP/mesa.7z" x64 > /dev/null; mkdir -p "$RUNNER_TEMP/jdk"; cp -r "$JAVA_HOME/." "$RUNNER_TEMP/jdk/"; cp "$RUNNER_TEMP"/mesa/x64/*.dll "$RUNNER_TEMP/jdk/bin/"
           B=pc/paket/build
           PIKS_GL_MUSS=1 GALLIUM_DRIVER=llvmpipe "$RUNNER_TEMP/jdk/bin/java" -Dpiks.daten="$(cygpath -m "$RUNNER_TEMP")/daten-gl" -Dpiks.programm="$(cygpath -m "$PWD")/$B/app" -cp $B/app/piks.jar de.gansklebrig.piks.pc.HauptKt --selbsttest "$(cygpath -m "$RUNNER_TEMP")/gl" "Effekte auf" || SCHLECHT=1
-          cp "$RUNNER_TEMP/gl/selbsttest.txt" bericht/selbsttest-opengl.txt; cat bericht/selbsttest-opengl.txt; cat "$RUNNER_TEMP"/daten-gl/protokoll* 2>/dev/null | tail -20 || true
+          cp "$RUNNER_TEMP/gl/selbsttest.txt" bericht/selbsttest-opengl.txt; cat bericht/selbsttest-opengl.txt; cat "$RUNNER_TEMP"/gl/daten/protokoll* "$RUNNER_TEMP"/daten-gl/protokoll* 2>/dev/null | tail -20 || true
           [ -z "${SCHLECHT:-}" ] || { echo "::error::Effekte über OpenGL"; exit 1; }
       # Dasselbe Programm mit kleinerer Nummer: Damit wird die echte Aktualisierung auf das Paket geprüft, das später veröffentlicht wird
       - name: Pakete bauen
