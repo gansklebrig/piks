@@ -1397,8 +1397,12 @@ def main():
         scan(); los()
         try:
             zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); time.sleep(4); los()
-            tipp("Alben", True); time.sleep(2); runter("Ordner Kammer"); halte("Ordner Kammer"); runter("Ganzen Ordner in den Tresor"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False); time.sleep(4); erlauben(); time.sleep(3)
-            los(); auf(); braucht("Kammer, 3"); halte("Kammer, 3"); foto("tf_menue"); tipp("Film daraus machen"); time.sleep(1); tipp("Selbst schneiden"); time.sleep(4); foto("tf_film"); braucht("Stück 3,")
+            tipp("Alben", True); time.sleep(2); runter("Ordner Kammer"); halte("Ordner Kammer"); runter("Ganzen Ordner in den Tresor"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False)
+            for _i in range(8):
+                time.sleep(3); erlauben()
+                if not adb(f"find {P} -type f").strip(): break
+            else: raise RuntimeError("Die Originale liegen noch in der Galerie")
+            time.sleep(4); los(); auf(); braucht("Kammer, 3"); halte("Kammer, 3"); foto("tf_menue"); tipp("Film daraus machen"); time.sleep(1); tipp("Selbst schneiden"); time.sleep(4); foto("tf_film"); braucht("Stück 3,")
             adb("logcat -c"); tipp("Stück 1,"); time.sleep(1.5); tipp("Film-Vorschau"); time.sleep(2.5); foto("tf_spielt"); tipp("Film-Vorschau"); time.sleep(1)
             vorher = adb("ls /sdcard/Movies/Piks/ 2>/dev/null"); tipp("Speichern", True); tipp("Film speichern", True, nr=0); erlauben(); time.sleep(1.5); foto("tf_rechnet"); adb("input keyevent 3"); ende = time.time() + 300; n = []
             while time.time() < ende:
@@ -1413,7 +1417,7 @@ def main():
             if da("Angefangene Filme", 1): foto("tf_alben")
             los(); auf(); braucht("Kammer, 4"); foto("tf_tresor"); tipp("Menü", True); time.sleep(1); tipp("Angefangene Filme"); time.sleep(2); foto("tf_entwurf"); tipp("3 Stücke"); time.sleep(3); braucht("Stück 3,"); zurueck(); time.sleep(1); zurueck(); time.sleep(1)
             if not da("Kammer, 4", 3): los(); auf()
-            tipp("Kammer, 4"); time.sleep(2); foto("tf_ordner"); halte("Video 1,"); tipp("Herausholen"); time.sleep(6); neu_ = [x for x in adb("ls /sdcard/Movies/Piks/").split() if x not in vorher.split()]
+            tipp("Kammer, 4"); time.sleep(2); foto("tf_ordner"); halte("Video 1,"); tipp("Herausholen"); time.sleep(6); neu_ = [x.strip() for x in adb("ls -1 /sdcard/Movies/Piks/").splitlines() if x.strip() and x.strip() not in vorher]
             if len(neu_) != 1: raise RuntimeError(f"Herausgeholt: {neu_}")
             run(f"adb pull '/sdcard/Movies/Piks/{neu_[0]}' /tmp/tf.mp4", 60); lang = float(run("ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/tf.mp4").split()[0]); farben = []
             for t in (1.5, 4.5, 7.5): b = subprocess.run(f"ffmpeg -loglevel error -ss {t} -i /tmp/tf.mp4 -frames:v 1 -vf scale=1:1 -f rawvideo -pix_fmt rgb24 -", shell=True, capture_output=True).stdout; farben.append(tuple(b[:3]))
