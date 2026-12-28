@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger
 object Bandcamp {
     class Kauf(val id: Long, val kuenstler: String, val titel: String, val album: Boolean, val seite: String, val cover: Long, val gekauft: String)
     class Lied(val id: Long, val nr: Int, val titel: String, val kuenstler: String, val dauer: Long, val strom: String, val seite: String)
-    private val basis = System.getProperty("piks.bandcamp") ?: "https://bandcamp.com"; private val probe = basis != "https://bandcamp.com"
+    private val basis get() = System.getProperty("piks.bandcamp") ?: "https://bandcamp.com"; private val probe get() = basis != "https://bandcamp.com"   // jedes Mal fragen: Der Selbsttest setzt die Adresse erst später
     val ordner = File(Orte.daten, "Bandcamp"); private val merk = File(Orte.daten, "bandcamp.json"); private val huellen = File(Orte.daten, "bandcampbild").apply { mkdirs() }
     @Volatile private var name = ""; @Volatile private var an = false; @Volatile private var kaeufe: List<Kauf> = emptyList(); private val lieder = ConcurrentHashMap<Long, List<Lied>>(); private val netz = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build()
 
