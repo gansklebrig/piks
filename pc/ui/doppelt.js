@@ -6,7 +6,7 @@ const doppeltReiter = () => h('div.reiter.dopreiter', ['Dieselbe Datei', 'Fast g
 let doppeltL = null, doppeltWeg = new Set(), doppeltN = 40; // so viele Gruppen stehen da, damit die Blätterstelle bleibt
 let doppeltO = null; // nur in diesem Ordner samt Unterordnern
 const doppeltQuelle = () => doppeltO === null ? galerieListe() : ordnerListe().filter(d => unterOrdner(d.o, doppeltO));
-function doppeltIn(p) { doppeltO = p; doppeltArt = 0; doppeltL = null; doppeltWeg = new Set(); seite('doppelt'); doppeltSuchen(); }
+function doppeltIn(p) { doppeltO = p; doppeltArt = 0; doppeltL = null; doppeltWeg = new Set(); seite('doppelt'); $('#haupt .karten')?.scrollTo(0, 0); doppeltSuchen(); }
 async function doppeltSuchen() { const wo = doppeltO; const a = await arbeit('doppelt/suchen', { ids: doppeltQuelle().filter(d => !d.f).map(d => d.id) }, { still: true }); if (wo !== doppeltO) return; if (!a) return; doppeltL = a.daten; doppeltWeg = new Set(); doppeltN = 40; if (ort === 'doppelt') seite('doppelt'); }
 function doppeltSeite(m) {
   if (doppeltArt) { reihenSeite(m); return; }

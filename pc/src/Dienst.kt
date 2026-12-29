@@ -176,7 +176,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "film/passend" -> { val p = Plan.lies(j.j("plan")); Auto.passend(p, j.i("stil", 1).coerceIn(0, 2), j.l("saat", 1)); p.hand = false; return p.json() }
             "film/schnipsel" -> { val d = nah(ding(j)); if (d.art != VIDEO) throw Grund("Das geht nur mit Videos."); val (von, bis) = teil(j, d); val n = j.i("n", 5).coerceIn(2, 40); if ((bis - von) / n < 400) throw Grund("Für so viele Teile ist das Stück zu kurz."); return arbeit("Schnipsel") { m, ab -> val b = gehalten(d.geheim) { Auge.sehen(d, ab) { m("Piks sieht sich das Video an", it) } }
                 Arbeit.daten = de.gansklebrig.piks.Schnipsel.auto(von, bis, n, 2000, b.zeiten, FloatArray(b.zeiten.size) { b.werte[it][0] }).an.map { listOf(it.von, it.bis) }; "" } }
-            "film/zufall" -> { val p = Plan.lies(j); p.zufall(); return p.json() }
+            "film/zufall" -> { val p = Plan.lies(j); val nur = (j.m["nur"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toLong() }.filter { it in 1..64 }; p.zufall(erlaubt = nur.toLongArray().takeIf { it.isNotEmpty() }); return p.json() }
             "film/strecken" -> { val p = Plan.lies(j.j("plan")); p.strecken(j.i("art").coerceIn(0, 2), j.b("ganz"), j.l("bis").coerceIn(0, 6 * 3_600_000L)); return p.json() }
             "film/wuerfeln" -> { val p = Plan.lies(j); p.wuerfeln(); return p.json() }
             "film/hatton" -> return j.a("ids").filterIsInstance<String>().distinct().filter { i -> Bestand.ding(i)?.let { it.art != BILD && Spur.von(it).ton } == true }

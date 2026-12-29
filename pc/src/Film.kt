@@ -167,9 +167,10 @@ class Plan {
     // ---------- Längen ----------
     private fun schlagMs() = 60000 / takt!!.bpm
     /** Kurz und lang im Wechsel, jedes Mal anders. Filmlänge, Drop und gesperrte Stücke bleiben. */
-    fun zufall(z: java.util.Random = java.util.Random()) { if (!getaktet) throw Grund("Schalte zuerst „Im Takt schneiden“ ein."); val per = schlagMs(); val d = dropStueck
+    fun zufall(z: java.util.Random = java.util.Random(), erlaubt: LongArray? = null) { if (!getaktet) throw Grund("Schalte zuerst „Im Takt schneiden“ ein."); val per = schlagMs(); val d = dropStueck
         for (teil in if (d > 0) listOf(0 until d, d until l.size) else listOf(l.indices)) { val m = teil.filter { !l[it].fest }
-            Laengen.zufall(LongArray(m.size) { val k = l[m[it]]; if (k.video) maxOf(1L, (k.d.dauer / k.mittel(0) / per).toLong()) else 256L }, m.sumOf { maxOf(1, l[it].schlaege).toLong() }, z).forEachIndexed { i, s -> l[m[i]].schlaege = s.toInt() } } }
+            val hoechst = LongArray(m.size) { val k = l[m[it]]; if (k.video) maxOf(1L, (k.d.dauer / k.mittel(0) / per).toLong()) else 256L }; val summe = m.sumOf { maxOf(1, l[it].schlaege).toLong() }
+            (if (erlaubt == null) Laengen.zufall(hoechst, summe, z) else Laengen.auswahl(hoechst, summe, erlaubt, z)).forEachIndexed { i, s -> l[m[i]].schlaege = s.toInt() } } }
 
     /** Bringt den Film auf die Länge der Musik. [ganz] = ab dem Anfang des Lieds, sonst ab der gewählten Stelle. [bis] > 0: nur so lang (ms im Film), etwa weil die Musik gekürzt ist; dann geht es auch ohne Filmmusik, nur mit der Tonleiste. Gesperrte Stücke behalten ihre Länge. */
     fun strecken(art: Int, ganz: Boolean, bis: Long = 0) {

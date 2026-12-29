@@ -1,4 +1,7 @@
-Doppelte in einem einzelnen Ordner suchen
+Doppelte im Ordner, Längen abwählen, Stelle merken
 
 - Unter „Ordner“ die drei Punkte, „Doppelte in diesem Ordner suchen“, samt Unterordnern. Es zählt nur der Inhalt: Name und Datum dürfen ganz anders sein, ähnliche Videos gelten nie als doppelt.
+- Zurück aus einem Ordner, Album oder von einer Person: Die Übersicht steht wieder genau dort, wo du warst, auch mit deiner Suche.
+- Liedauswahl: Ordner links lassen sich wieder zuklappen, mit dem Pfeil oder noch einem Klick.
+- „Zufällig“ beim Schneiden im Takt: einzelne Längen lassen sich abschalten, etwa alle kurzen oder alle langen. Piks merkt es sich, auch in Profilen.
 - Bei fast gleichen Fotos bleibt jetzt immer das mit der besten Qualität vorn: erst die höhere Auflösung, dann die Schärfe.
