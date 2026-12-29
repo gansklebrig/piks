@@ -80,7 +80,7 @@ object Aufraeumen {
         lesen(); val l = Sicht.sichtbar.filter { it.art == BILD && !it.gif && werte[it.id] != null }; val o = ArrayList<List<Medium>>(); val weg = HashSet<Long>()
         for (i in l.indices) { val a = l[i]; if (a.id in weg) continue; val r = arrayListOf(a); var letzte = a; val ga = werte[a.id]!!; val quer = a.breite > a.hoehe
             var j = i + 1; while (j < l.size && letzte.datum - l[j].datum <= 600_000) { val b = l[j]; if (b.id !in weg && (b.breite > b.hoehe) == quer && aehnlich(ga.klein, werte[b.id]!!.klein)) { r += b; letzte = b; weg += b.id }; j++ }
-            if (r.size > 1) o += r.sortedWith(compareByDescending<Medium> { geschuetzt(it) }.thenByDescending { werte[it.id]!!.schaerfe }) }
+            if (r.size > 1) { /* Schärfe wird verkleinert gemessen, darum zählt eine höhere Auflösung zuerst */ val voll = r.maxOf { it.breite.toLong() * it.hoehe } * 9 / 10; o += r.sortedWith(compareByDescending<Medium> { geschuetzt(it) }.thenByDescending { it.breite.toLong() * it.hoehe >= voll }.thenByDescending { werte[it.id]!!.schaerfe }.thenByDescending { it.groesse }) } }
         return o
     }
     fun unscharfe() = Sicht.sichtbar.filter { it.art == BILD && !it.gif && !screenshot(it) && !geschuetzt(it) && (werte[it.id]?.schaerfe ?: 1f) < UNSCHARF }
@@ -118,19 +118,22 @@ class AufraeumSeite(c: Context) : FrameLayout(c), Schicht {
 }
 
 /** Fast gleiche Bilder nebeneinander: antippen markiert zum Löschen, lange drücken zeigt groß. Das letzte einer Reihe lässt sich nicht markieren. */
-class AehnlichSeite(c: Context, /** dieselbe Datei mehrfach statt ähnlicher Bilder, siehe [Doppelt] */ private val doppelt: Boolean = false) : FrameLayout(c), Schicht {
+class AehnlichSeite(c: Context, /** dieselbe Datei mehrfach statt ähnlicher Bilder, siehe [Doppelt] */ private val doppelt: Boolean = false, /** nur in einem Ordner suchen: sein Name und was darin liegt; dann zählt allein dieselbe Datei */ private val nur: Pair<String, () -> List<Medium>>? = null) : FrameLayout(c), Schicht {
+    @Volatile private var zu = false; private var gelesen = nur == null
     override val leisten get() = true
     private var reihen: List<List<Medium>> = emptyList(); /** Reihe mit demselben Foto in anderer Größe? Dieselbe Datei ist immer gleich groß; ein Bild kann vorn in beiden Arten von Reihen stehen */ private fun kleinere(r: List<Medium>) = doppelt && r.any { it.groesse != r[0].groesse }; private val weg = LinkedHashSet<Long>(); private val knopf = c.knopf("", true) { loeschen() }; private val liste = ListView(c); private val leer = c.text("Suche …", 16f, Stil.MATT)
     private val anpasser = object : BaseAdapter() { override fun getCount() = reihen.size; override fun getItem(i: Int) = reihen[i]; override fun getItemId(i: Int) = i.toLong(); override fun getView(i: Int, v: View?, p: ViewGroup): View = reihe(reihen[i]) }
     init {
         setBackgroundColor(Stil.grund); isClickable = true; val s = c.spalte(); addView(s, rahmen())
-        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), Rand.oben, dp(4), 0); addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { zurueck() }); addView(c.titel(if (doppelt) "Doppelte" else "Fast gleiche Bilder", 23f)) })
-        s.addView(c.text((if (doppelt) "Vorn steht, was bleibt. Vor dem Löschen vergleicht Piks Byte für Byte. Dasselbe Foto in kleinerer Fassung steht mit dabei, wird aber nie von selbst markiert. " else "Vorn steht jeweils das schärfste. ") + "Antippen markiert zum Löschen, lange drücken zeigt groß.", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(8)) })
+        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(4), Rand.oben, dp(4), 0); addView(c.symbol(R.drawable.ic_zurueck, "Zurück") { zurueck() }); addView(c.titel(if (nur != null) "Doppelte in „${nur.first}“" else if (doppelt) "Doppelte" else "Fast gleiche Bilder", 23f)) })
+        s.addView(c.text((if (doppelt) "Vorn steht, was bleibt. Vor dem Löschen vergleicht Piks Byte für Byte. " + (if (nur != null) "Name und Datum dürfen anders sein, nur Ähnliches zählt nicht. " else "Dasselbe Foto in kleinerer Fassung steht mit dabei, wird aber nie von selbst markiert. ") else "Vorn steht jeweils das mit der besten Qualität: erst höhere Auflösung, dann Schärfe. ") + "Antippen markiert zum Löschen, lange drücken zeigt groß.", 14f, Stil.MATT).apply { setPadding(dp(20), 0, dp(20), dp(8)) })
         val k = FrameLayout(c); k.addView(liste.apply { divider = null; selector = android.graphics.drawable.ColorDrawable(0); adapter = anpasser }, rahmen()); k.addView(leer, rahmen(INHALT, INHALT, Gravity.CENTER)); s.addView(k, lin(VOLL, 0, 1f))
-        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(10) + Rand.unten); addView(c.knopf(if (doppelt) "Überall nur eins" else "Überall nur das beste") { for (r in reihen) if (!kleinere(r)) nurBestes(r); neu() }, lin(0, INHALT, 1f)); addView(knopf, lin(0, INHALT, 1f).apply { marginStart = dp(10) }) }); neu(); lesen()
+        s.addView(LinearLayout(c).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(10) + Rand.unten); addView(c.knopf(if (doppelt) "Überall nur eins" else "Überall nur das beste") { for (r in reihen) if (!kleinere(r)) nurBestes(r); neu() }, lin(0, INHALT, 1f)); addView(knopf, lin(0, INHALT, 1f).apply { marginStart = dp(10) }) }); neu(); if (nur == null) lesen() else suchen()
     }
+    private fun suchen() { val app = context.applicationContext; Thread { runCatching { Doppelt.lesen(app, nur!!.second(), { zu }) { i, n -> if (i % 5 == 0) haupt.post { if (!gelesen) leer.text = "Vergleicht gleich große Dateien: ${zahl(i)} von ${zahl(n)}" } } }.onFailure { android.util.Log.w("piks", "Doppelte im Ordner", it) }; haupt.post { gelesen = true; if (!zu) lesen() } }.start() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); zu = true }
     private fun nurBestes(r: List<Medium>) { r.forEachIndexed { i, m -> if (i == 0 || Aufraeumen.geschuetzt(m)) weg -= m.id else weg += m.id } }
-    private fun lesen() = Lager.io.execute { val f = if (doppelt) Doppelt.fassungen() else emptyList(); val g = if (doppelt) Doppelt.gruppen() + f else Aufraeumen.gruppen(); haupt.post { reihen = g; val da = g.flatten().map { it.id }.toHashSet(); weg.retainAll(da); leer.visibility = if (g.isEmpty()) VISIBLE else GONE; leer.text = if (doppelt) "Nichts Doppeltes" else "Keine fast gleichen Bilder"; neu() } }
+    private fun lesen() = Lager.io.execute { val f = if (doppelt && nur == null) Doppelt.fassungen() else emptyList(); val g = if (nur != null) Doppelt.gruppen(nur.second()) else if (doppelt) Doppelt.gruppen() + f else Aufraeumen.gruppen(); haupt.post { reihen = g; val da = g.flatten().map { it.id }.toHashSet(); weg.retainAll(da); leer.visibility = if (g.isEmpty()) VISIBLE else GONE; leer.text = if (doppelt) "Nichts Doppeltes" else "Keine fast gleichen Bilder"; neu() } }
     private fun neu() { knopf.text = if (weg.isEmpty()) "Nichts markiert" else "${zahl(weg.size)} löschen"; knopf.alpha = if (weg.isEmpty()) .4f else 1f; anpasser.notifyDataSetChanged() }
     private fun loeschen() { val l = reihen.flatten().filter { it.id in weg }; if (l.isEmpty()) return; val t = bytes(l.sumOf { it.groesse }); Blatt.frage(context, if (l.size == 1) (if (doppelt) "1 Datei löschen?" else "1 Bild löschen?") else "${zahl(l.size)} ${if (doppelt) "Dateien" else "Bilder"} löschen?", "Zusammen $t. Sie liegen noch 30 Tage im Papierkorb.", "In den Papierkorb") { if (doppelt) geprueft(l) else Aktionen.loeschen(context.act, l) { weg.clear(); neu() } } }
     /** Gelöscht wird nur, was mit dem, das bleibt, Byte für Byte übereinstimmt; eine kleinere Fassung nur, wenn die größere noch da ist */
@@ -156,6 +159,6 @@ class AehnlichSeite(c: Context, /** dieselbe Datei mehrfach statt ähnlicher Bil
             if (bestes && !an) { p.style = Paint.Style.STROKE; p.strokeWidth = dpf(2f); p.color = Stil.GOLD; cv.drawRect(dpf(1f), dpf(1f), width - dpf(1f), height - dpf(1f), p); p.style = Paint.Style.FILL }
         }
     }
-    override fun datenNeu() { lesen() }
+    override fun datenNeu() { if (gelesen) lesen() }
     override fun zurueck(): Boolean { context.act.schichtAb(this, true); return true }
 }
