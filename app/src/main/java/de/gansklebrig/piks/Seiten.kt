@@ -289,10 +289,16 @@ abstract class Sammelseite(c: Context, private val ueber: String) : FrameLayout(
         if (laeuft) { nochmal = true; return }; laeuft = true
         Lager.io.execute { val r = runCatching { sammeln() }; haupt.post { laeuft = false; r.onSuccess { (k, bau) -> if (k != stand) { stand = k; bleiben(bau) } }.onFailure { android.util.Log.w("piks", "Seite", it) }; if (nochmal) { nochmal = false; neu() } } }
     }
+    /** Zuletzt geöffnete Zeile: an ihr richtet sich die Stelle aus, auch wenn darüber etwas dazukommt oder umsortiert wird */
+    protected var anker = ""
+    /** Neu sortiert oder gesucht: dann soll die Seite keiner Zeile folgen */
+    protected var ohneAnker = false
+    private fun sichtbar(v: View) = v.bottom > rolle.scrollY && v.top < rolle.scrollY + rolle.height
     /** Neu aufbauen, ohne dass etwas springt: Seite und waagrechte Leisten (Personen, Orte …) stehen danach wieder da, wo sie waren */
     private fun bleiben(bau: () -> Unit) {
+        val fest = inhalt.findViewWithTag<View>(anker)?.takeIf(::sichtbar) ?: (0 until inhalt.childCount).map { inhalt.getChildAt(it) }.firstOrNull { it is OrdnerZeile && it.top >= rolle.scrollY && sichtbar(it) }; val name = if (ohneAnker) null else fest?.tag; ohneAnker = false; val ab = (fest?.top ?: 0) - rolle.scrollY
         val y = rolle.scrollY; val alt = leisten().mapValues { it.value.scrollX }.filterValues { it > 0 }; inhalt.removeAllViews(); bau(); if (y == 0 && alt.isEmpty()) return
-        val o = rolle.viewTreeObserver; o.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener { override fun onPreDraw(): Boolean { (if (o.isAlive) o else rolle.viewTreeObserver).removeOnPreDrawListener(this); rolle.scrollTo(0, y); leisten().forEach { (n, v) -> alt[n]?.let { v.scrollTo(it, 0) } }; return true } })
+        val o = rolle.viewTreeObserver; o.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener { override fun onPreDraw(): Boolean { (if (o.isAlive) o else rolle.viewTreeObserver).removeOnPreDrawListener(this); rolle.scrollTo(0, if (y == 0) 0 else name?.let { inhalt.findViewWithTag<View>(it) }?.let { it.top - ab } ?: y); leisten().forEach { (n, v) -> alt[n]?.let { v.scrollTo(it, 0) } }; return true } })
     }
     /** Waagrechte Leisten nach ihrer Überschrift */
     private fun leisten(): Map<String, HorizontalScrollView> { val m = HashMap<String, HorizontalScrollView>(); var n = ""; for (i in 0 until inhalt.childCount) { val v = inhalt.getChildAt(i); if (v is HorizontalScrollView) m[n] = v else ((v as? LinearLayout)?.getChildAt(0) as? android.widget.TextView)?.let { n = it.text.toString() } }; return m }
@@ -304,7 +310,7 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
     private var wort = ""; private var sorte = Einst.p(c).getInt("ordner_sorte", 0).coerceIn(0, 2); private var musikAuf = Einst.an(c, "ordner_musik", false)
     private val feld = Blatt.eingabefeld(c, "", "Album oder Ordner finden")
     init { kopf.addView(c.symbol(R.drawable.ic_plus, "Neues Album", Stil.GOLD) { neuesAlbum(c.act) }); (kopf.parent as LinearLayout).addView(feld, 1, lin().apply { setMargins(dp(20), 0, dp(20), dp(6)) })
-        feld.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) { val w = e.toString().trim(); if (w != wort) { wort = w; neu() } }; override fun beforeTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {}; override fun onTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {} }) }
+        feld.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) { val w = e.toString().trim(); if (w != wort) { wort = w; ohneAnker = true; neu() } }; override fun beforeTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {}; override fun onTextChanged(a: CharSequence?, b: Int, d: Int, e: Int) {} }) }
     private fun passt(n: String) = wort.split(' ').filter { it.isNotEmpty() }.all { n.contains(it, true) }
     /** Ordner, in denen vor allem Musik liegt: Ihre Bilder sind Plattenhüllen und stehen für sich */
     private fun mitMusik(o: Ordner, lieder: Map<String, Int>): Boolean { val pf = o.pfad.trim('/'); if (pf.split('/').any { it.equals("Music", true) || it.equals("Musik", true) }) return true
@@ -322,8 +328,8 @@ class AlbenSeite(c: Context) : Sammelseite(c, "Alben") {
         val c = context; val a = c.act; fun n(i: Int) = if (Stil.b) (if (i == 1) "1 Bild" else "${zahl(i)} Bilder") else zahl(i)
         fun ohne(x: Album) = if (Sicht.weg(c, Sicht.albumSchl(x.id))) ", nicht in der Galerie" else ""
         val favTun = { a.schichtAuf(RasterSeite(c, "Favoriten", { Lager.favoriten() })) }
-        fun zeilen(l: List<Ordner>) = l.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { a.schichtAuf(OrdnerSeite(c, o)) }.halten { Halten.ordner(a, o) }) }
-        val sorten = listOf("Größte zuerst", "Neueste zuerst", "Nach Name"); val weiter: (View) -> Unit = { sorte = (sorte + 1) % sorten.size; Einst.p(c).edit().putInt("ordner_sorte", sorte).apply(); neu() }
+        fun zeilen(l: List<Ordner>) = l.forEach { o -> inhalt.addView(OrdnerZeile(c, o) { anker = "o:${o.pfad}"; a.schichtAuf(OrdnerSeite(c, o)) }.halten { Halten.ordner(a, o) }) }
+        val sorten = listOf("Größte zuerst", "Neueste zuerst", "Nach Name"); val weiter: (View) -> Unit = { sorte = (sorte + 1) % sorten.size; Einst.p(c).edit().putInt("ordner_sorte", sorte).apply(); ohneAnker = true; neu() }
         if (w.isNotEmpty()) {
             if (al.isNotEmpty()) { inhalt.addView(c.bereich("Alben")); inhalt.addView(gitter(2, al.map { (x, l) -> Kachel(c, l.firstOrNull(), x.name, n(l.size) + ohne(x)) { a.albumOeffnen(x) }.apply { verhaeltnis = 1.5f; halten { Halten.album(a, x) } } })) }
             if (or.isNotEmpty()) { inhalt.addView(c.bereich("Ordner", sorten[sorte], weiter)); zeilen(or) }; if (mu.isNotEmpty()) { inhalt.addView(c.bereich("Ordner mit Musik")); zeilen(mu) }
@@ -360,7 +366,7 @@ class BreitesBild(c: Context, private val m: Medium?, private val t: String, pri
     }
 }
 class OrdnerZeile(c: Context, o: Ordner, tun: () -> Unit) : LinearLayout(c) {
-    init { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(66); setPadding(dp(20), dp(5), dp(20), dp(5)); background = welle(0x22C9A24A); contentDescription = "Ordner ${o.name}, ${o.anzahl}"; setOnClickListener { tun() }
+    init { tag = "o:${o.pfad}"; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(66); setPadding(dp(20), dp(5), dp(20), dp(5)); background = welle(0x22C9A24A); contentDescription = "Ordner ${o.name}, ${o.anzahl}"; setOnClickListener { tun() }
         addView(Bildchen(c, o.bild), lin(dp(52), dp(52)).apply { marginEnd = dp(16) }); addView(c.spalte().apply { addView(c.text(o.name, 16.5f)); val k = o.kinder.values.sortedByDescending { it.anzahl }.joinToString(", ") { it.name }; if (k.isNotEmpty()) addView(c.text(k, 13f, Stil.MATT).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); if (Sicht.weg(c, Sicht.ordnerSchl(o.pfad))) addView(c.text("Nicht in der Galerie", 13f, Stil.GOLD)) }, lin(0, INHALT, 1f)); addView(c.text(zahl(o.anzahl), 15f, Stil.MATT), lin(INHALT).apply { marginStart = dp(12) }) }
 }
 class Bildchen(c: Context, private val m: Medium?) : View(c) {

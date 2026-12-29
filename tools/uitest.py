@@ -35,7 +35,7 @@ def tippen(b): adb(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}")
 def finde(s, genau=False, t=8, nr=0):
     ende = time.time() + t; s = s.casefold()
     while True:
-        h = [k for k in knoten() if any((x.casefold() == s) if genau else (s in x.casefold()) for x in k[:2]) and (s.startswith("teilen") or not k[1].startswith("Teilen: "))]   # sonst träfe ein Liedname das Teilen-Zeichen in seiner Zeile
+        h = [k for k in knoten() if any((x.casefold() == s) if genau else (s in x.casefold()) for x in k[:2]) and (s.startswith("teilen") or not k[1].startswith("Teilen: ")) and ("klapp" in s or not k[1].startswith(("Aufklappen: ", "Zuklappen: ")))]   # sonst träfe ein Liedname das Teilen-Zeichen in seiner Zeile
         if len(h) > nr: return h[-1 - nr]   # zuletzt gezeichnet = oben
         if time.time() > ende: return None
         time.sleep(.6)
@@ -511,6 +511,20 @@ def main():
             if "\nscharf.jpg" not in a or "\nmatsch.jpg" not in a: raise RuntimeError("Foto in anderer Qualität ohne Auftrag gelöscht: " + a)
             return "eine Kopie weg, das ähnliche Video und beide Fotos bleiben"
         finally: geraet(f"rm -rf {o}"); scan(); neu()
+    @schritt("Zurück aus einem Ordner: die Liste steht, wo sie war")
+    def _():
+        o = "/sdcard/Pictures/Stelle"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=90).stdout
+        try:
+            run("mkdir -p /tmp/st; for i in $(seq -w 1 24); do ffmpeg -y -loglevel error -f lavfi -i color=0x8060$i:s=320x240 -frames:v 1 /tmp/st/$i.jpg; done", 90); geraet(f"for i in $(seq -w 1 24); do mkdir -p /sdcard/Pictures/Stelle$i; done")
+            run("for i in $(seq -w 1 24); do adb push /tmp/st/$i.jpg /sdcard/Pictures/Stelle$i/$i.jpg; done", 120); scan(); time.sleep(3); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Stelle14", 14); time.sleep(1.2)
+            def wo(): b = finde("Ordner Stelle14"); return b[2][1] if b else None
+            vor = wo(); tipp("Ordner Stelle14"); time.sleep(2); foto("stelle_drin"); zurueck(); time.sleep(1.5); nach = wo(); h = f"vorher {vor}, nachher {nach}"
+            if nach is None or abs(nach - vor) > 4: raise RuntimeError("Liste gesprungen: " + h)
+            # im Ordner ein Bild mit Herz versehen: die Übersicht baut sich dabei neu
+            tipp("Ordner Stelle14"); time.sleep(1.5); bild(); time.sleep(1); zurueck(2); time.sleep(1.5); adb("input keyevent HOME"); time.sleep(1); geraet("mkdir -p /sdcard/Pictures/Stelle99; cp /sdcard/Pictures/Stelle01/01.jpg /sdcard/Pictures/Stelle99/a.jpg"); scan(); adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(4); foto("stelle_nachher"); nach = wo()
+            if nach is None or abs(nach - vor) > 4: raise RuntimeError(f"Mit einem neuen Ordner darüber gesprungen: vorher {vor}, nachher {nach}")
+            return h + f", nach Wiederkommen {nach}"
+        finally: geraet("rm -rf /sdcard/Pictures/Stelle*"); scan(); neu()
     @schritt("Widget auf dem Startbildschirm")
     def _():
         neu(); tipp("Menü", True); tipp("Einstellungen", True); time.sleep(1); runter("Rückblick auf den Startbildschirm"); tipp("Rückblick auf den Startbildschirm"); time.sleep(2.5); foto("widget_frage"); k = next((x for x in knoten() if re.search(r"add (to|auto)", x[0], re.I)), None)
@@ -900,7 +914,7 @@ def main():
         try:
             run("ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=6 -c:a libmp3lame /tmp/mini.mp3; adb push /tmp/mini.mp3 /sdcard/Music/Einzeln.mp3")
             for o, n in (("Techno/Live", 9), ("Techno/Vinyl", 22), ("Handpan", 4)): run(f"rm -rf /tmp/ml; mkdir -p '/tmp/ml'; for i in $(seq -w 1 {n}); do cp /tmp/mini.mp3 /tmp/ml/{o.split('/')[-1]}$i.mp3; done; adb shell mkdir -p '{O}/{o}'; adb push /tmp/ml/. '{O}/{o}/'", 90)
-            scan(); farbvideo("wahl", "0x305030", 6, 0); scan(); videos_waehlen(1); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); foto("wahl_quellen"); braucht("Alle Lieder auf dem Handy"); runter("Sammlung"); tipp("Sammlung", True); time.sleep(.8); braucht("Handpan"); tipp("Techno", True); time.sleep(1); foto("wahl_ordner"); braucht("Alles aus „Techno“"); braucht("31"); tipp("Vinyl", True); time.sleep(1); braucht("22 Lieder"); foto("wahl_lieder"); wisch(.5, .8, .5, .3); time.sleep(.6)
+            scan(); farbvideo("wahl", "0x305030", 6, 0); scan(); videos_waehlen(1); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); foto("wahl_quellen"); braucht("Alle Lieder auf dem Handy"); runter("Sammlung"); tipp("Sammlung", True); time.sleep(.8); braucht("Handpan"); tipp("Aufklappen: Techno"); time.sleep(.8); braucht("Vinyl"); foto("wahl_klapp"); tipp("Zuklappen: Techno"); time.sleep(.8); braucht("Aufklappen: Techno"); tipp("Techno", True); time.sleep(1); foto("wahl_ordner"); braucht("Alles aus „Techno“"); braucht("31"); tipp("Vinyl", True); time.sleep(1); braucht("22 Lieder"); foto("wahl_lieder"); wisch(.5, .8, .5, .3); time.sleep(.6)
             zurueck(); braucht("Alles aus „Techno“"); zurueck(); braucht("Handpan"); zurueck(); braucht("Alle Lieder auf dem Handy"); tipp("Alles durchsuchen"); adb("input text handp"); time.sleep(1.2); foto("wahl_suche"); braucht("Handpan3"); braucht("4 Lieder"); tipp("Nach Name", True); time.sleep(.7); braucht("Neueste zuerst"); tipp("Neueste zuerst", True); time.sleep(.5); tipp("Kürzeste zuerst", True); time.sleep(.5); braucht("Nach Name"); tipp("Handpan2"); time.sleep(2); braucht("Musik beginnt bei")
             tipp("Antippen wählt"); time.sleep(1.5); braucht("Zuletzt benutzt"); foto("wahl_zuletzt"); tipp("Zuletzt benutzt"); time.sleep(1); braucht("Handpan2"); zurueck(2); time.sleep(1); braucht("Musik beginnt bei"); return "Quellen, Ordner, Unterordner, Suche, Reihenfolge, zuletzt benutzt"
         finally: adb(f"'rm -rf {O} /sdcard/Music/Einzeln.mp3'"); scan(); neu()
