@@ -1074,9 +1074,36 @@ def main():
         a = mono("/tmp/laut.mp4"); m = len(a) // 2; x = [float(np.sqrt(np.mean(t[9600:-9600] ** 2))) for t in (a[:m], a[m:])]; o = float(np.sqrt(np.mean(mono("/tmp/laut1.mp4")[9600:-9600] ** 2))); h = f"Stück 1 {x[0]:.4f}, Stück 2 {x[1]:.4f}, aufgenommen {o:.4f}"
         if x[0] > .02 * o or not 1.8 < x[1] / o < 2.2: raise RuntimeError("Mixer wirkt nicht: " + h)
         return h
+    @schritt("Film: Tonleiste, abtrennen, verschieben, kürzen, teilen, kopieren")
+    def _():
+        import numpy as np
+        adb("rm -f /sdcard/DCIM/Camera/leiste*")
+        for i, (n, farbe, hz) in enumerate((("leiste0", "0xA01818", 3000), ("leiste1", "0x187818", 5000))): run(f"ffmpeg -y -loglevel error -f lavfi -i color={farbe}:size=640x360:rate=30:duration=6 -f lavfi -i sine=frequency={hz}:duration=6 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-400 - i)} /tmp/{n}.mp4; adb push /tmp/{n}.mp4 /sdcard/DCIM/Camera/{n}.mp4", 90)
+        scan(); videos_waehlen(2); tipp("Stück 1,"); time.sleep(1); tipp("Musik", True); time.sleep(1); runter("Tonleiste"); foto("leiste_zeile"); tipp("Tonleiste", True); time.sleep(1.2); foto("leiste_leer"); braucht("Tonleiste: leer")
+        run("adb logcat -c"); tipp("Ton von Stück 1 abtrennen"); gemeldet("Der Ton liegt jetzt in der Tonleiste"); time.sleep(5); foto("leiste_ab"); b = finde("Tonleiste: 1 Tonstück")
+        def stand(): k = finde("Tonleiste: ")[1]; m = re.search(r"Nummer (\d+), ab (\d+):(\d+),(\d), Länge (\d+):(\d+),(\d), Zeile (\d+)", k); return (int(m[2]) * 60 + int(m[3]) + int(m[4]) / 10, int(m[5]) * 60 + int(m[6]) + int(m[7]) / 10, int(m[8]), k) if m else (None, None, None, k)
+        ab0, lang0, _z, text = stand()
+        if ab0 != 0 or not 5.8 <= lang0 <= 6.1: raise RuntimeError("Abgetrennt an der falschen Stelle: " + text)
+        x0, y0, x1, y1 = b[2]; dichte = int(re.search(r"(\d+)\s*$", adb("wm density"))[1]) / 160; zeile = y0 + int((62 + 20) * dichte); links = x0 + int(14 * dichte)
+        W, H = groesse(); pps = min(60 * dichte, (W - 28 * dichte) / 12)   # so viele Bildpunkte je Sekunde zeigt die Leiste am Anfang
+        adb(f"input swipe {int(links + 3 * pps)} {zeile} {int(links + 6.5 * pps)} {zeile} 900"); time.sleep(1.2); foto("leiste_geschoben"); ab1, lang1, _z, text1 = stand()
+        if not 2.5 < ab1 < 4.5 or abs(lang1 - lang0) > .11: raise RuntimeError("Ziehen verschiebt nicht richtig: " + text1)
+        ende = links + (ab1 + lang1) * pps; adb(f"input swipe {int(ende - 5 * dichte)} {zeile} {int(ende - 2 * pps)} {zeile} 900"); time.sleep(1.2); foto("leiste_gekuerzt"); ab2, lang2, _z, text2 = stand()
+        if not abs(ab2 - ab1) < .11 or not 3 < lang2 < lang1 - 1: raise RuntimeError("Der Griff kürzt nicht: " + text2)
+        runter("Tonstück +1 s"); foto("leiste_knoepfe"); tipp("Entfernen", True); time.sleep(1.2); tipp("Rückgängig", True); time.sleep(1.5); foto("leiste_zurueck")
+        if "1 Tonstück" not in finde("Tonleiste: ")[1]: raise RuntimeError("Rückgängig holt das Tonstück nicht zurück: " + finde("Tonleiste: ")[1])
+        film_holen("/tmp/leiste.mp4"); a = mono("/tmp/leiste.mp4")
+        def kraft(v, bis, f): x = a[int(v * 48000):int(bis * 48000)]; t = np.arange(len(x)) / 48000; return float(abs(np.sum(x * np.exp(-2j * np.pi * f * t))) * 2 / max(1, len(x)) / 32768)
+        n = len(a) / 48000; mitte = ab2 + lang2 / 2; h = f"ab {ab2}, Länge {lang2}, Film {n:.1f} s; 3000 Hz vorn {kraft(.3, ab2 - .4, 3000):.4f}, im Stück {kraft(mitte - .5, mitte + .5, 3000):.4f}, danach {kraft(min(ab2 + lang2 + .3, n - 1), n - .4, 3000):.4f}; 5000 Hz am Ende {kraft(n - 2, n - .6, 5000):.4f}"
+        if kraft(mitte - .5, mitte + .5, 3000) < .03 or kraft(.3, ab2 - .4, 3000) > .004: raise RuntimeError("Der abgetrennte Ton liegt im Film falsch: " + h)
+        if kraft(n - 2, n - .6, 5000) < .03: raise RuntimeError("Der Ton des zweiten Videos fehlt: " + h)
+        # Entwurf: die Tonleiste ist wieder da, teilen und kopieren
+        neu(); tipp("Alben", True); time.sleep(1.5); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); k = next(k for k in knoten() if k[0].startswith("Film vom")); tippen(k[2]); time.sleep(3); tipp("Musik", True); time.sleep(1); runter("Tonleiste"); braucht("1 eigenes Tonstück"); tipp("Tonleiste", True); time.sleep(1.5)
+        b = finde("Tonleiste: 1 Tonstück")[2]; y = b[1] + int(82 * dichte); xm = int(links + mitte * pps); adb(f"input tap {xm} {y}"); time.sleep(1); adb(f"input tap {xm} {y}"); time.sleep(1); foto("leiste_wieder"); tipp("Teilen", True); time.sleep(1.2); braucht("2 Tonstücke"); foto("leiste_geteilt"); tipp("Verdoppeln", True); time.sleep(1.2); braucht("3 Tonstücke"); foto("leiste_doppelt"); neu(); adb("rm -f /sdcard/DCIM/Camera/leiste*"); scan()
+        return h
     @schritt("Hauptvideo: Ton läuft durch, eigener Ton, herausschneiden, trennen")
     def _():
-        weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/haupt*")
+        weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/haupt* /sdcard/DCIM/Camera/leiste*")
         # Das Hauptvideo wird mit der Zeit heller und höher: So sieht und hört man, welche Stelle läuft
         quellen = (("haupt0", 4, "color=0xA01818:size=640x360:rate=30:duration=4", "sine=frequency=3000:duration=4"), ("haupt1", 16, "color=white:size=640x360:rate=30:duration=16,fade=t=in:st=0:d=16", "aevalsrc='0.3*sin(2*PI*(400*t+25*t*t))':s=48000:d=16"), ("haupt2", 4, "color=0x187818:size=640x360:rate=30:duration=4", "sine=frequency=5000:duration=4"))
         for i, (n, _s, b, t) in enumerate(quellen): run(f"ffmpeg -y -loglevel error -f lavfi -i \"{b}\" -f lavfi -i \"{t}\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-300 - i)} /tmp/{n}.mp4; adb push /tmp/{n}.mp4 /sdcard/DCIM/Camera/{n}.mp4", 90)

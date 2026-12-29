@@ -3,13 +3,15 @@ package de.gansklebrig.piks
 /** Bringt einen Film auf die Länge seiner Musik. Dieselbe Rechnung wie am PC (`Plan.strecken`), dort mit Tests für alle Arten. */
 object Strecken {
     const val VON_SELBST = 0; const val TEMPO = 1; const val WIEDERHOLEN = 2
-    /** Bringt den Film auf die Länge der Musik. [ganz] = ab dem Anfang des Lieds, sonst ab der gewählten Stelle. Gesperrte Stücke behalten ihre Länge. */
-    fun strecken(p: FilmPlan, art: Int, ganz: Boolean) = with(p) { val l = clips
-        val mu = musik?.takeIf { tonVideo == null } ?: throw Arbeit.Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Arbeit.Grund("Im Film ist noch nichts.")
+    /** Bringt den Film auf die Länge der Musik. [ganz] = ab dem Anfang des Lieds, sonst ab der gewählten Stelle. [bis] > 0: nur so lang (ms im Film), etwa weil die Musik gekürzt ist; dann geht es auch ohne Filmmusik, nur mit der Tonleiste. Gesperrte Stücke behalten ihre Länge. */
+    fun strecken(p: FilmPlan, art: Int, ganz: Boolean, bis: Long = 0) = with(p) { val l = clips
+        val mu = musik?.takeIf { tonVideo == null }; if (mu == null && bis <= 0) throw Arbeit.Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Arbeit.Grund("Im Film ist noch nichts.")
+        // Endete die Musik vor dem Film, endet der Film jetzt mit ihr
+        if (bis > 0) l.indexOfLast { it.haupt > .005f }.let { i -> if (i >= 0) for (k in i + 1 until l.size) l[k].haupt = l[i].haupt }
         // Was gerade zu sehen ist, wird zur Grundlage; Rampen werden gleichmäßig, sobald sich das Tempo ändern muss
         val g0 = grenzen(); val alt = l.indices.map { i -> l[i].kopie().also { k -> val q = quelle(i); if (k.video) { k.von = q.first; k.bis = q.second } else k.bis = (g0[i + 1] - g0[i]) / 1000 } }; val lang0 = LongArray(l.size) { (g0[it + 1] - g0[it]) / 1000 }
-        if (!getaktet) { if (ganz) musikAb = 0; l.clear(); l += strecke(alt, lang0, mu.dauer - musikAb, art, 1.0) { k, n -> if (!k.video) k.bis = n }; return@with }
-        val t = takt!!; val per = 60000 / t.bpm; val e0 = if (ganz) t.naechster(0.0).let { x -> var i = x; while (t.zeit(i) < -1e-6) i++; i } else erster; var ende = e0 + 1; while (t.zeit(ende + 1) <= mu.dauer / 1000.0 + .02) ende++
+        if (!getaktet) { if (ganz) musikAb = 0; l.clear(); l += strecke(alt, lang0, if (bis > 0) bis else mu!!.dauer - musikAb, art, 1.0) { k, n -> if (!k.video) k.bis = n }; return@with }
+        val t = takt!!; val per = 60000 / t.bpm; val e0 = if (ganz) t.naechster(0.0).let { x -> var i = x; while (t.zeit(i) < -1e-6) i++; i } else erster; var ende = e0 + 1; val schluss = musik!!.dauer / 1000.0; val grenze = if (bis > 0) minOf(schluss, t.zeit(e0) + bis / 1000.0) else schluss; while (t.zeit(ende + 1) <= grenze + .02) ende++
         val tun = { k: Clip, n: Long -> k.schlaege = n.toInt() }; val d = dropStueck; val db = if (d > 0) t.naechster(drop / 1000) else -1
         if (d > 0 && db > e0 && db < ende && art != WIEDERHOLEN) { val vorn = strecke(alt.subList(0, d), lang0.copyOfRange(0, d), (db - e0).toLong(), art, per, tun); val hinten = strecke(alt.subList(d, alt.size), lang0.copyOfRange(d, alt.size), (ende - db).toLong(), art, per, tun); l.clear(); l += vorn; l += hinten; l.forEachIndexed { i, k -> k.drop = i == vorn.size } }
         else { l.clear(); l += strecke(alt, lang0, (ende - e0).toLong(), art, per, tun); l.forEach { it.drop = false }; drop = -1.0; musikAb = Math.round(t.zeit(e0) * 1000) }
