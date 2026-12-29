@@ -99,6 +99,8 @@ class Blatt(c: Context, private val zu: (() -> Unit)? = null) : FrameLayout(c), 
     fun dazu(v: View, p: LinearLayout.LayoutParams = lin()): Blatt { inhalt.addView(v, p); return this }
 
     fun zeigen(): Blatt {
+        // Eine noch offene Tastatur (etwa von der Ordnersuche) läge sonst über dem Blatt; Blätter mit Eingabe holen sie sich danach selbst
+        context.act.currentFocus?.let { context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0) }
         context.act.schichtAuf(this)
         post {
             tafel.translationY = tafel.height.toFloat()
