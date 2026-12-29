@@ -130,7 +130,14 @@ def bestand():
         gps = "-GPSLatitude=47.42 -GPSLatitudeRef=N -GPSLongitude=10.98 -GPSLongitudeRef=E" if n in ("berge", "see", "nebel") else "-GPSLatitude=48.13 -GPSLatitudeRef=N -GPSLongitude=11.58 -GPSLongitudeRef=E" if n.startswith("feuer") else ""
         run(f"exiftool -q -overwrite_original '-DateTimeOriginal={t}' -Make=Sony '-Model=XQ-EC54' -FNumber=1.9 -ISO=400 -ExposureTime=0.01 {gps} {d}/{z}/{n}.jpg")
     # Personen: amtliche Porträts (gemeinfrei) aus den Beispielen von face_recognition, nur für diesen Testlauf geladen
-    for i, n in enumerate(("obama.jpg", "obama2.jpg", "two_people.jpg", "biden.jpg")): run(f"curl -sSL -o {d}/kam/p{i}.jpg https://raw.githubusercontent.com/ageitgey/face_recognition/master/examples/{n}"); run(f"exiftool -q -overwrite_original '-DateTimeOriginal=2023:05:0{i+1} 12:00:00' {d}/kam/p{i}.jpg")
+    for i, n in enumerate(("obama.jpg", "obama2.jpg", "two_people.jpg", "biden.jpg")):
+        z = f"{d}/kam/p{i}.jpg"; wege = ("https://raw.githubusercontent.com/ageitgey/face_recognition/master/examples/", "https://cdn.jsdelivr.net/gh/ageitgey/face_recognition@master/examples/")
+        for weg in wege * 4:   # drei Emulatoren laden zugleich; manchmal weist GitHub einen ab, dann fehlten die Personen in allen Schritten
+            run(f"rm -f {z}; curl -fsSL -m 40 -o {z} {weg}{n}")
+            if run(f"identify -format '%m' {z}").strip() == "JPEG": break
+            time.sleep(8)
+        else: raise RuntimeError("Testbild lässt sich nicht laden: " + n)
+        run(f"exiftool -q -overwrite_original '-DateTimeOriginal=2023:05:0{i+1} 12:00:00' {z}")
     run(f"convert {d}/kam/feuer1.jpg -rotate 90 {d}/sc/Screenshot_1.png"); run(f"convert -size 300x300 plasma:orange-black plasma:gold-black plasma:red-black -delay 30 -loop 0 {d}/wa/party.gif")
     run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30:duration=20 -f lavfi -i sine=frequency=330:duration=20 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time=2026-12-20T15:00:00Z {d}/kam/video.mp4", 120)
     run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=320x180:rate=15:duration=240 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=2018-03-01T15:00:00Z {d}/kam/lang.mp4", 120)

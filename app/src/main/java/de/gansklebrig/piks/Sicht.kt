@@ -62,7 +62,8 @@ object Sicht {
         if (d != null) b.zeile(R.drawable.ic_raster, "Nicht in der Galerie", "Gehört zu „${Ordner.schoen(d.substringAfterLast('/'))}“, das ganz fehlt") { wahl(a) }
         else if (weg(a, k)) b.zeile(R.drawable.ic_raster, "Wieder in der Galerie zeigen", "Gerade nur hier zu finden") { umschalten(a, k, name) }
         else b.zeile(R.drawable.ic_raster, "Nicht in der Galerie zeigen", "Dann nur noch hier zu finden, auch nicht unter Personen und Dingen") { umschalten(a, k, name) }
-        if (k.startsWith("o:")) { val p = k.substring(2); val n = Lager.audio.count { it.datei == null && unter(it.pfad.trim('/'), p) }; if (n > 0) b.zeile(R.drawable.ic_ton, "Reiner Musikordner", "Bilder daraus nirgends zeigen, ${lieder(n)} für Filme behalten") {
+        if (k.startsWith("o:")) { val p = k.substring(2); val n = Lager.audio.count { it.datei == null && unter(it.pfad.trim('/'), p) }; // ohne Erlaubnis für Musik kennt Piks die Lieder nicht; dann entscheidet der Name
+            if (n > 0 || p.split('/').any { it.equals("Music", true) || it.equals("Musik", true) }) b.zeile(R.drawable.ic_ton, "Reiner Musikordner", "Bilder daraus nirgends zeigen, " + (if (n > 0) lieder(n) else "die Lieder") + " für Filme behalten") {
             // „Music“ mit einem einzigen Ordner darin steht als eine Zeile da; gemeint ist dann ganz „Music“, auch für Alben, die noch dazukommen
             val oben = p.substringBefore('/'); val ganz = (oben.equals("Music", true) || oben.equals("Musik", true)) && Lager.alle.none { unter(it.pfad, oben) && !unter(it.pfad, p) }; nurMusik(a, if (ganz) oben else p, true) } } }
     private fun lieder(n: Int) = if (n == 1) "1 Lied" else "${zahl(n)} Lieder"
