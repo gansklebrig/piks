@@ -522,7 +522,7 @@ def main():
             if nach is None or abs(nach - vor) > 4: raise RuntimeError("Liste gesprungen: " + h)
             # im Ordner ein Bild mit Herz versehen: die Übersicht baut sich dabei neu
             tipp("Ordner Stelle14"); time.sleep(1.5); bild(); time.sleep(1); zurueck(2); time.sleep(1.5); adb("input keyevent HOME"); time.sleep(1); geraet("mkdir -p /sdcard/Pictures/Stelle99; cp /sdcard/Pictures/Stelle01/01.jpg /sdcard/Pictures/Stelle99/a.jpg"); scan(); adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(4); foto("stelle_nachher"); nach = wo()
-            if nach is None: raise RuntimeError("Nach dem Wiederkommen steht die Liste woanders")
+            if nach is None or abs(nach - vor) > 4: raise RuntimeError(f"Mit einem neuen Ordner darüber gesprungen: vorher {vor}, nachher {nach}")
             return h + f", nach Wiederkommen {nach}"
         finally: geraet("rm -rf /sdcard/Pictures/Stelle*"); scan(); neu()
     @schritt("Widget auf dem Startbildschirm")
