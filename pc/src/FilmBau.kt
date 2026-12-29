@@ -1,5 +1,7 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.TonTeil
+import de.gansklebrig.piks.Tonband
 import de.gansklebrig.piks.Farbe
 import de.gansklebrig.piks.Lage
 import de.gansklebrig.piks.Tabelle
@@ -133,34 +135,39 @@ object FilmBau {
     fun ton(p: Plan, g: LongArray, ziel: Ablage, ab: () -> Boolean): Boolean {
         fun st(us: Long): Long { return us * TON / 1_000_000 }
         val n = st(g.last()); val hoerbar = p.l.map { it.video && it.normal && !p.zumTon(it) && it.laut * p.tonLaut > .005f && Spur.von(it.d).ton }; val orig = hoerbar.any { it }; val mu = p.musik?.takeIf { p.musikLaut > .005f && (p.l.isEmpty() || p.l.any { it.haupt > .005f }) }
-        if (!orig && mu == null) return false
-        val fa = zwischen(p, "orig", ".pcm"); val fb = zwischen(p, "musik", ".pcm"); val laut = FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }; val grenze = LongArray(p.l.size + 1) { st(g[it]) }
+        val band = p.tonband.any { it.laut > .005f && it.ab * 1000 < g.last() }; if (!orig && mu == null && !band) return false
+        val fc = zwischen(p, "band", ".pcm"); val fa = zwischen(p, "orig", ".pcm"); val fb = zwischen(p, "musik", ".pcm"); val laut = FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }; val grenze = LongArray(p.l.size + 1) { st(g[it]) }
         try {
             if (orig) BufferedOutputStream(fa.aus(), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (hoerbar[i]) Ff.ton(k.d.ein, p.quelle(i, g).first * 1000, m, o, ab, Spur.von(k.d).mono) else Ff.stille(m * 4, o) } }
             if (mu != null) BufferedOutputStream(fb.aus(), 1 shl 16).use { Ff.ton(mu.ein, p.musikAbUs, n, it, ab, Spur.von(mu).mono) }
-            val raum = if (orig && mu != null && p.platz) vortritt(fa, n, grenze, laut) else null; val je = (TON * Vortritt.SCHRITT).toInt()
+            if (band) band(p, n, fc, ab)
+            val raum = if ((orig || band) && mu != null && p.platz) vortritt(if (orig) fa else null, if (band) fc else null, n, grenze, laut) else null; val je = (TON * Vortritt.SCHRITT).toInt()
             fun platz(q: Long): Float { if (raum == null || raum.isEmpty()) return 1f; val x = q / je.toFloat(); val i = x.toInt().coerceIn(0, raum.size - 1); val a = raum[i]; return a + (raum[min(i + 1, raum.size - 1)] - a) * (x - i).coerceIn(0f, 1f) }
-            val a = if (orig) BufferedInputStream(fa.ein(), 1 shl 16) else null; val b = if (mu != null) BufferedInputStream(fb.ein(), 1 shl 16) else null; val pa = ByteArray(8192); val pb = ByteArray(8192); val z = ByteArray(8192)
+            val a = if (orig) BufferedInputStream(fa.ein(), 1 shl 16) else null; val b = if (mu != null) BufferedInputStream(fb.ein(), 1 shl 16) else null; val c = if (band) BufferedInputStream(fc.ein(), 1 shl 16) else null; val pa = ByteArray(8192); val pb = ByteArray(8192); val pc = ByteArray(8192); val z = ByteArray(8192)
             fun w(q: ByteArray, x: Int): Float { return ((q[x].toInt() and 255) or (q[x + 1].toInt() shl 8)).toShort().toFloat() }
             BufferedOutputStream(ziel.aus(), 1 shl 16).use { o ->
-                o.write(wavKopf(n, TON, 2)); val aus = if (p.ausblenden) min(n / 2f, TON * 2.5f) else TON * .3f; val ein = TON * if (p.getaktet) .003f else .2f; val schluss = TON * .15f; var k = 0L; var i = 0; var gg = p.l.firstOrNull()?.haupt ?: 1f; val grenz = (orig && mu != null) || p.musikLaut > 1 || laut.any { it > 1 }
+                o.write(wavKopf(n, TON, 2)); val aus = if (p.ausblenden) min(n / 2f, TON * 2.5f) else TON * .3f; val ein = TON * if (p.getaktet) .003f else .2f; val schluss = TON * .15f; var k = 0L; var i = 0; var gg = p.l.firstOrNull()?.haupt ?: 1f; val grenz = (orig && mu != null) || band || p.musikLaut > 1 || laut.any { it > 1 }
                 while (k < n) {
-                    if (ab()) throw InterruptedException("abgebrochen"); val m = min(2048L, n - k).toInt(); a?.voll(pa, m * 4); b?.voll(pb, m * 4)
+                    if (ab()) throw InterruptedException("abgebrochen"); val m = min(2048L, n - k).toInt(); a?.voll(pa, m * 4); b?.voll(pb, m * 4); c?.voll(pc, m * 4)
                     for (j in 0 until m) { val q = k + j; while (i < laut.size - 1 && q >= grenze[i + 1]) i++
                         // vier Tausendstel ein und aus an jedem Schnitt, damit im Originalton nichts knackt
                         val ge = min(1f, (n - q) / schluss); val gt = laut[i] * min(1f, min(q - grenze[i], grenze[i + 1] - q) / 192f); gg += ((p.l.getOrNull(i)?.haupt ?: 1f) - gg) * .002f; val gm = if (b != null) p.musikLaut * gg * min(1f, q / ein) * min(1f, (n - q) / aus) * platz(q) else 0f
-                        for (s in 0..1) { val x = j * 4 + s * 2; var v = 0f; if (a != null) v += w(pa, x) * gt; if (b != null) v += w(pb, x) * gm
+                        for (s in 0..1) { val x = j * 4 + s * 2; var v = 0f; if (a != null) v += w(pa, x) * gt; if (b != null) v += w(pb, x) * gm; if (c != null) v += w(pc, x) * Tonband.GEWICHT
                             if (grenz) { val e = abs(v) / 32767f; if (e > .8f) v = Math.signum(v) * 32767f * (.8f + .2f * Math.tanh(((e - .8f) / .2f).toDouble()).toFloat()) }
                             val r = Math.round(v * ge).coerceIn(-32768, 32767); z[x] = r.toByte(); z[x + 1] = (r shr 8).toByte() } }
                     o.write(z, 0, m * 4); k += m } }
-            a?.close(); b?.close(); return true
-        } finally { fa.weg(); fb.weg() }
+            a?.close(); b?.close(); c?.close(); return true
+        } finally { fa.weg(); fb.weg(); fc.weg() }
     }
+    /** Alles aus der Tonleiste in eine Rohdatei */
+    private fun band(p: Plan, n: Long, ziel: Ablage, ab: () -> Boolean) = BufferedOutputStream(ziel.aus(), 1 shl 16).use { o -> Tonband.mischen(p.tonband, n, TON, o, { i -> val f = zwischen(p, "ton$i", ".pcm"); object : Tonband.Zwischen { override fun aus() = f.aus(); override fun ein() = f.ein(); override fun weg() = f.weg() } }, { i, von, m, aus -> val d = p.tonband[i].d; if (Spur.von(d).ton) Ff.ton(d.ein, von, m, aus, ab, Spur.von(d).mono) else Ff.stille(m * 4, aus) }, ab) }
     /** Wie laut die Musik gerade sein darf, für die Vorschau im Fenster */
-    fun platzKurve(p: Plan): FloatArray? { val g = p.grenzen(); val grenze = LongArray(p.l.size + 1) { g[it] * TON / 1_000_000 }; val f = zwischen(p, "platz", ".pcm")
-        try { var da = false; BufferedOutputStream(f.aus(), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (k.video && k.normal && k.laut * p.tonLaut > .005f && Spur.von(k.d).ton) { da = true; Ff.ton(k.d.ein, p.quelle(i, g).first * 1000, m, o, { false }, Spur.von(k.d).mono) } else Ff.stille(m * 4, o) } }; return if (da) vortritt(f, grenze.last(), grenze, FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }) else null } finally { f.weg() } }
-    private fun vortritt(f: Ablage, n: Long, grenze: LongArray, laut: FloatArray): FloatArray { val v = Vortritt(TON); var q = 0L; var i = 0; val b = ByteArray(1 shl 14)
-        BufferedInputStream(f.ein(), 1 shl 16).use { e -> var rest = min(n * 4, f.laenge); while (rest > 0) { val m = min(rest, b.size.toLong()).toInt(); if (!e.voll(b, m)) break; rest -= m; var p = 0; while (p < m) { while (i < laut.size - 1 && q >= grenze[i + 1]) i++; val w = ((b[p].toInt() and 255) or (b[p + 1].toInt() shl 8)).toShort() + ((b[p + 2].toInt() and 255) or (b[p + 3].toInt() shl 8)).toShort(); v.rein(w / 65536f * laut[i]); p += 4; q++ } } }
+    fun platzKurve(p: Plan): FloatArray? { val g = p.grenzen(); val grenze = LongArray(p.l.size + 1) { g[it] * TON / 1_000_000 }; val f = zwischen(p, "platz", ".pcm"); val fc = zwischen(p, "platzb", ".pcm"); val n = grenze.last(); val band = p.tonband.any { it.laut > .005f && it.ab * 1000 < g.last() }
+        try { var da = false; BufferedOutputStream(f.aus(), 1 shl 16).use { o -> p.l.forEachIndexed { i, k -> val m = grenze[i + 1] - grenze[i]; if (k.video && k.normal && k.laut * p.tonLaut > .005f && Spur.von(k.d).ton) { da = true; Ff.ton(k.d.ein, p.quelle(i, g).first * 1000, m, o, { false }, Spur.von(k.d).mono) } else Ff.stille(m * 4, o) } }; if (band) band(p, n, fc) { false }; return if (da || band) vortritt(if (da) f else null, if (band) fc else null, n, grenze, FloatArray(p.l.size) { p.l[it].laut * p.tonLaut }) else null } finally { f.weg(); fc.weg() } }
+    /** [f] = Originalton mit der Lautstärke je Stück, [band] = fertig gemischte Tonleiste */
+    private fun vortritt(f: Ablage?, band: Ablage?, n: Long, grenze: LongArray, laut: FloatArray): FloatArray { val v = Vortritt(TON); var q = 0L; var i = 0; val b = ByteArray(1 shl 14); val c = ByteArray(1 shl 14); fun w(x: ByteArray, p: Int) = ((x[p].toInt() and 255) or (x[p + 1].toInt() shl 8)).toShort() + ((x[p + 2].toInt() and 255) or (x[p + 3].toInt() shl 8)).toShort()
+        val e = f?.let { BufferedInputStream(it.ein(), 1 shl 16) }; val d = band?.let { BufferedInputStream(it.ein(), 1 shl 16) }
+        try { var rest = n * 4; while (rest > 0) { val m = min(rest, b.size.toLong()).toInt(); if (e?.voll(b, m) == false || d?.voll(c, m) == false) break; rest -= m; var p = 0; while (p < m) { while (i < laut.size - 1 && q >= grenze[i + 1]) i++; v.rein(w(b, p) / 65536f * (laut.getOrNull(i) ?: 0f) + w(c, p) / 65536f * Tonband.GEWICHT); p += 4; q++ } } } finally { e?.close(); d?.close() }
         return v.verlauf() }
     fun wavKopf(n: Long, rate: Int, kanaele: Int): ByteArray { val d = (n * 2 * kanaele).toInt(); return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).put("RIFF".toByteArray()).putInt(36 + d).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(kanaele.toShort()).putInt(rate).putInt(rate * 2 * kanaele).putShort((2 * kanaele).toShort()).putShort(16).put("data".toByteArray()).putInt(d).array() }
 

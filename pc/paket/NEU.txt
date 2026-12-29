@@ -1,8 +1,4 @@
-Musikordner, Bandcamp, Teilen, Titelbilder
+Tonleiste
 
-- Reine Musikordner: Piks nimmt daraus nur die Lieder, Plattenhüllen erscheinen nicht mehr in der Galerie. Einstellungen, „Ordner“, dort „Nur Musik“ oder „Musikordner hinzufügen“.
-- Neue Seite „Musik“ mit deiner Bandcamp-Sammlung: einmal anmelden, dann jedes gekaufte Lied für deine Filme holen.
-- Lieder teilen: bei Bandcamp den Link, eigene Lieder als Datei für WhatsApp und Co.
-- Titelbild für Ordner und Alben: aus dem Ordner, aus allen Bildern oder jede Datei auf dem PC.
-- Seitliche Maustasten gehen eine Seite zurück und vor.
-- Taste F schaltet beim Ansehen den ganzen Bildschirm an und aus. Favorit ist dort jetzt H.
+- Unter dem Film gibt es jetzt eine eigene Leiste für Ton: Ton vom Video abtrennen, verschieben, kürzen, teilen, kopieren, ein- und ausblenden, bis zu sechs Töne übereinander.
+- Lieder, Geräusche oder den Ton anderer Videos an jede Stelle legen. Zu finden über „Ton“ neben „Titelkarte“ oder mit der Taste T.

@@ -90,6 +90,16 @@ Ganz oben unter „Ganzer Film“ steht das **Profil**. Es merkt sich alle Einst
 
 Links auf **Doppelte**, dann oben „Fast gleich“ oder „Unscharf“. „Fast gleich“ sammelt Fotos, die kurz hintereinander entstanden sind und beinahe dasselbe zeigen, das schärfste steht vorn. „Nur das beste“ markiert den Rest, Favoriten und bearbeitete Bilder nie. Gelöscht wird nur Markiertes, und nur in den Papierkorb.
 
+## Tonleiste
+Unter dem Film liegt eine Leiste nur für den Ton, unabhängig vom Bild. Über „Ton“ neben „Titelkarte“ oder mit der Taste **T**:
+- **Abtrennen:** Der Ton eines Stücks oder aller Stücke wird ein eigenes Tonstück. Das Bild bleibt und ist danach stumm.
+- **Dazulegen:** ein Lied, ein Geräusch oder der Ton eines anderen Videos, an der Marke. „Musik des Films in die Tonleiste“ macht auch die Filmmusik frei beweglich, der Takt bleibt.
+- **Verschieben:** ziehen, auch in eine andere Zeile. Bis zu sechs Töne klingen übereinander. Das Stück rastet an Schnitten, Schlägen und anderen Tönen ein, mit gedrückter Alt-Taste nicht.
+- **Kürzen und verlängern:** an den goldenen Rändern ziehen. Die weißen Punkte blenden ein und aus.
+- **Teilen:** S an der Marke. **Kopieren:** Strg C und Strg V, oder mit gedrückter Strg-Taste ziehen. **Verdoppeln:** D. **Entfernen:** Entf.
+- Rechts unter „Ton“ stehen Lautstärke, Blenden und der genaue Beginn.
+Ein Tonstück bleibt an seiner Zeit im Film, auch wenn du danach Bilder schneidest.
+
 ## Videocollage
 Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
 - **Anordnung:** zwei, drei oder vier Felder oder ein kleines Fenster im großen Bild. Das Fenster ziehst du an seinen Platz, die Ecke ändert die Größe. Es kann rund sein und später erscheinen.

@@ -1,5 +1,7 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.TonTeil
+import de.gansklebrig.piks.Tonband
 import de.gansklebrig.piks.Angleich
 import de.gansklebrig.piks.Ausschnitt
 import de.gansklebrig.piks.AutoSchnitt
@@ -58,6 +60,13 @@ class Stueck(val d: Ding) {
 /** Was in einer freien Fläche neben oder über einem Stück läuft: von [ab] bis [bis] (µs im Film) die Aufnahme [d] ab [von] ms. [ort] = links, oben, Breite, Höhe als Anteil. */
 class Rand(val i: Int, val seite: Int, val ab: Long, val bis: Long, val d: Ding, val von: Long, val tempo: Float, val ort: DoubleArray)
 
+/** Ein Stück in der Tonleiste ([Tonband]) samt seiner Quelle: ein Lied oder der Ton eines Videos */
+class Tonstueck(val d: Ding) : TonTeil() {
+    override val quelle: Any get() = d.id
+    fun json(): Map<String, Any?> = mapOf("id" to d.id, "von" to von, "bis" to bis, "ab" to ab, "laut" to laut, "ein" to ein, "aus" to aus, "zeile" to zeile)
+    companion object { fun lies(j: J): Tonstueck? { val d = Bestand.ding(j.s("id")) ?: return null; if (d.art == BILD) return null; return Tonstueck(d).also { it.von = j.l("von"); it.bis = j.l("bis"); it.ab = j.l("ab"); it.laut = j.f("laut", 1f); it.ein = j.i("ein"); it.aus = j.i("aus"); it.zeile = j.i("zeile"); it.richten(d.dauer) } } }
+}
+
 /** Ein Film: dieselbe Rechnung wie `FilmPlan` am Handy. [grenzen] ist die eine Quelle aller Schnittzeiten, direkt aus dem Raster und nie aufsummiert. */
 class Plan {
     val l = ArrayList<Stueck>()
@@ -72,11 +81,13 @@ class Plan {
     var imTakt = false; var takt: Takt? = null; var dBpm = 0f; var dMs = 0f
     /** Drop in ms der Musik, −1 = keiner; das Stück mit `drop` beginnt genau dort */
     var drop = -1.0
+    /** Tonleiste: freie Tonstücke unter dem Film, unabhängig von seinen Schnitten */
+    val tonband = ArrayList<Tonstueck>()
     /** Material für den Autoschnitt, auch wenn gerade nichts davon im Film ist */
     var quellen: List<String> = emptyList()
 
     /** Etwas darin kommt aus dem Tresor: Dann bleibt auch jeder Zwischenstand und der fertige Film verschlüsselt ([Kammer]) */
-    val geheim: Boolean get() = l.any { Kammer.ist(it.herkunft) } || musik?.geheim == true || quellen.any(Kammer::ist)
+    val geheim: Boolean get() = l.any { Kammer.ist(it.herkunft) } || musik?.geheim == true || tonband.any { it.d.geheim } || quellen.any(Kammer::ist)
     val getaktet get() = imTakt && musik != null && takt != null
     private val dropStueck get() = if (drop < 0) -1 else l.indexOfFirst { it.drop }
     val erster: Int get() {
@@ -195,7 +206,7 @@ class Plan {
     }
 
     fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "profil" to profil, "weich" to weich, "hand" to hand, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter, "feuer" to feuer, "spur" to spur,
-        "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
+        "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "tonband" to tonband.map { it.json() }, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
 
     /** Was die Oberfläche zum Zeichnen braucht. Übergänge, Rampen und Fahrten kommen fertig gerechnet, damit die Vorschau nichts nachbauen muss. */
     fun ansicht(): Map<String, Any?> {
@@ -236,6 +247,7 @@ class Plan {
             p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
             p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(2000); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
+            j.a("tonband").mapNotNull { Tonstueck.lies(J(it)) }.take(Tonband.HOECHSTENS).forEach { p.tonband += it }
             val m = p.musik
             if (m != null && p.imTakt) p.takt = Lied.hoeren(m).takt?.let { r -> r.kopie().also { if (p.dBpm != 0f) it.tempo(r.bpm + p.dBpm, if (p.drop >= 0) p.drop / 1000 else p.musikAb / 1000.0); it.schub = p.dMs / 1000.0 } }
             // Wo das Hauptvideo zu Ende ist, kann es nichts Passendes mehr zeigen: Das Stück endet dann mit ihm
