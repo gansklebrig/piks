@@ -94,4 +94,22 @@ object Laengen {
             var s = (Math.abs(rest) * 1000).toInt() + (if (o.toSet().size < 2) 500 else 0); for (i in 2 until n) if (o[i] == o[i - 1] && o[i] == o[i - 2]) s++; if (s < wert) { wert = s; best = o } }
         return best
     }
+    /**
+     * Wie [zufall], aber nur aus den Längen in [erlaubt]. Die Summe bleibt, wenn sie sich mit diesen Längen und mit Abwechslung erreichen lässt;
+     * liegt sie dafür zu nah am kürzesten oder längsten Wert, wird frei gemischt und der Film kürzer oder länger. Ein Stück, für das jede
+     * erlaubte Länge zu lang ist, bekommt die größte Zweierlänge, die noch hineinpasst.
+     */
+    fun auswahl(hoechst: LongArray, summe: Long, erlaubt: LongArray, z: java.util.Random): LongArray {
+        val n = hoechst.size; if (n == 0 || erlaubt.isEmpty()) return zufall(hoechst, summe, z)
+        val w = Array(n) { i -> erlaubt.filter { it <= maxOf(1L, hoechst[i]) }.sorted().toLongArray().ifLeer { longArrayOf(java.lang.Long.highestOneBit(maxOf(1L, hoechst[i]))) } }
+        val klein = w.sumOf { it.first() }; val gross = w.sumOf { it.last() }; val halten = summe >= klein * 5 / 4 && summe <= maxOf(klein, gross * 4 / 5) && gross > klein
+        // Ohne feste Summe höchstens das Achtfache der kürzesten Länge, sonst bestimmt ein einziges sehr langes Stück den ganzen Film
+        val frei = Array(n) { i -> w[i].filter { it <= w[i].first() * 8 }.toLongArray() }
+        var best = LongArray(0); var wert = Long.MAX_VALUE
+        repeat(40) { val o = LongArray(n) { i -> frei[i][z.nextInt(frei[i].size)] }; var s = o.sum()
+            if (halten) { var k = 0; while (s != summe && k++ < 40 * n + 200) { val i = z.nextInt(n); val v = w[i][z.nextInt(w[i].size)]; val t = s - o[i] + v; if (Math.abs(t - summe) <= Math.abs(s - summe)) { s = t; o[i] = v } } }
+            var p = (if (halten) Math.abs(s - summe) * 1000 else 0L) + (if (gross > klein && o.toSet().size < 2) 500 else 0); for (i in 2 until n) if (o[i] == o[i - 1] && o[i] == o[i - 2]) p++; if (p < wert) { wert = p; best = o } }
+        return best
+    }
+    private inline fun LongArray.ifLeer(f: () -> LongArray) = if (isEmpty()) f() else this
 }
