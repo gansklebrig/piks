@@ -1,4 +1,3 @@
-Tonleiste
+Film auf die Länge der gekürzten Musik
 
-- Unter dem Film gibt es jetzt eine eigene Leiste für Ton: Ton vom Video abtrennen, verschieben, kürzen, teilen, kopieren, ein- und ausblenden, bis zu sechs Töne übereinander.
-- Lieder, Geräusche oder den Ton anderer Videos an jede Stelle legen. Zu finden über „Ton“ neben „Titelkarte“ oder mit der Taste T.
+- „Film auf die Länge der Musik“ erkennt jetzt, wenn du die Musik gekürzt hast, und schneidet auf das, was davon übrig ist. Bei mehreren Liedern in der Tonleiste bis zum Ende des letzten. Es zählen nur Lieder, nie der Ton von Videos.
