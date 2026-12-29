@@ -1,3 +1,4 @@
 Film auf die Länge der gekürzten Musik
 
 - „Film auf die Länge der Musik“ erkennt jetzt, wenn du die Musik gekürzt hast, und schneidet auf das, was davon übrig ist. Bei mehreren Liedern in der Tonleiste bis zum Ende des letzten. Es zählen nur Lieder, nie der Ton von Videos.
+- Behoben: Die Einstellungen waren bei langen Ordnernamen rechts abgeschnitten.
