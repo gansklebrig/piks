@@ -36,6 +36,6 @@ object Reihen {
     internal fun ordnen(m: List<Pair<Ding, Guete>>, fav: Set<String>): Pair<List<List<Ding>>, List<Ding>> { val l = m.sortedByDescending { it.first.datum }; val o = ArrayList<List<Ding>>(); val weg = HashSet<String>(); val g = m.associate { it.first.id to it.second }
         for (i in l.indices) { val (a, ga) = l[i]; if (a.id in weg) continue; val r = arrayListOf(a); var letzte = a; var j = i + 1
             while (j < l.size && letzte.datum - l[j].first.datum <= 600_000) { val (b, gb) = l[j]; if (b.id !in weg && (b.breite > b.hoehe) == (a.breite > a.hoehe) && aehnlich(ga.klein, gb.klein)) { r += b; letzte = b; weg += b.id }; j++ }
-            if (r.size > 1) o += r.sortedWith(compareByDescending<Ding> { it.id in fav }.thenByDescending { it.name.contains("_Piks") }.thenByDescending { g[it.id]!!.schaerfe }) }
+            if (r.size > 1) { val voll = r.maxOf { it.breite.toLong() * it.hoehe } * 9 / 10; o += r.sortedWith(compareByDescending<Ding> { it.id in fav }.thenByDescending { it.name.contains("_Piks") }.thenByDescending { it.breite.toLong() * it.hoehe >= voll }.thenByDescending { g[it.id]!!.schaerfe }.thenByDescending { it.groesse }) } }
         return o to l.filter { (d, q) -> q.schaerfe < UNSCHARF && d.id !in fav && !schirm(d) }.map { it.first } }
 }

@@ -1,4 +1,4 @@
-Film auf die Länge der gekürzten Musik
+Doppelte in einem einzelnen Ordner suchen
 
-- „Film auf die Länge der Musik“ erkennt jetzt, wenn du die Musik gekürzt hast, und schneidet auf das, was davon übrig ist. Bei mehreren Liedern in der Tonleiste bis zum Ende des letzten. Es zählen nur Lieder, nie der Ton von Videos.
-- Behoben: Die Einstellungen waren bei langen Ordnernamen rechts abgeschnitten.
+- Unter „Ordner“ die drei Punkte, „Doppelte in diesem Ordner suchen“, samt Unterordnern. Es zählt nur der Inhalt: Name und Datum dürfen ganz anders sein, ähnliche Videos gelten nie als doppelt.
+- Bei fast gleichen Fotos bleibt jetzt immer das mit der besten Qualität vorn: erst die höhere Auflösung, dann die Schärfe.
