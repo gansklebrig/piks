@@ -67,6 +67,6 @@ object Lieder {
         val id = Lager.db.insert("lied", null, ContentValues().apply { put("quelle", l.id); put("datei", f.name); put("name", "${l.kuenstler} - ${l.name}".trim(' ', '-')); put("album", l.album); put("dauer", dauer); put("seite", l.seite) }); Lager.liederNeu()
         return alle().first { it.id == AB - id } }
     /** Platz schaffen: alles weg, was in keinem angefangenen Film steckt */
-    fun aufraeumen(c: Context): Long { val plaene = Entwuerfe.alle().map { it.plan }; var frei = 0L; for (m in alle()) if (plaene.none { it.contains("\"mu\":${m.id}") }) { frei += m.groesse; m.datei?.delete(); Lager.db.execSQL("DELETE FROM lied WHERE id=?", arrayOf<Any>(AB - m.id)) }; val da = alle().map { it.datei!!.name }; ordner(c).listFiles()?.forEach { if (it.name.removeSuffix(".takt") !in da) it.delete() }; Lager.liederNeu(); return frei }
+    fun aufraeumen(c: Context): Long { val plaene = Entwuerfe.alle().map { it.plan }; var frei = 0L; for (m in alle()) if (Regex("[:\\[,]\\s*${m.id}\\b").let { r -> plaene.none { r.containsMatchIn(it) } }) { frei += m.groesse; m.datei?.delete(); Lager.db.execSQL("DELETE FROM lied WHERE id=?", arrayOf<Any>(AB - m.id)) }; val da = alle().map { it.datei!!.name }; ordner(c).listFiles()?.forEach { if (it.name.removeSuffix(".takt") !in da) it.delete() }; Lager.liederNeu(); return frei }
     fun groesse() = alle().sumOf { it.groesse }
 }

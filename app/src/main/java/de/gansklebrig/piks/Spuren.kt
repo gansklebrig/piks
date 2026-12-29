@@ -67,7 +67,7 @@ object Spuren {
     }
     internal fun plan(j: JSONObject, zu: (Long) -> Long) {
         fun um(o: JSONObject, k: String) { if (o.has(k)) { val a = o.optLong(k); val n = zu(a); if (n != a) o.put(k, n) } }
-        um(j, "mu"); j.optJSONArray("c")?.let { a -> for (i in 0 until a.length()) { val k = a.getJSONObject(i); um(k, "id"); k.optJSONObject("k")?.let { um(it, "u") } } }
+        um(j, "mu"); j.optJSONArray("tb")?.let { a -> for (i in 0 until a.length()) um(a.getJSONObject(i), "id") }; j.optJSONArray("c")?.let { a -> for (i in 0 until a.length()) { val k = a.getJSONObject(i); um(k, "id"); k.optJSONObject("k")?.let { um(it, "u") } } }
         j.optJSONArray("aq")?.let { a -> for (i in 0 until a.length()) { val q = a.getJSONArray(i); q.put(0, zu(q.getLong(0))) } }
         j.optJSONObject("af")?.let { o -> val n = JSONObject(); for (k in o.keys()) n.put((k.toLongOrNull()?.let(zu) ?: k).toString(), o.get(k)); j.put("af", n) }
         (j.opt("p") as? JSONArray)?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { plan(it, zu) } }
