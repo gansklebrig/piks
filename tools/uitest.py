@@ -1126,7 +1126,7 @@ def main():
         try:
             vorher = geraet(f'sqlite3 {q} "select count(*) from film; drop table vorlage; drop table moment; drop table lied; pragma user_version=5;"').strip(); eigen(); start(); time.sleep(3); n = geraet(f'sqlite3 {q} "pragma user_version; select count(*) from vorlage; select count(*) from film;"').split(); eigen()
         finally: run("adb unroot", 20); time.sleep(3); run("adb wait-for-device", 30)
-        if n != ["10", "0", vorher] or not lebt(): raise RuntimeError(f"vorher {vorher}, nachher {n}")
+        if n != ["11", "0", vorher] or not lebt(): raise RuntimeError(f"vorher {vorher}, nachher {n}")
         neu(); return f"Fassung {n[0]}, Entwürfe vorher {vorher}, nachher {n[2]}"
     @schritt("Android zählt alle Bilder neu: Favoriten bleiben am richtigen Bild")
     def _():
