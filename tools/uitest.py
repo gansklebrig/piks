@@ -919,7 +919,7 @@ def main():
     def _():
         O = "/sdcard/Music/Huellen"
         def auswahl(): return re.search("[Cc]hooser|[Rr]esolver", adb("dumpsys activity activities | grep -i 'topResumedActivity\\|ResumedActivity'")) is not None
-        def huellen(): neu(); tipp("Suchen", True); time.sleep(1); adb("input text huellen"); time.sleep(2.5); return [k[1] for k in knoten() if k[1].startswith("Bild ")]
+        def huellen(): neu(); tipp("Suchen", True); time.sleep(1); adb("input text huellen"); time.sleep(2.5); return any("3 Treffer" in k[0] for k in knoten())
         try:
             run(f"ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=4 -c:a libmp3lame /tmp/mini.mp3; rm -rf /tmp/pl; for i in 1 2 3; do mkdir -p /tmp/pl/Scheibe$i; for k in 1 2 3; do cp /tmp/mini.mp3 /tmp/pl/Scheibe$i/klang$i$k.mp3; done; convert -size 200x200 xc:#603020 /tmp/pl/Scheibe$i/cover.jpg; done; adb push /tmp/pl {O}", 90); scan()
             if not huellen(): raise RuntimeError("Die Plattenhüllen stehen schon vorher nicht in der Suche")
