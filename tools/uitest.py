@@ -502,12 +502,14 @@ def main():
         try:
             # zwei Videos, die sich nur in einem kleinen Fleck im letzten Bild unterscheiden, und eine Kopie mit anderem Namen und Datum
             for n, f in (("eins", ""), ("fast", ",drawbox=x=20:y=20:w=8:h=8:color=white:t=fill:enable='gte(n,58)'")): run(f'ffmpeg -y -loglevel error -f lavfi -i "color=0x705030:size=320x240:rate=30:duration=2{f}" -c:v libx264 -pix_fmt yuv420p /tmp/{n}.mp4', 60)
-            geraet(f"mkdir -p {o}/tief"); run(f"cp /tmp/eins.mp4 /tmp/kopie.mp4; adb push /tmp/eins.mp4 {o}/eins.mp4; adb push /tmp/fast.mp4 {o}/fast.mp4; adb push /tmp/kopie.mp4 {o}/tief/urlaub-ganz-anders.mp4"); geraet(f"touch -d 2021-03-04T05:06:07 {o}/tief/urlaub-ganz-anders.mp4"); scan(); time.sleep(3)
+            geraet(f"mkdir -p {o}/tief"); run(f"cp /tmp/eins.mp4 /tmp/kopie.mp4; adb push /tmp/eins.mp4 {o}/eins.mp4; adb push /tmp/fast.mp4 {o}/fast.mp4; adb push /tmp/kopie.mp4 {o}/tief/urlaub-ganz-anders.mp4"); geraet(f"touch -d 2021-03-04T05:06:07 {o}/tief/urlaub-ganz-anders.mp4"); run(f"ffmpeg -y -loglevel error -f lavfi -i mandelbrot=s=1200x900 -frames:v 1 -q:v 2 /tmp/scharf.jpg; ffmpeg -y -loglevel error -i /tmp/scharf.jpg -q:v 28 /tmp/matsch.jpg; adb push /tmp/scharf.jpg {o}/scharf.jpg; adb push /tmp/matsch.jpg {o}/tief/matsch.jpg", 60); geraet(f"touch -d 2022-03-04T05:06:07 {o}/tief/matsch.jpg"); scan(); time.sleep(3)
             neu(); tipp("Alben", True); time.sleep(2); tipp("Album oder Ordner finden"); adb("input text zwillinge"); time.sleep(1.8); braucht("Ordner Zwillinge"); b = finde("Ordner Zwillinge")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Doppelte in diesem Ordner suchen"); tipp("Doppelte in diesem Ordner suchen"); braucht("2-mal", 30); foto("doppelt_ordner")
             if sum("-mal, " in k[0] for k in knoten()) != 1: raise RuntimeError("Mehr als eine Gruppe gefunden")
+            braucht("Dasselbe Foto, 1200 × 900")
             tipp("Überall nur eins"); time.sleep(1); tipp("1 löschen", True); time.sleep(1); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); a = adb(f"ls {o} {o}/tief"); da2 = [n for n in ("eins.mp4", "urlaub-ganz-anders.mp4") if "\n" + n in a]
             if len(da2) != 1 or "\nfast.mp4" not in a: raise RuntimeError("Falsches gelöscht: " + a)
-            return "eine Kopie weg, das ähnliche Video bleibt"
+            if "\nscharf.jpg" not in a or "\nmatsch.jpg" not in a: raise RuntimeError("Foto in anderer Qualität ohne Auftrag gelöscht: " + a)
+            return "eine Kopie weg, das ähnliche Video und beide Fotos bleiben"
         finally: geraet(f"rm -rf {o}"); scan(); neu()
     @schritt("Widget auf dem Startbildschirm")
     def _():

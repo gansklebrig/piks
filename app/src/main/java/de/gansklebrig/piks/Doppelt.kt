@@ -14,7 +14,7 @@ object Doppelt {
     /** Vorn steht, was bleiben soll: Geschütztes, dann Kamera-Ordner, dann das Älteste */
     fun gruppen(l: List<Medium> = Sicht.sichtbar): List<List<Medium>> { val inAlben = Lager.albumInhalt.values.flatten().toHashSet(); return nachSumme(l).map { g -> g.sortedWith(compareByDescending<Medium> { Aufraeumen.geschuetzt(it) }.thenByDescending { it.id in inAlben }.thenByDescending { it.pfad.startsWith("DCIM/Camera", true) }.thenBy { it.geaendert }.thenBy { it.name.length }) }.sortedByDescending { it[0].datum } }
     /** Dasselbe Foto in verschiedenen Auflösungen; vorn das größte */
-    fun fassungen(): List<List<Medium>> { val weg = gruppen().flatMap { it.drop(1) }.mapTo(HashSet()) { it.id }; return Aufraeumen.gleicheMotive(Sicht.sichtbar.filter { it.id !in weg }) }
+    fun fassungen(l: List<Medium> = Sicht.sichtbar): List<List<Medium>> { val weg = gruppen(l).flatMap { it.drop(1) }.mapTo(HashSet()) { it.id }; return Aufraeumen.gleicheMotive(l.filter { it.id !in weg }) }
     /** Für den Autoschnitt: welche dieser Aufnahmen gibt es weiter vorn schon? [wichtig] = mit markierten Momenten, die bleiben */
     fun schonDa(c: Context, l: List<Medium>, wichtig: Set<Long>, ab: () -> Boolean): Set<Long> { val o = HashSet<Long>(); runCatching { lesen(c, l, ab); for (g in nachSumme(l) + Aufraeumen.gleicheMotive(l)) { val bleibt = g.filter { it.id !in o }; if (bleibt.size < 2) continue; val eins = bleibt.firstOrNull { it.id in wichtig } ?: bleibt[0]; bleibt.forEach { if (it !== eins && it.id !in wichtig) o += it.id } } }.onFailure { android.util.Log.w("piks", "Doppelte", it) }; return o }
     /** Byte für Byte */
