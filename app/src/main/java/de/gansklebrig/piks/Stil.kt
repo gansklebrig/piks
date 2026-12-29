@@ -135,6 +135,10 @@ fun Context.zeile(res: Int?, t: String, zusatz: String = "", rechts: String = ""
 fun LinearLayout.teilenKnopf(name: String, tun: (() -> Unit)?) { var v = findViewWithTag<ImageView>("s"); if (v == null) { if (tun == null) return; v = context.symbol(R.drawable.ic_teilen, "", Stil.MATT) {}.apply { tag = "s"; isFocusable = false }; addView(v, lin(dp(44), dp(48)).apply { marginStart = dp(4); marginEnd = -dp(12) }) }
     v.visibility = if (tun == null) View.GONE else View.VISIBLE; v.contentDescription = "Teilen: $name"; v.setOnClickListener { tun?.invoke() }; v.isFocusable = false }
 
+/** Pfeil zum Auf- und Zuklappen hinter einer Listenzeile, null = nichts aufzuklappen */
+fun LinearLayout.klappKnopf(name: String, auf: Boolean, tun: (() -> Unit)?) { var v = findViewWithTag<ImageView>("k"); if (v == null) { if (tun == null) return; v = context.symbol(R.drawable.ic_zurueck, "", Stil.MATT) {}.apply { tag = "k" }; addView(v, lin(dp(48), dp(48)).apply { marginStart = dp(4); marginEnd = -dp(12) }) }
+    v.visibility = if (tun == null) View.GONE else View.VISIBLE; v.rotation = if (auf) 270f else 180f; v.contentDescription = (if (auf) "Zuklappen: " else "Aufklappen: ") + name; v.setOnClickListener { tun?.invoke() }; v.isFocusable = false }
+
 /** Zeile mit Schalter */
 fun Context.schalter(t: String, zusatz: String, an: Boolean, tun: (Boolean) -> Unit): LinearLayout {
     val s = SchalterBild(this).apply { this.an = an; stand = if (an) 1f else 0f }
