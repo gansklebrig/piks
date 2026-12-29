@@ -1,10 +1,16 @@
 package de.gansklebrig.piks
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.view.Gravity
+import java.io.File
 
 /** Selbst gewählte Titelbilder. Schlüssel: „fav“, „album:3“, „ordner:Pictures/Berge“, „ding:See“, „ort:München“ */
 object Titelbild {
@@ -12,16 +18,34 @@ object Titelbild {
     private fun alle() = synchronized(this) { karte ?: HashMap<String, Long>().also { m -> Lager.db.rawQuery("SELECT art, medium FROM titel", null).use { while (it.moveToNext()) m[it.getString(0)] = it.getLong(1) }; karte = m } }
     fun vergessen() = synchronized(this) { karte = null }
     /** Das gewählte Titelbild; gibt es das nicht (mehr), das übliche */
-    fun von(art: String, sonst: Medium?): Medium? = alle()[art]?.let { Lager.nachId[it] }?.takeIf { art.startsWith("album:") || art.startsWith("ordner:") || it.id !in Sicht.versteckt } ?: sonst
+    fun von(art: String, sonst: Medium?): Medium? = alle()[art]?.let { if (it < 0) datei(it) else Lager.nachId[it] }?.takeIf { art.startsWith("album:") || art.startsWith("ordner:") || it.id !in Sicht.versteckt } ?: sonst
+    // Bilder von außerhalb der Galerie: eigene kleine Kopie, in der Tabelle steht die negative Entstehungszeit
+    private const val AB = -4_000_000_000_000_000L
+    private fun ordner(c: Context) = File(c.filesDir, "titel").apply { mkdirs() }
+    fun eigen(m: Medium) = m.id <= AB
+    private fun datei(id: Long): Medium? { val f = File(ordner(Lager.ctx), "${AB - id}.jpg"); return if (f.isFile) Medium(id, BILD, Uri.fromFile(f), f.name, "", f.lastModified(), 0, 0, f.length(), 0, "image/jpeg", f.lastModified()) else null }
+    /** Ein Bild, ein Bild aus einem Video oder die Hülle eines Lieds als Titelbild ablegen; null = darin ist kein Bild. Hintergrund-Thread. */
+    fun ausDatei(c: Context, u: Uri): Long? {
+        fun quelle(q: ImageDecoder.Source) = ImageDecoder.decodeBitmap(q) { d, i, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; val f = 1280f / maxOf(i.size.width, i.size.height); if (f < 1) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt())) }
+        val typ = c.contentResolver.getType(u) ?: ""; val b = if (typ.startsWith("video") || typ.startsWith("audio")) { val r = MediaMetadataRetriever(); try { r.setDataSource(c, u); r.embeddedPicture?.takeIf { typ.startsWith("audio") }?.let { quelle(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(it))) } ?: if (typ.startsWith("video")) r.getScaledFrameAtTime(Vorschau.stelle(r), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 1280, 1280) else null } finally { r.release() } } else quelle(ImageDecoder.createSource(c.contentResolver, u))
+        if (b == null) return null; val n = System.currentTimeMillis(); val f = File(ordner(c), "$n.jpg"); f.outputStream().use { if (!b.compress(Bitmap.CompressFormat.JPEG, 88, it)) return null }; return AB - n }
+    /** Was in der Tabelle nicht mehr vorkommt, braucht niemand mehr */
+    private fun aufraeumen() { val da = HashSet<String>(); Lager.db.rawQuery("SELECT medium FROM titel WHERE medium<0", null).use { while (it.moveToNext()) da += "${AB - it.getLong(0)}.jpg" }; ordner(Lager.ctx).listFiles()?.forEach { if (it.name !in da && System.currentTimeMillis() - it.lastModified() > 60_000) it.delete() } }
     fun hat(art: String) = alle().containsKey(art)
-    fun setze(art: String, id: Long?) = Lager.io.execute { if (id == null) Lager.db.execSQL("DELETE FROM titel WHERE art=?", arrayOf<Any>(art)) else Lager.db.execSQL("INSERT OR REPLACE INTO titel(art, medium) VALUES(?,?)", arrayOf<Any>(art, id)); synchronized(this) { karte = null }; Lager.neu() }
+    fun setze(art: String, id: Long?) = Lager.io.execute { if (id == null) Lager.db.execSQL("DELETE FROM titel WHERE art=?", arrayOf<Any>(art)) else Lager.db.execSQL("INSERT OR REPLACE INTO titel(art, medium) VALUES(?,?)", arrayOf<Any>(art, id)); synchronized(this) { karte = null }; aufraeumen(); Lager.neu() }
     fun umziehen(alt: String, neu: String) { alle()[alt]?.let { setze(neu, it); setze(alt, null) } }
 }
 
 /** Gedrückt halten auf Alben, Ordnern, Dingen und Orten */
 object Halten {
+    private fun titelWahl(a: MainActivity, art: String, l: () -> List<Medium>) { fun aus(q: () -> List<Medium>) = a.schichtAuf(RasterSeite(a, "Titelbild wählen", q, RasterSeite.WAHL).also { s -> s.gewaehlt = { m -> a.schichtAb(s, true); Titelbild.setze(art, m.id) } })
+        Blatt(a).titel("Titelbild wählen").zeile(R.drawable.ic_ordner, if (art.startsWith("ordner:")) "Aus diesem Ordner" else if (art.startsWith("album:")) "Aus diesem Album" else "Von hier", "Alle Bilder und Videos darin") { aus(l) }
+            .zeile(R.drawable.ic_raster, "Aus allen Bildern und Videos", "Auch aus anderen Ordnern") { aus { Sicht.sichtbar } }
+            .zeile(R.drawable.ic_holen, "Beliebige Datei vom Handy", "Bild, Video oder die Hülle eines Lieds") { a.dateiWaehlen(arrayOf("image/*", "video/*", "audio/*")) { u -> val app = a.applicationContext
+                Lager.io.execute { val e = runCatching { Titelbild.ausDatei(app, u) }.onFailure { android.util.Log.w("piks", "Titelbild", it) }; val id = e.getOrNull(); if (id != null) Titelbild.setze(art, id)
+                    haupt.post { if (!a.isDestroyed) Meldung.zeigen(a, if (id != null) "Das Titelbild ist gesetzt." else if (e.isSuccess) "In dieser Datei steckt kein Bild." else "Diese Datei lässt sich nicht als Bild öffnen.") } } } }.zeigen() }
     private fun Blatt.titelbild(a: MainActivity, art: String, l: () -> List<Medium>): Blatt {
-        zeile(R.drawable.ic_bild, "Titelbild wählen") { a.schichtAuf(RasterSeite(a, "Titelbild wählen", l, RasterSeite.WAHL).also { s -> s.gewaehlt = { m -> a.schichtAb(s, true); Titelbild.setze(art, m.id) } }) }
+        zeile(R.drawable.ic_bild, "Titelbild wählen", "Aus Piks oder jede Datei vom Handy") { titelWahl(a, art, l) }
         if (Titelbild.hat(art)) zeile(R.drawable.ic_zuruecksetzen, "Titelbild wieder automatisch") { Titelbild.setze(art, null) }
         return this }
     private fun Blatt.weitergeben(a: MainActivity, name: String, l: () -> List<Medium>) = zeile(R.drawable.ic_film, "Film daraus machen", "Aus allen Aufnahmen, auf Wunsch von selbst geschnitten") { Lager.io.execute { val b = l(); haupt.post { Aktionen.filmAus(a, name, b) } } }.zeile(R.drawable.ic_teilen, "Teilen", "Einzeln oder als ein Paket") { Lager.io.execute { val b = l(); haupt.post { if (b.isEmpty()) Meldung.zeigen(a, "Hier ist noch nichts drin.") else Aktionen.weitergeben(a, name, b) } } }

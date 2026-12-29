@@ -35,7 +35,7 @@ def tippen(b): adb(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}")
 def finde(s, genau=False, t=8, nr=0):
     ende = time.time() + t; s = s.casefold()
     while True:
-        h = [k for k in knoten() if any((x.casefold() == s) if genau else (s in x.casefold()) for x in k[:2])]
+        h = [k for k in knoten() if any((x.casefold() == s) if genau else (s in x.casefold()) for x in k[:2]) and (s.startswith("teilen") or not k[1].startswith("Teilen: "))]   # sonst träfe ein Liedname das Teilen-Zeichen in seiner Zeile
         if len(h) > nr: return h[-1 - nr]   # zuletzt gezeichnet = oben
         if time.time() > ende: return None
         time.sleep(.6)
@@ -130,7 +130,14 @@ def bestand():
         gps = "-GPSLatitude=47.42 -GPSLatitudeRef=N -GPSLongitude=10.98 -GPSLongitudeRef=E" if n in ("berge", "see", "nebel") else "-GPSLatitude=48.13 -GPSLatitudeRef=N -GPSLongitude=11.58 -GPSLongitudeRef=E" if n.startswith("feuer") else ""
         run(f"exiftool -q -overwrite_original '-DateTimeOriginal={t}' -Make=Sony '-Model=XQ-EC54' -FNumber=1.9 -ISO=400 -ExposureTime=0.01 {gps} {d}/{z}/{n}.jpg")
     # Personen: amtliche Porträts (gemeinfrei) aus den Beispielen von face_recognition, nur für diesen Testlauf geladen
-    for i, n in enumerate(("obama.jpg", "obama2.jpg", "two_people.jpg", "biden.jpg")): run(f"curl -sSL -o {d}/kam/p{i}.jpg https://raw.githubusercontent.com/ageitgey/face_recognition/master/examples/{n}"); run(f"exiftool -q -overwrite_original '-DateTimeOriginal=2023:05:0{i+1} 12:00:00' {d}/kam/p{i}.jpg")
+    for i, n in enumerate(("obama.jpg", "obama2.jpg", "two_people.jpg", "biden.jpg")):
+        z = f"{d}/kam/p{i}.jpg"; wege = ("https://raw.githubusercontent.com/ageitgey/face_recognition/master/examples/", "https://cdn.jsdelivr.net/gh/ageitgey/face_recognition@master/examples/")
+        for weg in wege * 4:   # drei Emulatoren laden zugleich; manchmal weist GitHub einen ab, dann fehlten die Personen in allen Schritten
+            run(f"rm -f {z}; curl -fsSL -m 40 -o {z} {weg}{n}")
+            if run(f"identify -format '%m' {z}").strip() == "JPEG": break
+            time.sleep(8)
+        else: raise RuntimeError("Testbild lässt sich nicht laden: " + n)
+        run(f"exiftool -q -overwrite_original '-DateTimeOriginal=2023:05:0{i+1} 12:00:00' {z}")
     run(f"convert {d}/kam/feuer1.jpg -rotate 90 {d}/sc/Screenshot_1.png"); run(f"convert -size 300x300 plasma:orange-black plasma:gold-black plasma:red-black -delay 30 -loop 0 {d}/wa/party.gif")
     run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30:duration=20 -f lavfi -i sine=frequency=330:duration=20 -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time=2026-12-20T15:00:00Z {d}/kam/video.mp4", 120)
     run(f"ffmpeg -y -loglevel error -f lavfi -i testsrc=size=320x180:rate=15:duration=240 -c:v libx264 -g 30 -pix_fmt yuv420p -metadata creation_time=2018-03-01T15:00:00Z {d}/kam/lang.mp4", 120)
@@ -908,6 +915,49 @@ def main():
             if breit[2][2] < W * .85: raise RuntimeError(f"Seite ist beim Suchen zu schmal: {breit}")
             return ", ".join(n)
         finally: adb(f"'rm -rf {O}'"); scan(); neu()
+    @schritt("Reine Musikordner und Lied teilen")
+    def _():
+        O = "/sdcard/Music/Huellen"
+        def auswahl(): return re.search("[Cc]hooser|[Rr]esolver", adb("dumpsys activity activities | grep -i 'topResumedActivity\\|ResumedActivity'")) is not None
+        def huellen(): neu(); tipp("Suchen", True); time.sleep(1); adb("input text huellen"); time.sleep(2.5); return any("3 Treffer" in k[0] for k in knoten())
+        try:
+            run(f"ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=4 -c:a libmp3lame /tmp/mini.mp3; rm -rf /tmp/pl; for i in 1 2 3; do mkdir -p /tmp/pl/Scheibe$i; for k in 1 2 3; do cp /tmp/mini.mp3 /tmp/pl/Scheibe$i/klang$i$k.mp3; done; convert -size 200x200 xc:#603020 /tmp/pl/Scheibe$i/cover.jpg; done; adb push /tmp/pl {O}", 90); scan()
+            if not huellen(): raise RuntimeError("Die Plattenhüllen stehen schon vorher nicht in der Suche")
+            neu(); tipp("Alben", True); time.sleep(2); tipp("Album oder Ordner finden"); adb("input text huellen"); time.sleep(1.8); braucht("Ordner Music"); b = finde("Ordner Music")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Reiner Musikordner"); foto("musikordner_menue"); run("adb logcat -c"); tipp("Reiner Musikordner"); gemeldet("Aus „Music“ nimmt Piks jetzt nur noch die Musik"); time.sleep(1); foto("musikordner_weg")
+            if da("Ordner Music", 2): raise RuntimeError("Der Musikordner steht noch unter „Alben“")
+            if huellen(): raise RuntimeError("Die Suche findet die Plattenhüllen noch")
+            neu(); tipp("Personen & Dinge", True); time.sleep(2); runter("Musik und Ton"); tipp("Musik und Ton"); time.sleep(1.5); erlauben(); time.sleep(1.5); braucht("klang"); foto("musikseite"); tipp("Teilen: klang"); ende = time.time() + 15
+            while not auswahl() and time.time() < ende: time.sleep(1)
+            foto("lied_teilen")
+            braucht("klang")   # der Name der Datei, nicht nur eine Nummer
+            if not auswahl(): raise RuntimeError("Teilen öffnet nichts")
+            zurueck(); time.sleep(1.5); tipp("Reine Musikordner", True); time.sleep(1.5); foto("musikordner_wahl"); tipp("Music", True); time.sleep(1.5); zurueck(); time.sleep(.5)
+            if not huellen(): raise RuntimeError("Ausgeschaltet kommen die Bilder nicht wieder")
+            return "Hüllen weg und wieder da, Lieder bleiben, Datei teilen"
+        finally: adb(f"'rm -rf {O}'"); scan(); neu()
+    @schritt("Bandcamp-Lied als Link teilen")
+    def _():
+        run("ffmpeg -y -loglevel error -f lavfi -i sine=frequency=300:duration=9 -c:a libmp3lame /tmp/mini.mp3; adb push /tmp/mini.mp3 /sdcard/Music/Linktest.mp3"); farbvideo("link", "0x305030", 6, 0); scan()
+        try:
+            adb(f"am force-stop {PKG}"); adb(f"am start -W -n {PKG}/.MainActivity --ez mukke_probe true"); time.sleep(3); tipp("Personen & Dinge", True); time.sleep(2); runter("Videos"); tipp("Videos", True); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Mehr", True); tipp("Film schneiden"); time.sleep(3); tipp("Musik", True); tipp("Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2)
+            tipp("Bandcamp-Sammlung", True); time.sleep(1.5); tipp("Asche und Licht", True); time.sleep(1); foto("bandcamp_teilen"); tipp("Teilen: Feuerkreis", True); time.sleep(3); foto("bandcamp_link"); braucht("glutnest.bandcamp.com/album/asche-und-licht", 15); zurueck(); time.sleep(1); run("adb logcat -c"); tipp("Teilen: Kontaktstab", True); gemeldet("Den Link dazu kennt nur Mukke")
+            return "Link zur Seite, sonst Hinweis auf das Mukke-Update"
+        finally: adb("rm -f /sdcard/Music/Linktest.mp3 /sdcard/DCIM/Camera/link.mp4"); scan(); neu()
+    @schritt("Titelbild von überall: andere Ordner und beliebige Datei")
+    def _():
+        def halte(s): neu(); tipp("Alben", True); time.sleep(2); runter(s); b = finde(s)[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Titelbild wählen")
+        def farbe(n):   # wie rot ist das kleine Bild in der Zeile des Ordners?
+            neu(); tipp("Alben", True); time.sleep(2.5); runter("Ordner Titelei"); foto(n); b = finde("Ordner Titelei")[2]; h = b[3] - b[1]; adb("screencap -p /sdcard/f.png"); run("adb pull /sdcard/f.png /tmp/f.png"); r, g, bl = map(float, run(f"convert /tmp/f.png -crop {h//3}x{h//3}+{b[0]+int(h*.55)}+{b[1]+h//3} +repage -resize 1x1! -format '%[fx:mean.r] %[fx:mean.g] %[fx:mean.b]' info:").split()); return r, g, bl
+        try:
+            adb("mkdir -p /sdcard/Pictures/Titelei /sdcard/Pictures/Anderswo /sdcard/Download"); run("convert -size 600x600 xc:#207020 /tmp/ti1.jpg; convert -size 600x600 xc:#C01010 /tmp/ti2.jpg; convert -size 640x640 xc:#E0E010 /tmp/titeldatei.png; adb push /tmp/ti1.jpg /sdcard/Pictures/Titelei/ti1.jpg; adb push /tmp/ti2.jpg /sdcard/Pictures/Anderswo/ti2.jpg; adb push /tmp/titeldatei.png /sdcard/Download/titeldatei.png"); scan(); vorher = farbe("titel_vorher")
+            halte("Ordner Titelei"); tipp("Titelbild wählen"); time.sleep(1); tipp("Aus allen Bildern und Videos"); time.sleep(2); foto("titel_alle"); tipp("Bild 1,"); time.sleep(2); f1 = farbe("titel_anderswo")
+            halte("Ordner Titelei"); tipp("Titelbild wählen"); time.sleep(1); run("adb logcat -c"); tipp("Beliebige Datei vom Handy"); time.sleep(4); foto("titel_dateien")
+            if not da("titeldatei", 5): tipp("Show roots", muss=False); time.sleep(1.5); tipp("Downloads", muss=False); time.sleep(2); foto("titel_dateien2")
+            tipp("titeldatei"); gemeldet("Das Titelbild ist gesetzt"); time.sleep(1.5); f2 = farbe("titel_datei"); h = f"vorher {vorher}, aus allen Bildern {f1}, Datei {f2}"
+            if not (f2[0] > .7 and f2[1] > .7 and f2[2] < .3): raise RuntimeError("Das Titelbild aus der Datei fehlt: " + h)
+            if f1 == vorher: raise RuntimeError("Das Titelbild aus allen Bildern fehlt: " + h)
+            return h
+        finally: adb("rm -rf /sdcard/Pictures/Titelei /sdcard/Pictures/Anderswo /sdcard/Download/titeldatei.png"); scan(); neu()
     @schritt("Auswahl aus Versehen aufgehoben: Rückgängig")
     def _():
         neu(); b = finde("Bild 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Bild 2,"); tipp("Bild 3,"); braucht("3 ausgewählt"); zurueck(); foto("auswahl_weg"); tipp("Rückgängig", True); time.sleep(.8); braucht("3 ausgewählt"); foto("auswahl_da"); tipp("Auswahl beenden", True); tipp("Rückgängig", True); time.sleep(.8); braucht("3 ausgewählt"); zurueck(); time.sleep(1); return "Zurück-Geste und Kreuz"
@@ -1088,7 +1138,7 @@ def main():
             raise RuntimeError("Gedrückt halten öffnet nichts: " + s)
         adb("mkdir -p /sdcard/Pictures/Halte"); run(f"for n in 1 2; do convert {HIER}/testbilder/$([ $n = 1 ] && echo see || echo berge).jpg -resize 900x /tmp/halte$n.jpg; exiftool -q -overwrite_original '-DateTimeOriginal=2012:03:0'$n' 12:00:00' /tmp/halte$n.jpg; adb push /tmp/halte$n.jpg /sdcard/Pictures/Halte/halte$n.jpg; done"); scan(); neu(); tipp("Alben", True); time.sleep(2); runter("Ordner Halte"); halte("Ordner Halte"); foto("halten_ordner"); tipp("Umbenennen", True); time.sleep(1); adb("input text Gipfel"); tipp("Umbenennen", True); time.sleep(1.5); erlauben(); time.sleep(3); tipp("So lassen", True, 1, muss=False); l = adb("ls /sdcard/Pictures/Gipfel").split()
         if sorted(l) != ["halte1.jpg", "halte2.jpg"]: raise RuntimeError(f"Ordner nicht umbenannt: {l}")
-        braucht("Ordner Gipfel"); halte("Ordner Gipfel"); tipp("Titelbild wählen"); time.sleep(1.5); tipp("Bild 2,"); time.sleep(2); foto("titelbild"); halte("Ordner Gipfel"); braucht("wieder automatisch"); zurueck()
+        braucht("Ordner Gipfel"); halte("Ordner Gipfel"); tipp("Titelbild wählen"); time.sleep(1); foto("titelbild_woher"); tipp("Aus diesem Ordner"); time.sleep(1.5); tipp("Bild 2,"); time.sleep(2); foto("titelbild"); halte("Ordner Gipfel"); braucht("wieder automatisch"); zurueck()
         tipp("Personen & Dinge", True); time.sleep(2.5); runter("See,"); halte("See,"); foto("halten_ding"); tipp("Als Album behalten"); time.sleep(1); adb("input text Seen"); tipp("Anlegen", True); time.sleep(2); tipp("Alben", True); time.sleep(2); wisch(.5, .3, .5, .85, 300); wisch(.5, .3, .5, .85, 300); runter("Seen,"); halte("Seen,"); foto("halten_album"); tipp("Umbenennen", True); time.sleep(1); adb("input text Wasser"); tipp("Umbenennen", True); time.sleep(2); wisch(.5, .3, .5, .85, 300); runter("Wasser,"); return "Ordner, Titelbild, Ding, Album"
     @schritt("Album als Paket weitergeben")
     def _():
@@ -1522,7 +1572,7 @@ def main():
             offen = als_root(lambda: (geraet(f"ls {D}"), geraet(f"grep -rlaE 'Ahorn|Birke|JFIF' {D}")))
             if offen[0].count(".briefschl") != 4 or offen[1]: raise RuntimeError(f"Wartendes stimmt nicht: {offen}")
             los(); zum(); braucht("Tresor öffnen"); time.sleep(.6); adb("input text Feuer1234"); time.sleep(.6); tipp("Öffnen", True); time.sleep(7); foto("mo_tresor"); braucht("Ahorn, 3"); braucht("Birke, 1")
-            halte("Ahorn, 3"); foto("mo_menue"); tipp("Titelbild wählen"); time.sleep(2); foto("mo_titel"); tipp("Bild 2,"); time.sleep(2.5); foto("mo_titel_da"); halte("Ahorn, 3"); braucht("Titelbild wieder automatisch"); zurueck(); time.sleep(1); tipp("Ahorn, 3"); time.sleep(1.5); braucht("Laub, 1"); braucht("Bild 2,")
+            halte("Ahorn, 3"); foto("mo_menue"); tipp("Titelbild wählen"); time.sleep(1); tipp("Aus diesem Ordner"); time.sleep(2); foto("mo_titel"); tipp("Bild 2,"); time.sleep(2.5); foto("mo_titel_da"); halte("Ahorn, 3"); braucht("Titelbild wieder automatisch"); zurueck(); time.sleep(1); tipp("Ahorn, 3"); time.sleep(1.5); braucht("Laub, 1"); braucht("Bild 2,")
             nach = als_root(lambda: geraet(f"ls {D}"))
             if ".brief" in nach or nach.count(".piks") != 4: raise RuntimeError("Nicht einsortiert: " + nach)
         finally: adb(f"am force-stop {PKG}"); adb(f"rm -r {P}/Ahorn"); adb(f"rm -r {P}/Birke"); als_root(lambda: geraet(f"rm -rf {D} /data/data/{PKG}/shared_prefs/tresor.xml")); scan(); neu()

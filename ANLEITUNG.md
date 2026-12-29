@@ -37,6 +37,7 @@ Videos und Fotos auswählen → „Mehr“ → **Film schneiden**.
 - **Mixer** (Reiter „Musik“): je ein Regler für Musik und Originalton, ein Tipp auf den Lautsprecher schaltet stumm. „Einzelne Videos“ stellt jedes Video für sich ein, unter „Schnitt“ gibt es „Ton dieses Stücks“ für ein einzelnes Stück. Bis 200 % geht es lauter als aufgenommen. Den Mixer gibt es auch beim Autoschnitt und je Feld in der Videocollage. Stücke in Zeitlupe bleiben ohne Originalton.
 - **Musik wählen:** Zuerst stehen die Quellen da (zuletzt benutzt, Bandcamp, Ton aus einem Video, alle Lieder), darunter deine Ordner. Antippen öffnet sie, auch mit Unterordnern. Die Suche auf der ersten Seite geht über alles, in einem Ordner nur über diesen. Bei wenigen Liedern stehen sie gleich dort.
 - **Ton aus einem Video:** Der Ton eines Videos läuft durch den ganzen Film, die anderen Aufnahmen werden auf seinen Takt geschnitten und sind stumm. Im Autoschnitt legst du fest, ob das Video selbst nicht, ab und zu oder oft zu sehen ist. Wo es zu sehen ist, passen Bild und Ton genau zusammen, auch nach dem Verschieben. Von Hand: Stück antippen, „Hier das Tonvideo zeigen“.
+- **Lied teilen:** das Zeichen rechts am Lied, in der Musikauswahl und unter „Musik und Ton“. Eigene Lieder gehen als Datei hinaus, zum Beispiel über WhatsApp. Bei Bandcamp-Liedern geht der Link zur Bandcamp-Seite hinaus; dafür braucht Mukke das neueste Update.
 - **Lieder von Bandcamp:** Bei „Musik wählen“ steht „Bandcamp-Sammlung“ mit deinen Alben aus der Mukke-App. Antippen holt das Lied auf das Handy, danach wählst du die Stelle auf der Wellenform. Aufräumen kannst du geholte Lieder in den Einstellungen.
 - **Übergänge** (Reiter „Effekte“): Hart, Weich, Zoom, Wischen, Drehen, Blitz, Über Schwarz oder Glut. Für alle Stücke oder nur für eins.
 - **Effekte auf den Schlag:** Zoom-Stoß, Aufblitzen, Wackeln und Standbild, am Schnitt, auf jeden Takt oder jeden Schlag. „Passend zur Musik auswählen“ setzt sie sparsam und nur dort, wo die Musik etwas Neues bringt.
@@ -78,6 +79,7 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 ## Alben und Ordner
 - Ein **Album** sammelt Bilder, ohne sie zu bewegen. **Verschieben** legt die Datei wirklich in einen anderen Ordner.
 - Alben, die sich selbst füllen: etwas suchen, dann „Als Album behalten“.
+- **Reine Musikordner:** Ordner mit Musik gedrückt halten, dann „Reiner Musikordner“. Oder „Personen & Dinge“, „Musik und Ton“, oben rechts das Ordner-Zeichen: Dort stehen alle Ordner mit Musik samt Schaltern. Plattenhüllen daraus erscheinen dann nirgends mehr, die Lieder wählst du weiter für deine Filme; in der Musikauswahl stehen diese Ordner oben. Die Dateien bleiben unverändert.
 - **Nicht in der Galerie:** Ordner oder Album gedrückt halten, dann „Nicht in der Galerie zeigen“. Die Bilder bleiben dann für sich, wie im Tresor, nur ohne Passwort: Zu finden sind sie ausschließlich dort, nicht in Galerie, Suche, Personen, Dingen, Orten, Videos, Favoriten oder im Rückblick. Ist es ein Album, fehlen sie auch in ihrem Ordner. Für einen Film: im Album das Menü, dann „Film daraus machen“. Alle Ordner und Alben mit Schaltern: in der Galerie oben rechts Menü, dann „Was hier erscheint“.
 - **Auswahl aus Versehen aufgehoben?** „Rückgängig“ in der Meldung unten holt alle Bilder wieder zurück.
 - **Suchen und sortieren:** Die Zeile oben findet Alben, Ordner und Unterordner nach Namen. Neben „Ordner“ steht die Reihenfolge, antippen wechselt: Größte, Neueste, Name. Ordner mit Musik haben unten einen eigenen Abschnitt, damit Plattenhüllen nicht stören.
@@ -88,7 +90,7 @@ Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, gro
 ## Suchen
 Unter „Personen & Dinge“ ein Porträt gedrückt halten gibt der Person einen Namen. **Personen benennen** zeigt alle ohne Namen nacheinander: Namen eintippen oder antippen, weiter. Gibt es den Namen schon, fragt Piks vor dem Zusammenlegen nach.
 
-**Gedrückt halten** geht auch bei Alben, Ordnern, Dingen und Orten: umbenennen, teilen, Titelbild wählen. Ein Ordner heißt danach auch auf dem Handy so. Aus einem Ding wird dort ein Album, das sich selbst füllt.
+**Gedrückt halten** geht auch bei Alben, Ordnern, Dingen und Orten: umbenennen, teilen, Titelbild wählen. Als Titelbild geht alles: etwas aus dem Ordner, aus allen Bildern und Videos oder eine beliebige Datei vom Handy, auch die Hülle eines Lieds. Ein Ordner heißt danach auch auf dem Handy so. Aus einem Ding wird dort ein Album, das sich selbst füllt.
 
 **Rückgängig und Wiederholen:** die zwei kleinen Pfeile oben, in jeder Bearbeitung (Foto, Video, Cuts, Film).
 
@@ -189,7 +191,7 @@ Unter „Alben“. Bilder und Videos hineinlegen: im Bild „Mehr“, „In den 
 - **Hineinlegen ohne Passwort:** Nach dem Passwort fragt Piks nur beim Öffnen. Was du bei geschlossenem Tresor hineinlegst, wird sofort verschlüsselt und beim nächsten Öffnen einsortiert. Einen Tresor von vor diesem Update musst du dafür einmal öffnen.
 - **Filme aus dem Tresor:** Im Tresor Aufnahmen auswählen, dann „Mehr“, oder einen Ordner gedrückt halten, „Film daraus machen“. Der fertige Film kommt in denselben Ordner im Tresor, angefangene Filme stehen dort im Menü. Beim Speichern darfst du Piks verlassen: Der Tresor schließt sich, der Film wird trotzdem fertig. Rückwärts, Bumerang und Videocollage gehen dort genauso.
 - **Alle Werkzeuge im Tresor:** Bild oder Video öffnen, dann „Bearbeiten“ (Kürzen, Farbe, Einzelbild, Lichtspur, Beruhigen) oder „Mehr“ (Beste Momente, Musik dazu, Guter Ton). Mehrere ausgewählt, stehen unter „Mehr“ auch Look, Collage und Autoschnitt. Was dabei entsteht, liegt danach verschlüsselt im selben Ordner, das Original bleibt daneben unverändert.
-- **Titelbild eines Ordners im Tresor:** gedrückt halten, „Titelbild wählen“.
+- **Titelbild eines Ordners im Tresor:** gedrückt halten, „Titelbild wählen“. Es geht jedes Bild aus dem ganzen Tresor.
 - **Eigenes Passwort:** Beim ersten Mal legst du es fest. Alles im Tresor wird damit verschlüsselt, auch Name und Datum. Auf Wunsch öffnet er sich auch mit Fingerabdruck.
 - **Schreib dir das Passwort auf.** Ohne das Passwort kann niemand die Bilder wiederherstellen.
 - **Dateimanager und andere Apps** sehen den Tresor nicht. Verlässt du Piks, geht er von selbst zu.

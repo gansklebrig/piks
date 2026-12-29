@@ -64,6 +64,7 @@ object Vorschau {
     fun lesen(m: Medium, px: Int): Bitmap? {
         if (m.online != null) return Online.vorschau(m, px)
         if (m.geheim) return Tresor.vorschau(m, px)
+        if (Titelbild.eigen(m)) return ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(m.uri.path!!))) { d, i, _ -> val f = px.toFloat() / maxOf(i.size.width, i.size.height); if (f < 1) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt())) }
         if (m.datei == null) return Lager.ctx.contentResolver.loadThumbnail(m.uri, Size(px, px), null)
         return if (m.art == VIDEO) videoBild(m.datei, px) else ImageDecoder.decodeBitmap(Tresor.bild(m.datei)) { d, i, _ ->
             val f = px.toFloat() / maxOf(i.size.width, i.size.height); if (f < 1) d.setTargetSize(maxOf(1, (i.size.width * f).toInt()), maxOf(1, (i.size.height * f).toInt()))

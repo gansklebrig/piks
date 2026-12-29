@@ -41,14 +41,16 @@ object Aktionen {
                 val z = File(ordner, System.currentTimeMillis().toString(36) + i); if (l.size > 1) lf.stand(i.toFloat() / l.size)
                 val f = if (weg) try { Exif.ohneOrt(a, m, z) } catch (e: Exception) { fehler += m.name; continue } else null
                 uris += when { f != null -> { entfernt++; Teiler.uri(f) }
-                    m.datei != null -> { z.mkdirs(); val k = File(z, m.name); m.datei.copyTo(k, true); Teiler.uri(k) }
+                    m.datei != null -> { z.mkdirs(); val k = File(z, m.name.replace('/', '_')); m.datei.copyTo(k, true); Teiler.uri(k) }
+                    // Bei Musik zählt der Name: Über die Adresse von Android stünde beim Empfänger sonst nur eine Nummer
+                    m.art == AUDIO && m.groesse < 300L shl 20 -> { z.mkdirs(); val k = File(z, m.name.replace('/', '_')); runCatching { a.contentResolver.openInputStream(m.uri)!!.use { i -> k.outputStream().use { i.copyTo(it) } }; Teiler.uri(k) }.getOrElse { m.uri } }
                     else -> m.uri }
             }
             lf.ende()
             haupt.post {
                 if (fehler.isNotEmpty()) Meldung.zeigen(a, if (fehler.size == 1) "Bei „${fehler[0]}“ ließ sich der Ort nicht entfernen – nicht geteilt." else "${fehler.size} Dateien nicht geteilt: Ort ließ sich nicht entfernen.")
                 if (uris.isEmpty()) return@post
-                val typ = when { l.all { it.art == BILD } -> if (l.size == 1 && entfernt == 0) l[0].mime else "image/*"; l.all { it.art == VIDEO } -> "video/*"; else -> "*/*" }
+                val typ = when { l.all { it.art == BILD } -> if (l.size == 1 && entfernt == 0) l[0].mime else "image/*"; l.all { it.art == VIDEO } -> "video/*"; l.all { it.art == AUDIO } -> "audio/*"; else -> "*/*" }
                 val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]) else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
                 i.type = typ; i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 i.clipData = android.content.ClipData.newRawUri("", uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }

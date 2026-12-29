@@ -6,7 +6,7 @@ import android.net.Uri
 import java.io.File
 
 /** Ein Lied aus der Sammlung in der Musik-App „Mukke“ (Bandcamp, Heimserver, Online-Drive) */
-class MukkeLied(val id: String, val name: String, val kuenstler: String, val album: String, val nr: Int, val dauer: Long, val quelle: String, val hinzu: Long, val bpm: Float)
+class MukkeLied(val id: String, val name: String, val kuenstler: String, val album: String, val nr: Int, val dauer: Long, val quelle: String, val hinzu: Long, val bpm: Float, /** Seite bei Bandcamp, zum Weitergeben; „“ = keine oder Mukke ist noch zu alt */ val seite: String = "")
 
 /**
  * Lieder aus Mukke. Piks fragt Mukke über einen Inhalte-Anbieter (`Freigabe.kt` in `gansklebrig/mukke`) und bekommt nur Namen und die fertige Datei,
@@ -22,10 +22,10 @@ object MukkeBib {
     fun gemerkt() = liste
     /** Hintergrund-Thread */
     fun lesen(c: Context): List<MukkeLied> {
-        if (probe) { Thread.sleep(600); return (listOf(MukkeLied("bct:1", "Feuerkreis", "Glutnest", "Asche und Licht", 1, 40_000, "Bandcamp", 3, 124f), MukkeLied("bct:2", "Kontaktstab", "Glutnest", "Asche und Licht", 2, 61_000, "Bandcamp", 3, 0f), MukkeLied("bct:3", "Drachenstab", "Nachtwind", "Isar", 1, 200_000, "Bandcamp", 2, 138f)) + (4..60).map { MukkeLied("bct:$it", "Probelied $it", "Nachtwind", "Lange Platte", it, 180_000, "Bandcamp", 1, 100f + it) }).also { liste = it } }
+        if (probe) { Thread.sleep(600); return (listOf(MukkeLied("bct:1", "Feuerkreis", "Glutnest", "Asche und Licht", 1, 40_000, "Bandcamp", 3, 124f, "https://glutnest.bandcamp.com/album/asche-und-licht"), MukkeLied("bct:2", "Kontaktstab", "Glutnest", "Asche und Licht", 2, 61_000, "Bandcamp", 3, 0f), MukkeLied("bct:3", "Drachenstab", "Nachtwind", "Isar", 1, 200_000, "Bandcamp", 2, 138f)) + (4..60).map { MukkeLied("bct:$it", "Probelied $it", "Nachtwind", "Lange Platte", it, 180_000, "Bandcamp", 1, 100f + it) }).also { liste = it } }
         if (c.packageManager.resolveContentProvider(AN, 0)?.packageName != PAKET) throw Fehler("Deine Mukke-App ist dafür noch zu alt. Mach dort einmal das Update, dann stehen hier deine Lieder.")
         val o = ArrayList<MukkeLied>(); val q = try { c.contentResolver.query(Uri.parse("content://$AN/titel"), null, null, null, null) } catch (e: SecurityException) { throw Fehler("Mukke erkennt diese Fassung von Piks nicht.") } ?: throw Fehler("Mukke antwortet nicht. Öffne die App einmal und versuch es dann noch mal.")
-        q.use { val s = { n: String -> it.getColumnIndexOrThrow(n) }; while (it.moveToNext()) o += MukkeLied(it.getString(s("id")), it.getString(s("name")), it.getString(s("kuenstler")), it.getString(s("album")), it.getInt(s("nr")), it.getLong(s("dauer")), it.getString(s("quelle")), it.getLong(s("hinzu")), it.getFloat(s("bpm"))) }
+        q.use { val s = { n: String -> it.getColumnIndexOrThrow(n) }; while (it.moveToNext()) o += MukkeLied(it.getString(s("id")), it.getString(s("name")), it.getString(s("kuenstler")), it.getString(s("album")), it.getInt(s("nr")), it.getLong(s("dauer")), it.getString(s("quelle")), it.getLong(s("hinzu")), it.getFloat(s("bpm")), it.getColumnIndex("seite").let { n -> if (n < 0) "" else (it.getString(n) ?: "").takeIf { u -> u.startsWith("https://") } ?: "" }) }
         return o.sortedWith(compareByDescending<MukkeLied> { it.hinzu }.thenBy { it.kuenstler.lowercase() }.thenBy { it.album.lowercase() }.thenBy { it.nr }).also { liste = it } }
     /** Holt das Lied auf das Handy und liefert es wie jede andere Musik. Hintergrund-Thread. */
     fun holen(c: Context, l: MukkeLied, fort: (Float) -> Unit, ab: () -> Boolean): Medium {
@@ -57,11 +57,14 @@ object Lieder {
         val da = (Lager.audio + alle()).associateBy { it.id }; val l = q.substring(6).split(',').map { da[it.toLongOrNull() ?: 0] ?: return listOf(m) }; return l }
     /** Das Taktraster eines Lieds */
     fun takt(m: Medium?, h: Takt.Companion.Huelle): Takt? = gemerkt(m) ?: Takt.finden(h)
+    /** Woher ein geholtes oder zusammengefügtes Lied kommt */
+    fun quelle(m: Medium): String? = if (m.datei == null) null else Lager.db.rawQuery("SELECT quelle FROM lied WHERE id=?", arrayOf((AB - m.id).toString())).use { if (it.moveToFirst()) it.getString(0) else null }
+    fun seite(quelle: String): String = Lager.db.rawQuery("SELECT seite FROM lied WHERE quelle=?", arrayOf(quelle)).use { if (it.moveToFirst()) it.getString(0) else null } ?: ""
     fun da(quelle: String): Medium? = Lager.db.rawQuery("SELECT id FROM lied WHERE quelle=?", arrayOf(quelle)).use { if (it.moveToFirst()) it.getLong(0) else null }?.let { id -> alle().firstOrNull { it.id == AB - id } }
     fun ablegen(c: Context, l: MukkeLied, teil: File): Medium {
         val dauer = android.media.MediaMetadataRetriever().let { r -> try { r.setDataSource(teil.path); r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() } catch (e: Exception) { null } finally { r.release() } } ?: throw MukkeBib.Fehler("Dieses Lied lässt sich auf dem Handy nicht lesen.")
         val f = File(ordner(c), java.util.UUID.randomUUID().toString()); if (!teil.renameTo(f)) teil.copyTo(f, true); Lager.db.delete("lied", "quelle=?", arrayOf(l.id))
-        val id = Lager.db.insert("lied", null, ContentValues().apply { put("quelle", l.id); put("datei", f.name); put("name", "${l.kuenstler} - ${l.name}".trim(' ', '-')); put("album", l.album); put("dauer", dauer) }); Lager.liederNeu()
+        val id = Lager.db.insert("lied", null, ContentValues().apply { put("quelle", l.id); put("datei", f.name); put("name", "${l.kuenstler} - ${l.name}".trim(' ', '-')); put("album", l.album); put("dauer", dauer); put("seite", l.seite) }); Lager.liederNeu()
         return alle().first { it.id == AB - id } }
     /** Platz schaffen: alles weg, was in keinem angefangenen Film steckt */
     fun aufraeumen(c: Context): Long { val plaene = Entwuerfe.alle().map { it.plan }; var frei = 0L; for (m in alle()) if (plaene.none { it.contains("\"mu\":${m.id}") }) { frei += m.groesse; m.datei?.delete(); Lager.db.execSQL("DELETE FROM lied WHERE id=?", arrayOf<Any>(AB - m.id)) }; val da = alle().map { it.datei!!.name }; ordner(c).listFiles()?.forEach { if (it.name.removeSuffix(".takt") !in da) it.delete() }; Lager.liederNeu(); return frei }
