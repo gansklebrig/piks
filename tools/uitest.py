@@ -1099,11 +1099,11 @@ def main():
         if kraft(n - 2, n - .6, 5000) < .03: raise RuntimeError("Der Ton des zweiten Videos fehlt: " + h)
         # Entwurf: die Tonleiste ist wieder da, teilen und kopieren
         neu(); tipp("Alben", True); time.sleep(1.5); runter("Angefangene Filme"); tipp("Angefangene Filme"); time.sleep(1.5); k = next(k for k in knoten() if k[0].startswith("Film vom")); tippen(k[2]); time.sleep(3); tipp("Musik", True); time.sleep(1); runter("Tonleiste"); braucht("1 eigenes Tonstück"); tipp("Tonleiste", True); time.sleep(1.5)
-        b = finde("Tonleiste: 1 Tonstück")[2]; y = b[1] + int(82 * dichte); xm = int(links + mitte * pps); adb(f"input tap {xm} {y}"); time.sleep(1); adb(f"input tap {xm} {y}"); time.sleep(1); foto("leiste_wieder"); tipp("Teilen", True); time.sleep(1.2); braucht("2 Tonstücke"); foto("leiste_geteilt"); tipp("Verdoppeln", True); time.sleep(1.2); braucht("3 Tonstücke"); foto("leiste_doppelt"); tipp("Abspielen", muss=False)
+        b = finde("Tonleiste: 1 Tonstück")[2]; y = b[1] + int(82 * dichte); xm = int(links + mitte * pps); adb(f"input tap {xm} {y}"); time.sleep(1); adb(f"input tap {xm} {y}"); time.sleep(1); foto("leiste_wieder"); tipp("Teilen", True); time.sleep(1.2); braucht("2 Tonstücke"); foto("leiste_geteilt"); tipp("Verdoppeln", True); time.sleep(1.2); braucht("3 Tonstücke"); foto("leiste_doppelt"); neu(); adb("rm -f /sdcard/DCIM/Camera/leiste*"); scan()
         return h
     @schritt("Hauptvideo: Ton läuft durch, eigener Ton, herausschneiden, trennen")
     def _():
-        weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/haupt*")
+        weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/haupt* /sdcard/DCIM/Camera/leiste*")
         # Das Hauptvideo wird mit der Zeit heller und höher: So sieht und hört man, welche Stelle läuft
         quellen = (("haupt0", 4, "color=0xA01818:size=640x360:rate=30:duration=4", "sine=frequency=3000:duration=4"), ("haupt1", 16, "color=white:size=640x360:rate=30:duration=16,fade=t=in:st=0:d=16", "aevalsrc='0.3*sin(2*PI*(400*t+25*t*t))':s=48000:d=16"), ("haupt2", 4, "color=0x187818:size=640x360:rate=30:duration=4", "sine=frequency=5000:duration=4"))
         for i, (n, _s, b, t) in enumerate(quellen): run(f"ffmpeg -y -loglevel error -f lavfi -i \"{b}\" -f lavfi -i \"{t}\" -c:v libx264 -g 30 -pix_fmt yuv420p -c:a aac -metadata creation_time={vor(-300 - i)} /tmp/{n}.mp4; adb push /tmp/{n}.mp4 /sdcard/DCIM/Camera/{n}.mp4", 90)

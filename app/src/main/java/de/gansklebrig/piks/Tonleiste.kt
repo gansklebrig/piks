@@ -65,7 +65,7 @@ class TonLeiste(c: Context, private val plan: FilmPlan, private val gewaehlt: (I
     fun laufen(ms: Long) { stelle = ms; if (pps > 0) { val x = x(ms); if (x > width * .85f || x < 0) { x0 += x - width * .15f; begrenzen() } }; invalidate() }
     fun stand(): FloatArray? = if (pps > 0) floatArrayOf(pps, x0) else null
     fun stand(s: FloatArray) { pps = s[0]; x0 = s[1] }
-    fun zeigen(i: Int) { nr = i; jetzt?.let { t -> if (pps > 0) { val a = x(t.ab); if (a < 0 || a > width * .8f) { x0 += a - width * .25f; begrenzen() } } }; neu() }
+    fun zeigen(i: Int) { nr = i; if (width == 0) { neu(); post { if (width > 0) zeigen(i) }; return }; jetzt?.let { t -> if (pps > 0) { val a = x(t.ab); if (a < 0 || a > width * .8f) { x0 += a - width * .25f; begrenzen() } } }; neu() }
 
     override fun onDraw(cv: Canvas) {
         if (width == 0) return; if (pps <= 0) { pps = maxOf(kleinst(), minOf(dpf(60f) / 1000, (width - 2 * rand) / maxOf(1000L, laenge))); begrenzen() }
