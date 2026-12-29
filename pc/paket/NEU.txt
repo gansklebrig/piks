@@ -4,4 +4,5 @@ Doppelte im Ordner, Längen abwählen, Stelle merken
 - Zurück aus einem Ordner, Album oder von einer Person: Die Übersicht steht wieder genau dort, wo du warst, auch mit deiner Suche.
 - Liedauswahl: Ordner links lassen sich wieder zuklappen, mit dem Pfeil oder noch einem Klick.
 - „Zufällig“ beim Schneiden im Takt: einzelne Längen lassen sich abschalten, etwa alle kurzen oder alle langen. Piks merkt es sich, auch in Profilen.
+- Dasselbe Foto in schlechterer Qualität (kleiner oder stark komprimiert) findet Piks jetzt ebenfalls, das beste steht vorn.
 - Bei fast gleichen Fotos bleibt jetzt immer das mit der besten Qualität vorn: erst die höhere Auflösung, dann die Schärfe.

@@ -1,5 +1,6 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.Motiv
 import java.awt.image.BufferedImage
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -29,9 +30,14 @@ object Reihen {
 
     /** Erst messen, was noch fehlt, dann (Reihen, das schärfste vorn · unscharfe). Nur was auf dem PC liegt. */
     fun suchen(alle: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean): Pair<List<List<Ding>>, List<Ding>> {
+        val l = nachmessen(alle, melde, ab); val fav = Merk.hole("fav", emptyList<String>()).toHashSet(); return ordnen(l.mapNotNull { d -> werte[d.id]?.let { d to it } }, fav) }
+    /** Dasselbe Foto in anderer Qualität, das beste vorn, siehe [Motiv] */
+    fun fassungen(alle: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean): List<List<Ding>> { val l = nachmessen(alle, melde, ab); val graue = object : LinkedHashMap<String, IntArray>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, IntArray>?) = size > 400 }
+        return Motiv.gruppen(l.mapNotNull { d -> werte[d.id]?.let { Motiv.Bild(d, it.klein, d.breite, d.hoehe, d.groesse, d.datum) } }, ab) { d, w, h -> graue.getOrPut("${d.id}/$w/$h") { runCatching { val p = px(Bilder.masse(Bilder.lesen(d.datei, 400), w, h)); IntArray(w * h) { val c = p[it]; ((c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29) shr 8 } }.getOrNull() ?: return@gruppen null } }.sortedByDescending { it[0].datum } }
+    private fun nachmessen(alle: List<Ding>, melde: (String, Float) -> Unit, ab: () -> Boolean): List<Ding> {
         lesen(); val l = alle.filter { it.art == BILD && !it.fern && !it.geheim && it.datei.extension.lowercase() != "gif" }; val offen = l.filter { werte[it.id]?.stand != kenn(it) }; val i = AtomicInteger()
         try { viele(offen.size) { k -> if (!ab()) { val d = offen[k]; runCatching { werte[d.id] = messen(Bilder.lesen(d.datei, 400), kenn(d)) }; val n = i.incrementAndGet(); if (n % 10 == 0) melde("Sieht sich Fotos an, $n von ${offen.size}", n.toFloat() / offen.size) } } } finally { if (offen.isNotEmpty()) sichern() }
-        if (ab()) throw InterruptedException("abgebrochen"); val fav = Merk.hole("fav", emptyList<String>()).toHashSet(); return ordnen(l.mapNotNull { d -> werte[d.id]?.let { d to it } }, fav) }
+        if (ab()) throw InterruptedException("abgebrochen"); return l }
     /** höchstens zehn Minuten auseinander und fast dasselbe Bild */
     internal fun ordnen(m: List<Pair<Ding, Guete>>, fav: Set<String>): Pair<List<List<Ding>>, List<Ding>> { val l = m.sortedByDescending { it.first.datum }; val o = ArrayList<List<Ding>>(); val weg = HashSet<String>(); val g = m.associate { it.first.id to it.second }
         for (i in l.indices) { val (a, ga) = l[i]; if (a.id in weg) continue; val r = arrayListOf(a); var letzte = a; var j = i + 1
