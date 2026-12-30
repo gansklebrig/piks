@@ -157,6 +157,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
             "holen" -> { val l = dinge(j).filter { it.fern }; return arbeit("Aus OneDrive holen") { m, ab -> val g = l.sumOf { it.groesse }.coerceAtLeast(1); var n = 0L; for (d in l) { d.datei.inputStream().use { i -> val b = ByteArray(1 shl 18); while (true) { if (ab()) throw InterruptedException("abgebrochen"); val k = i.read(b); if (k < 0) break; n += k; m(d.name, n.toFloat() / g) } }; Bestand.dazu(d.datei) }; if (l.size == 1) "Die Datei liegt jetzt auf dem PC." else "${l.size} Dateien liegen jetzt auf dem PC." } }
             "leicht" -> { val d = ding(j); if (d.fern) throw Grund("Diese Datei liegt nur in OneDrive."); if (d.art != VIDEO) return mapOf("noetig" to false, "da" to false); val n = j.b("sicher") || Leicht.noetig(d); if (n) Leicht.bestellen(d, j.b("eilig")); return mapOf("noetig" to n, "da" to Leicht.bereit(d), "kaputt" to Leicht.misslungen(d)) }
             "karte" -> return Karte.stand()
+            "schlange/alle" -> { Schlange.alleAb(); return null }
             "schlange/ab" -> { Schlange.ab(j.i("nr")); return null }
             "arbeit/ab" -> { Arbeit.abbrechen(); return null }
 

@@ -102,9 +102,12 @@ object Schlange {
     /** Liefert den Platz: 0 = beginnt sofort */
     @Synchronized fun dazu(titel: String, nie: () -> Unit = {}, tun: ((String, Float) -> Unit, () -> Boolean) -> Pair<String, List<String>>): Map<String, Any?> { val a = Auftrag(++zaehler, titel, nie, tun); val platz = if (jetzt == null) 0 else reihe.size + 1; if (jetzt == null) { jetzt = a; Thread({ rechnen() }, "schlange").start() } else reihe += a; return mapOf("nr" to a.nr, "platz" to platz) }
     private fun rechnen() { while (true) { val a = synchronized(this) { jetzt } ?: return; var fehler = ""; var gut: Pair<String, List<String>> = "" to emptyList()
-        try { gut = a.tun({ t, x -> a.text = t; a.anteil = x }, { a.halt }) } catch (e: InterruptedException) { gut = "Abgebrochen" to emptyList() } catch (e: Grund) { fehler = e.message ?: "" } catch (e: Throwable) { protokoll(a.titel, e); fehler = "„${a.titel}“ hat nicht geklappt. Einzelheiten stehen im Protokoll." }
+        try { gut = a.tun({ t, x -> if (!a.halt) { a.text = t; a.anteil = x } }, { a.halt }) } catch (e: InterruptedException) { gut = "Abgebrochen" to emptyList() } catch (e: Throwable) { if (a.halt) gut = "Abgebrochen" to emptyList() else if (e is Grund) fehler = e.message ?: "" else { protokoll(a.titel, e); fehler = "„${a.titel}“ hat nicht geklappt. Einzelheiten stehen im Protokoll." } }
         synchronized(this) { fertige += mapOf("nr" to a.nr, "ergebnis" to gut.first, "neu" to gut.second, "fehler" to fehler); while (fertige.size > 30) fertige.removeFirst(); jetzt = reihe.removeFirstOrNull() } } }
-    @Synchronized fun ab(nr: Int) { jetzt?.let { if (it.nr == nr) it.halt = true }; reihe.removeAll { (it.nr == nr).also { x -> if (x) it.nie() } } }
+    @Synchronized fun ab(nr: Int) { jetzt?.let { if (it.nr == nr) stoppen(it) }; reihe.removeAll { (it.nr == nr).also { x -> if (x) it.nie() } } }
+    private fun stoppen(a: Auftrag) { a.halt = true; a.text = "Wird abgebrochen"; a.anteil = -1f }
+    /** Das Laufende und alles, was wartet */
+    @Synchronized fun alleAb() { reihe.forEach { it.nie() }; reihe.clear(); jetzt?.let(::stoppen) }
     @Synchronized fun stand(): Map<String, Any?> = mapOf("l" to (listOfNotNull(jetzt) + reihe).map { mapOf("nr" to it.nr, "titel" to it.titel, "text" to it.text, "anteil" to it.anteil) }, "fertig" to fertige.toList())
 }
 

@@ -1,3 +1,4 @@
-„Überall nur eins“ nimmt jetzt alles mit
+Filme abbrechen, Warteschlange im Blick
 
-- Unter „Doppelte“ hat „Überall nur eins“ Fotos in verschiedener Qualität ausgelassen. Jetzt bleibt auch dort nur das beste stehen, der Rest wird markiert.
+- Unten rechts stehen jetzt alle wartenden Filme offen da. Das Kreuz nimmt einen heraus, „Abbrechen“ stoppt den laufenden, „Alle abbrechen“ beides. Entwürfe bleiben.
+- „Überall nur eins“ lässt bei Fotos in verschiedener Qualität nur das beste stehen.
