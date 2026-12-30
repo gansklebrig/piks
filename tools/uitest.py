@@ -490,12 +490,16 @@ def main():
         for _ in range(6):
             if klein: break
             wisch(.5, .8, .5, .35, 500); klein = da("Dasselbe Foto", 1)
-        foto("doppelt_klein"); tipp("Überall nur eins"); time.sleep(1); foto("doppelt_markiert"); x = next((x for x in knoten() if re.fullmatch(r"\d+ löschen", x[0])), None)
+        foto("doppelt_klein"); [wisch(.5, .35, .5, .85, 300) for _ in range(5)]; time.sleep(1)   # nur die zwei Gruppen gleicher Dateien ganz oben: der Testbestand enthält 90 kleinere Fassungen, die spätere Schritte brauchen
+        for i in (0, 1): k2 = [q for q in knoten() if q[0] == "Nur eins"][i]; tippen(k2[2]); time.sleep(.8)
+        time.sleep(.5); foto("doppelt_markiert"); x = next((x for x in knoten() if re.fullmatch(r"\d+ löschen", x[0])), None)
         if not x: raise RuntimeError("nichts markiert")
         tippen(x[2]); time.sleep(1); foto("doppelt_frage"); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); tipp("So lassen", True, 2, muss=False); foto("doppelt_danach"); a = adb(f"ls {k} {o}")
-        gut = {"Original Bild": "\nfeuer1.jpg" in a, "Original Video": "\nlang.mp4" in a, "Kopie Bild weg": "feuer1 (1)" not in a, "Kopie Video weg": "lang-kopie" not in a, "kleine Fassung weg": "IMG-WA7.jpg" not in a, "große Fassung bleibt": "\nnebel.jpg" in a, "kleine Fassung gezeigt": klein}
-        if x[0] != "3 löschen" or not all(gut.values()): raise RuntimeError(f"{x[0]}: {gut}")
-        return x[0]
+        gut = {"Original Bild": "\nfeuer1.jpg" in a, "Original Video": "\nlang.mp4" in a, "Kopie Bild weg": "feuer1 (1)" not in a, "Kopie Video weg": "lang-kopie" not in a, "kleine Fassung unberührt": "IMG-WA7.jpg" in a, "große Fassung bleibt": "\nnebel.jpg" in a, "kleine Fassung gezeigt": klein}
+        if x[0] != "2 löschen" or not all(gut.values()): raise RuntimeError(f"{x[0]}: {gut}")
+        tipp("Überall nur eins"); time.sleep(1.2); y = next((q[0] for q in knoten() if re.fullmatch(r"\d+ löschen", q[0])), "nichts"); foto("doppelt_ueberall")   # nur markieren
+        if y == "nichts": raise RuntimeError("„Überall nur eins“ lässt Fotos in anderer Qualität aus")
+        return f"{x[0]}, überall: {y}"
     @schritt("Doppelte nur in einem Ordner: gleiche Videos ja, ähnliche nie")
     def _():
         o = "/sdcard/Pictures/Zwillinge"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=90).stdout
