@@ -76,13 +76,13 @@ Gibt es Bilder von heute aus früheren Jahren, steht über der Galerie eine Zeil
 
 ## Aufräumen
 
-- **Doppelte Bilder und Videos:** dieselbe Datei an mehreren Stellen, auch unter anderem Namen. „Überall nur eins“ markiert alles bis auf je eine, vor dem Löschen vergleicht Piks Byte für Byte. Behalten wird zuerst, was Favorit, bearbeitet oder in einem Album ist, dann die Aufnahme aus dem Kamera-Ordner. Alben und Herz gehen auf sie über. Dasselbe Foto in kleinerer Fassung, etwa aus WhatsApp, steht mit dabei, wird aber nie von selbst markiert. Gelöschtes liegt 30 Tage im Papierkorb.
+- **Doppelte Bilder und Videos:** dieselbe Datei an mehreren Stellen, auch unter anderem Namen. „Überall nur eins“ markiert alles bis auf je eine, bei Fotos in verschiedener Qualität bleibt das beste, vor dem Löschen vergleicht Piks Byte für Byte. Behalten wird zuerst, was Favorit, bearbeitet oder in einem Album ist, dann die Aufnahme aus dem Kamera-Ordner. Alben und Herz gehen auf sie über. Dasselbe Foto in kleinerer Fassung, etwa aus WhatsApp, steht mit dabei, wird aber nie von selbst markiert. Gelöschtes liegt 30 Tage im Papierkorb.
 Seite „Alben“, unter den Ordnern: fast gleiche Bilder, unscharfe Bilder, große Videos, alte Bildschirmfotos. Nichts wird von selbst gelöscht, alles geht erst in den Papierkorb.
 
 ## Alben und Ordner
 - Ein **Album** sammelt Bilder, ohne sie zu bewegen. **Verschieben** legt die Datei wirklich in einen anderen Ordner.
 - Alben, die sich selbst füllen: etwas suchen, dann „Als Album behalten“.
-- **Doppelte in einem Ordner:** Ordner gedrückt halten, „Doppelte in diesem Ordner suchen“. Es zählt nur der Inhalt, samt Unterordnern: Name und Datum dürfen anders sein, ein nur ähnliches Video gilt nie als doppelt. Dasselbe Foto in schlechterer Qualität steht dahinter, das beste vorn; markiert wird es nur, wenn du es willst.
+- **Doppelte in einem Ordner:** Ordner gedrückt halten, „Doppelte in diesem Ordner suchen“. Es zählt nur der Inhalt, samt Unterordnern: Name und Datum dürfen anders sein, ein nur ähnliches Video gilt nie als doppelt. Dasselbe Foto in schlechterer Qualität steht dahinter, das beste vorn.
 - **Reine Musikordner:** Ordner mit Musik gedrückt halten, dann „Reiner Musikordner“. Oder „Personen & Dinge“, „Musik und Ton“, oben rechts das Ordner-Zeichen: Dort stehen alle Ordner mit Musik samt Schaltern. Plattenhüllen daraus erscheinen dann nirgends mehr, die Lieder wählst du weiter für deine Filme; in der Musikauswahl stehen diese Ordner oben. Die Dateien bleiben unverändert.
 - **Nicht in der Galerie:** Ordner oder Album gedrückt halten, dann „Nicht in der Galerie zeigen“. Die Bilder bleiben dann für sich, wie im Tresor, nur ohne Passwort: Zu finden sind sie ausschließlich dort, nicht in Galerie, Suche, Personen, Dingen, Orten, Videos, Favoriten oder im Rückblick. Ist es ein Album, fehlen sie auch in ihrem Ordner. Für einen Film: im Album das Menü, dann „Film daraus machen“. Alle Ordner und Alben mit Schaltern: in der Galerie oben rechts Menü, dann „Was hier erscheint“.
 - **Auswahl aus Versehen aufgehoben?** „Rückgängig“ in der Meldung unten holt alle Bilder wieder zurück.

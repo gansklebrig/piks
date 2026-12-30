@@ -493,8 +493,8 @@ def main():
         foto("doppelt_klein"); tipp("Überall nur eins"); time.sleep(1); foto("doppelt_markiert"); x = next((x for x in knoten() if re.fullmatch(r"\d+ löschen", x[0])), None)
         if not x: raise RuntimeError("nichts markiert")
         tippen(x[2]); time.sleep(1); foto("doppelt_frage"); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); tipp("So lassen", True, 2, muss=False); foto("doppelt_danach"); a = adb(f"ls {k} {o}")
-        gut = {"Original Bild": "\nfeuer1.jpg" in a, "Original Video": "\nlang.mp4" in a, "Kopie Bild weg": "feuer1 (1)" not in a, "Kopie Video weg": "lang-kopie" not in a, "kleine Fassung bleibt": "IMG-WA7.jpg" in a, "kleine Fassung gezeigt": klein}
-        if x[0] != "2 löschen" or not all(gut.values()): raise RuntimeError(f"{x[0]}: {gut}")
+        gut = {"Original Bild": "\nfeuer1.jpg" in a, "Original Video": "\nlang.mp4" in a, "Kopie Bild weg": "feuer1 (1)" not in a, "Kopie Video weg": "lang-kopie" not in a, "kleine Fassung weg": "IMG-WA7.jpg" not in a, "große Fassung bleibt": "\nnebel.jpg" in a, "kleine Fassung gezeigt": klein}
+        if x[0] != "3 löschen" or not all(gut.values()): raise RuntimeError(f"{x[0]}: {gut}")
         return x[0]
     @schritt("Doppelte nur in einem Ordner: gleiche Videos ja, ähnliche nie")
     def _():
@@ -506,10 +506,10 @@ def main():
             neu(); tipp("Alben", True); time.sleep(2); tipp("Album oder Ordner finden"); adb("input text zwillinge"); time.sleep(1.8); braucht("Ordner Zwillinge"); b = finde("Ordner Zwillinge")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Doppelte in diesem Ordner suchen"); tipp("Doppelte in diesem Ordner suchen"); braucht("2-mal", 30); foto("doppelt_ordner")
             if sum("-mal, " in k[0] for k in knoten()) != 1: raise RuntimeError("Mehr als eine Gruppe gefunden")
             braucht("Dasselbe Foto, 1200 × 900")
-            tipp("Überall nur eins"); time.sleep(1); tipp("1 löschen", True); time.sleep(1); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); a = adb(f"ls {o} {o}/tief"); da2 = [n for n in ("eins.mp4", "urlaub-ganz-anders.mp4") if "\n" + n in a]
+            tipp("Überall nur eins"); time.sleep(1); tipp("2 löschen", True); time.sleep(1); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); a = adb(f"ls {o} {o}/tief"); da2 = [n for n in ("eins.mp4", "urlaub-ganz-anders.mp4") if "\n" + n in a]
             if len(da2) != 1 or "\nfast.mp4" not in a: raise RuntimeError("Falsches gelöscht: " + a)
-            if "\nscharf.jpg" not in a or "\nmatsch.jpg" not in a: raise RuntimeError("Foto in anderer Qualität ohne Auftrag gelöscht: " + a)
-            return "eine Kopie weg, das ähnliche Video und beide Fotos bleiben"
+            if "\nscharf.jpg" not in a or "\nmatsch.jpg" in a: raise RuntimeError("Nicht das bessere Foto behalten: " + a)
+            return "eine Kopie weg, das ähnliche Video und das bessere Foto bleiben"
         finally: geraet(f"rm -rf {o}"); scan(); neu()
     @schritt("Zurück aus einem Ordner: die Liste steht, wo sie war")
     def _():
