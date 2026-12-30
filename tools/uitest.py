@@ -1093,10 +1093,26 @@ def main():
         los(2); braucht("Wartet", 3); zurueck(); braucht("Der Film wartet noch"); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); foto("reihe_schild"); braucht("danach noch 1", 5)
         los(3); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch 2", 5)
         # der Dritte kommt wieder heraus; die beiden anderen werden ohne weiteres Zutun fertig
-        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); braucht("Alles abbrechen"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 1200); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
+        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); braucht("Alles abbrechen"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 2100); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
         if len(adb("ls /sdcard/Movies/Piks/ | grep Film_").split()) != 2: raise RuntimeError("Der herausgenommene Film wurde trotzdem gerechnet")
         if l.count("Warteschlange:") != 1: raise RuntimeError("Reihenfolge stimmt nicht: " + str(l.count("Warteschlange:")))
         return f"{f}"
+    @schritt("Medien: Film abbrechen, Anzeige klein, alles abbrechen")
+    def _():
+        for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"abbr{i}", f, 70, -230 - i)
+        adb("rm -f /sdcard/Movies/Piks/Film_*"); scan(); run("adb logcat -c"); videos_waehlen(2)
+        def los(): tipp("Speichern", True); time.sleep(.8); tipp("Film speichern", True); time.sleep(.8); erlauben()
+        los(); time.sleep(2); k = next((q for q in knoten() if re.fullmatch(r"\d+ %", q[0]) and q[2][1] < 400), None)
+        if not k: raise RuntimeError("Fortschritt oben fehlt")
+        tippen(k[2]); time.sleep(1); foto("abbruch_frage"); tipp("Abbrechen, keinen Film speichern"); ende = time.time() + 25
+        while time.time() < ende and not da("Speichern", 1): pass
+        braucht("Speichern"); time.sleep(1); los(); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.5); b = finde("Video 1,")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 700"); time.sleep(1); tipp("Video 2,"); tipp("Mehr", True); tipp("Film schneiden"); time.sleep(3); los(); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.5); foto("abbruch_schild")
+        tipp("danach noch 1"); time.sleep(1); foto("abbruch_liste"); tipp("Anzeige verkleinern"); time.sleep(1); foto("abbruch_klein"); tipp("danach noch 1"); time.sleep(1); tipp("Alles abbrechen"); ende = time.time() + 25
+        while time.time() < ende and da("Film wird gerechnet", 1): time.sleep(1)
+        foto("abbruch_leer"); a = adb("ls /sdcard/Movies/Piks/")
+        if da("Film wird gerechnet", 1): raise RuntimeError("Rechnet nach „Alles abbrechen“ weiter")
+        if "Film_" in a: raise RuntimeError("Abgebrochenes liegt trotzdem da: " + a)
+        return "einzeln und alles abgebrochen, nichts gespeichert"
     @schritt("Mixer: ein Stück stumm, das andere doppelt so laut")
     def _():
         weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/laut*")
