@@ -184,7 +184,7 @@ Danach geht es von selbst, sobald Piks auf beiden Geräten offen ist.
 
 ## Mehrere Filme nacheinander
 
-Speicherst du einen Film, während noch einer gerechnet wird, stellt er sich hinten an und wird von selbst gerechnet. Das Gleiche gilt für Videocollagen, Musik unterlegen, Guter Ton und das Hochladen. Oben steht „danach noch 2“: Antippen zeigt die Warteschlange, Tippen auf einen Eintrag nimmt ihn heraus. Beendest du Piks ganz, ist die Schlange weg; deine Filme bleiben aber als Entwurf erhalten.
+Speicherst du einen Film, während noch einer gerechnet wird, stellt er sich hinten an und wird von selbst gerechnet. Das Gleiche gilt für Videocollagen, Musik unterlegen, Guter Ton und das Hochladen. Oben steht „danach noch 2“: Antippen zeigt die Warteschlange. Dort brichst du den laufenden Film ab, nimmst einzelne heraus (Eintrag antippen) oder brichst alles ab. „Anzeige verkleinern“ lässt nur die Prozentzahl stehen. Beendest du Piks ganz, ist die Schlange weg; deine Filme bleiben aber als Entwurf erhalten.
 
 ## Tresor
 

@@ -54,7 +54,7 @@ object Arbeit {
         Thread({
             var x: Auftrag? = erster
             while (x != null) { val a = x; runCatching { wach?.acquire(6 * 3600_000L) }; var zuletzt = 0L
-                val e = runCatching { a.tun({ t, p -> stand = Stand(a.titel, t, p, true, nr = a.nr); val n = SystemClock.uptimeMillis(); if (n - zuletzt > 350) { zuletzt = n; melden(stand) } }, { halt }) }
+                val e = runCatching { a.tun({ t, p -> stand = if (halt) Stand(a.titel, "Wird abgebrochen …", -1f, true, nr = a.nr) else Stand(a.titel, t, p, true, nr = a.nr); val n = SystemClock.uptimeMillis(); if (n - zuletzt > 350) { zuletzt = n; melden(stand) } }, { halt }) }
                 val f = e.exceptionOrNull(); if (f != null && f !is InterruptedException) android.util.Log.w("piks", a.titel, f)
                 val s = Stand(a.titel, e.getOrNull() ?: if (f is InterruptedException) "Abgebrochen" else (f as? Grund)?.message ?: "Das hat nicht geklappt.", 1f, false, f != null, a.nr)
                 // In einem Zug: Dazwischen darf niemand denken, es liefe nichts mehr
@@ -66,7 +66,7 @@ object Arbeit {
     /** Nur das, was gerade läuft; das Nächste beginnt dann */
     fun abbrechen() { halt = true }
     fun abbrechen(nr: Int) { val x = synchronized(this) { if (laeuft && stand?.nr == nr) { halt = true; null } else reihe.firstOrNull { it.nr == nr }?.also { reihe.remove(it); it.nie() } } ?: return; melden(Stand(x.titel, "Aus der Warteschlange genommen", 1f, false, true, x.nr)); melden(stand) }
-    fun allesAb() { synchronized(this) { reihe.forEach { it.nie() }; reihe.clear(); halt = true } }
+    fun allesAb() { synchronized(this) { reihe.forEach { it.nie() }; reihe.clear(); halt = true }; melden(stand) }
     /** Was fertig geworden ist und noch niemand gesehen hat */
     fun abholen(): List<Fertiges> = synchronized(this) { val l = fertige.toList(); fertige.clear(); if (!laeuft) stand = null; l }
     private fun melden(s: Stand?) { if (s != null) haupt.post { hoerer.forEach { it(s) } } }

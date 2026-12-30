@@ -1093,7 +1093,7 @@ def main():
         los(2); braucht("Wartet", 3); zurueck(); braucht("Der Film wartet noch"); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); foto("reihe_schild"); braucht("danach noch 1", 5)
         los(3); zurueck(); tipp("Im Hintergrund weiterrechnen"); time.sleep(1.2); braucht("danach noch 2", 5)
         # der Dritte kommt wieder heraus; die beiden anderen werden ohne weiteres Zutun fertig
-        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 1200); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
+        tipp("danach noch 2"); time.sleep(.8); foto("reihe_liste"); braucht("Warteschlange"); braucht("Alles abbrechen"); tipp("2. "); time.sleep(1); braucht("danach noch 1", 5); f = neue(r"Film_.*mp4", 2, 1200); time.sleep(6); l = run("adb logcat -d -s piks:I", 30)
         if len(adb("ls /sdcard/Movies/Piks/ | grep Film_").split()) != 2: raise RuntimeError("Der herausgenommene Film wurde trotzdem gerechnet")
         if l.count("Warteschlange:") != 1: raise RuntimeError("Reihenfolge stimmt nicht: " + str(l.count("Warteschlange:")))
         return f"{f}"
