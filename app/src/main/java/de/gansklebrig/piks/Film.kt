@@ -868,7 +868,7 @@ class FilmSeite(c: Context, l: List<Medium>, entwurf: Entwurf? = null, stuecke: 
     // ---------- Speichern ----------
     private fun speichern() {
         uebernehmen?.let { f -> if (autoLaeuft || hoertZu) { Meldung.zeigen(context.act, "Einen Moment, Piks rechnet noch."); return }; halt(); weg = true; zu(); f(plan.kopie()); return }
-        val a = context.act; if (rechnet) return; if (plan.clips.isEmpty()) return
+        val a = context.act; if (rechnet) { zurueck(); return }; if (plan.clips.isEmpty()) return
         if (hoertZu) { Meldung.zeigen(a, "Piks hört sich noch das Lied an. Einen Moment."); return }
         if (autoLaeuft) { Meldung.zeigen(a, "Der Autoschnitt läuft noch. Einen Moment."); return }
         halt(); klickAus(); SpeicherWahl.zeigen(context, "Film speichern", plan, plan.dauer) { rechnen() }
