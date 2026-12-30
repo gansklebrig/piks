@@ -798,58 +798,6 @@ def main():
         if len(erste) != 2 or any(min(abs(x - y) for y in o) > .012 for x in erste): raise RuntimeError("Schnitte sitzen nicht auf dem Schlag: " + h)
         if max(blitz) < blitz[-1] + 25: raise RuntimeError("kein Blitz zu sehen: " + h)
         return h
-    @schritt("Effekte: Übergang, Blitz und Zoom-Stoß, genaue Vorschau, Lauf 2")
-    def _():
-        weg("reihe", "abbr", "ton", "haupt", "tv")
-        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"wirk{i}", f, 8, -130 - i)
-        lied("/tmp/Wirklied.mp3", 124, .37, 40); run("adb push /tmp/Wirklied.mp3 /sdcard/Music/Wirklied.mp3"); scan(); videos_waehlen(3); tipp("Effekte", True); time.sleep(1); foto("effekte"); tipp("Zoom", True); tipp("Übergang ansehen"); braucht("antippen hält an", 120); foto("uebergang"); zurueck(); braucht("Übergang ansehen")
-        tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); lied_an("Wirklied"); braucht("Mit Klick anhören", 90); time.sleep(1); tipp("Effekte", True); tipp("Zoom-Stoß, aus"); tipp("Aufblitzen, aus"); braucht("Aufblitzen, an"); tipp("Am Schnitt", True); foto("effekte_an")
-        tipp("Rückgängig", True); time.sleep(1); foto("effekte_zurueck"); tipp("Wiederholen", True); time.sleep(1); runter("Film weich beginnen"); foto("effekte_unten"); tipp("Film weich beginnen"); film_holen("/tmp/wirk.mp4"); run(f"cp /tmp/wirk.mp4 '{OUT}/wirk{int(time.time()) % 100000}.mp4'")
-        b = subprocess.run("ffmpeg -loglevel error -i /tmp/wirk.mp4 -map 0:v -vf scale=1:1 -vsync passthrough -f rawvideo -pix_fmt gray -", shell=True, capture_output=True).stdout
-        w, o, z = schnitte("/tmp/wirk.mp4"); p = 60 / 124; k = [min(o, key=lambda y: abs(x - y)) for x in w]; erste = [x for i, x in enumerate(w) if i == 0 or x - w[i-1] > .3]; i0 = min(range(len(z)), key=lambda i: abs(z[i] - erste[0])) if erste else 0; blitz = [b[i] for i in range(i0, min(i0 + 14, len(b)))]
-        h = f"Farbsprünge {[round(x, 3) for x in w]}, Abstand zum Schlag {[round(abs(x - min(o, key=lambda y: abs(x - y))) * 1000) for x in erste]} ms, Schläge {[round(x, 3) for x in o]}, Helligkeit nach dem Schnitt {blitz}, Länge {z[-1]:.2f}"
-        if len(erste) != 2 or any(min(abs(x - y) for y in o) > .012 for x in erste): raise RuntimeError("Schnitte sitzen nicht auf dem Schlag: " + h)
-        if max(blitz) < blitz[-1] + 25: raise RuntimeError("kein Blitz zu sehen: " + h)
-        return h
-    @schritt("Effekte: Übergang, Blitz und Zoom-Stoß, genaue Vorschau, Lauf 3")
-    def _():
-        weg("reihe", "abbr", "ton", "haupt", "tv")
-        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"wirk{i}", f, 8, -130 - i)
-        lied("/tmp/Wirklied.mp3", 124, .37, 40); run("adb push /tmp/Wirklied.mp3 /sdcard/Music/Wirklied.mp3"); scan(); videos_waehlen(3); tipp("Effekte", True); time.sleep(1); foto("effekte"); tipp("Zoom", True); tipp("Übergang ansehen"); braucht("antippen hält an", 120); foto("uebergang"); zurueck(); braucht("Übergang ansehen")
-        tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); lied_an("Wirklied"); braucht("Mit Klick anhören", 90); time.sleep(1); tipp("Effekte", True); tipp("Zoom-Stoß, aus"); tipp("Aufblitzen, aus"); braucht("Aufblitzen, an"); tipp("Am Schnitt", True); foto("effekte_an")
-        tipp("Rückgängig", True); time.sleep(1); foto("effekte_zurueck"); tipp("Wiederholen", True); time.sleep(1); runter("Film weich beginnen"); foto("effekte_unten"); tipp("Film weich beginnen"); film_holen("/tmp/wirk.mp4"); run(f"cp /tmp/wirk.mp4 '{OUT}/wirk{int(time.time()) % 100000}.mp4'")
-        b = subprocess.run("ffmpeg -loglevel error -i /tmp/wirk.mp4 -map 0:v -vf scale=1:1 -vsync passthrough -f rawvideo -pix_fmt gray -", shell=True, capture_output=True).stdout
-        w, o, z = schnitte("/tmp/wirk.mp4"); p = 60 / 124; k = [min(o, key=lambda y: abs(x - y)) for x in w]; erste = [x for i, x in enumerate(w) if i == 0 or x - w[i-1] > .3]; i0 = min(range(len(z)), key=lambda i: abs(z[i] - erste[0])) if erste else 0; blitz = [b[i] for i in range(i0, min(i0 + 14, len(b)))]
-        h = f"Farbsprünge {[round(x, 3) for x in w]}, Abstand zum Schlag {[round(abs(x - min(o, key=lambda y: abs(x - y))) * 1000) for x in erste]} ms, Schläge {[round(x, 3) for x in o]}, Helligkeit nach dem Schnitt {blitz}, Länge {z[-1]:.2f}"
-        if len(erste) != 2 or any(min(abs(x - y) for y in o) > .012 for x in erste): raise RuntimeError("Schnitte sitzen nicht auf dem Schlag: " + h)
-        if max(blitz) < blitz[-1] + 25: raise RuntimeError("kein Blitz zu sehen: " + h)
-        return h
-    @schritt("Effekte: Übergang, Blitz und Zoom-Stoß, genaue Vorschau, Lauf 4")
-    def _():
-        weg("reihe", "abbr", "ton", "haupt", "tv")
-        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"wirk{i}", f, 8, -130 - i)
-        lied("/tmp/Wirklied.mp3", 124, .37, 40); run("adb push /tmp/Wirklied.mp3 /sdcard/Music/Wirklied.mp3"); scan(); videos_waehlen(3); tipp("Effekte", True); time.sleep(1); foto("effekte"); tipp("Zoom", True); tipp("Übergang ansehen"); braucht("antippen hält an", 120); foto("uebergang"); zurueck(); braucht("Übergang ansehen")
-        tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); lied_an("Wirklied"); braucht("Mit Klick anhören", 90); time.sleep(1); tipp("Effekte", True); tipp("Zoom-Stoß, aus"); tipp("Aufblitzen, aus"); braucht("Aufblitzen, an"); tipp("Am Schnitt", True); foto("effekte_an")
-        tipp("Rückgängig", True); time.sleep(1); foto("effekte_zurueck"); tipp("Wiederholen", True); time.sleep(1); runter("Film weich beginnen"); foto("effekte_unten"); tipp("Film weich beginnen"); film_holen("/tmp/wirk.mp4"); run(f"cp /tmp/wirk.mp4 '{OUT}/wirk{int(time.time()) % 100000}.mp4'")
-        b = subprocess.run("ffmpeg -loglevel error -i /tmp/wirk.mp4 -map 0:v -vf scale=1:1 -vsync passthrough -f rawvideo -pix_fmt gray -", shell=True, capture_output=True).stdout
-        w, o, z = schnitte("/tmp/wirk.mp4"); p = 60 / 124; k = [min(o, key=lambda y: abs(x - y)) for x in w]; erste = [x for i, x in enumerate(w) if i == 0 or x - w[i-1] > .3]; i0 = min(range(len(z)), key=lambda i: abs(z[i] - erste[0])) if erste else 0; blitz = [b[i] for i in range(i0, min(i0 + 14, len(b)))]
-        h = f"Farbsprünge {[round(x, 3) for x in w]}, Abstand zum Schlag {[round(abs(x - min(o, key=lambda y: abs(x - y))) * 1000) for x in erste]} ms, Schläge {[round(x, 3) for x in o]}, Helligkeit nach dem Schnitt {blitz}, Länge {z[-1]:.2f}"
-        if len(erste) != 2 or any(min(abs(x - y) for y in o) > .012 for x in erste): raise RuntimeError("Schnitte sitzen nicht auf dem Schlag: " + h)
-        if max(blitz) < blitz[-1] + 25: raise RuntimeError("kein Blitz zu sehen: " + h)
-        return h
-    @schritt("Effekte: Übergang, Blitz und Zoom-Stoß, genaue Vorschau, Lauf 5")
-    def _():
-        weg("reihe", "abbr", "ton", "haupt", "tv")
-        for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"wirk{i}", f, 8, -130 - i)
-        lied("/tmp/Wirklied.mp3", 124, .37, 40); run("adb push /tmp/Wirklied.mp3 /sdcard/Music/Wirklied.mp3"); scan(); videos_waehlen(3); tipp("Effekte", True); time.sleep(1); foto("effekte"); tipp("Zoom", True); tipp("Übergang ansehen"); braucht("antippen hält an", 120); foto("uebergang"); zurueck(); braucht("Übergang ansehen")
-        tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); lied_an("Wirklied"); braucht("Mit Klick anhören", 90); time.sleep(1); tipp("Effekte", True); tipp("Zoom-Stoß, aus"); tipp("Aufblitzen, aus"); braucht("Aufblitzen, an"); tipp("Am Schnitt", True); foto("effekte_an")
-        tipp("Rückgängig", True); time.sleep(1); foto("effekte_zurueck"); tipp("Wiederholen", True); time.sleep(1); runter("Film weich beginnen"); foto("effekte_unten"); tipp("Film weich beginnen"); film_holen("/tmp/wirk.mp4"); run(f"cp /tmp/wirk.mp4 '{OUT}/wirk{int(time.time()) % 100000}.mp4'")
-        b = subprocess.run("ffmpeg -loglevel error -i /tmp/wirk.mp4 -map 0:v -vf scale=1:1 -vsync passthrough -f rawvideo -pix_fmt gray -", shell=True, capture_output=True).stdout
-        w, o, z = schnitte("/tmp/wirk.mp4"); p = 60 / 124; k = [min(o, key=lambda y: abs(x - y)) for x in w]; erste = [x for i, x in enumerate(w) if i == 0 or x - w[i-1] > .3]; i0 = min(range(len(z)), key=lambda i: abs(z[i] - erste[0])) if erste else 0; blitz = [b[i] for i in range(i0, min(i0 + 14, len(b)))]
-        h = f"Farbsprünge {[round(x, 3) for x in w]}, Abstand zum Schlag {[round(abs(x - min(o, key=lambda y: abs(x - y))) * 1000) for x in erste]} ms, Schläge {[round(x, 3) for x in o]}, Helligkeit nach dem Schnitt {blitz}, Länge {z[-1]:.2f}"
-        if len(erste) != 2 or any(min(abs(x - y) for y in o) > .012 for x in erste): raise RuntimeError("Schnitte sitzen nicht auf dem Schlag: " + h)
-        if max(blitz) < blitz[-1] + 25: raise RuntimeError("kein Blitz zu sehen: " + h)
-        return h
     @schritt("Effekte: Look für den ganzen Film, Stück verdoppeln")
     def _():
         for i, f in enumerate(("0xA01818", "0x187818")): farbvideo(f"filmlook{i}", f, 3, -130 - i)
