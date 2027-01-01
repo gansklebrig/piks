@@ -486,7 +486,7 @@ def main():
         o = "/sdcard/Pictures/Doppelt"; k = "/sdcard/DCIM/Camera"; geraet = lambda b: subprocess.run(["adb", "shell", b], capture_output=True, text=True, timeout=90).stdout; geraet(f"mkdir -p {o}; cp {k}/feuer1.jpg '{o}/feuer1 (1).jpg'; cp {k}/lang.mp4 {o}/lang-kopie.mp4"); run(f"convert {HIER}/testbilder/nebel.jpg -resize 50% /tmp/IMG-WA7.jpg; adb push /tmp/IMG-WA7.jpg {o}/"); scan(); time.sleep(5)
         neu(); tipp("Alben", True); time.sleep(2); runter("fast gleiche und unscharfe"); tipp("fast gleiche und unscharfe"); ende = time.time() + 180; time.sleep(1)
         while time.time() < ende and da("deine Bilder durch", 1): time.sleep(2)
-        time.sleep(1); foto("doppelt_aufraeumen"); tipp("Doppelte Bilder und Videos", True); time.sleep(2); foto("doppelt"); klein = da("Dasselbe Foto", 2)
+        time.sleep(1); foto("doppelt_aufraeumen"); tipp("Doppelte Bilder und Videos", True); braucht("Nur eins", 400); time.sleep(1); foto("doppelt"); klein = da("Dasselbe Foto", 2)
         for _ in range(6):
             if klein: break
             wisch(.5, .8, .5, .35, 500); klein = da("Dasselbe Foto", 1)
@@ -506,14 +506,18 @@ def main():
         try:
             # zwei Videos, die sich nur in einem kleinen Fleck im letzten Bild unterscheiden, und eine Kopie mit anderem Namen und Datum
             for n, f in (("eins", ""), ("fast", ",drawbox=x=20:y=20:w=8:h=8:color=white:t=fill:enable='gte(n,58)'")): run(f'ffmpeg -y -loglevel error -f lavfi -i "color=0x705030:size=320x240:rate=30:duration=2{f}" -c:v libx264 -pix_fmt yuv420p /tmp/{n}.mp4', 60)
-            geraet(f"mkdir -p {o}/tief"); run(f"cp /tmp/eins.mp4 /tmp/kopie.mp4; adb push /tmp/eins.mp4 {o}/eins.mp4; adb push /tmp/fast.mp4 {o}/fast.mp4; adb push /tmp/kopie.mp4 {o}/tief/urlaub-ganz-anders.mp4"); geraet(f"touch -d 2021-03-04T05:06:07 {o}/tief/urlaub-ganz-anders.mp4"); run(f"ffmpeg -y -loglevel error -f lavfi -i mandelbrot=s=1200x900 -frames:v 1 -q:v 2 /tmp/scharf.jpg; ffmpeg -y -loglevel error -i /tmp/scharf.jpg -q:v 28 /tmp/matsch.jpg; adb push /tmp/scharf.jpg {o}/scharf.jpg; adb push /tmp/matsch.jpg {o}/tief/matsch.jpg", 60); geraet(f"touch -d 2022-03-04T05:06:07 {o}/tief/matsch.jpg"); scan(); time.sleep(3)
-            neu(); tipp("Alben", True); time.sleep(2); tipp("Album oder Ordner finden"); adb("input text zwillinge"); time.sleep(1.8); braucht("Ordner Zwillinge"); b = finde("Ordner Zwillinge")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Doppelte in diesem Ordner suchen"); tipp("Doppelte in diesem Ordner suchen"); braucht("2-mal", 30); foto("doppelt_ordner")
+            geraet(f"mkdir -p {o}/tief"); run(f"cp /tmp/eins.mp4 /tmp/kopie.mp4; adb push /tmp/eins.mp4 {o}/eins.mp4; adb push /tmp/fast.mp4 {o}/fast.mp4; adb push /tmp/kopie.mp4 {o}/tief/urlaub-ganz-anders.mp4"); geraet(f"touch -d 2021-03-04T05:06:07 {o}/tief/urlaub-ganz-anders.mp4"); run(f"ffmpeg -y -loglevel error -f lavfi -i mandelbrot=s=1200x900 -frames:v 1 -q:v 2 /tmp/scharf.jpg; ffmpeg -y -loglevel error -i /tmp/scharf.jpg -q:v 28 /tmp/matsch.jpg; adb push /tmp/scharf.jpg {o}/scharf.jpg; adb push /tmp/matsch.jpg {o}/tief/matsch.jpg; convert /tmp/scharf.jpg -flop -modulate 110,70 -quality 90 /tmp/spiegel.jpg; adb push /tmp/spiegel.jpg {o}/tief/spiegel.jpg", 60); geraet(f"touch -d 2022-03-04T05:06:07 {o}/tief/matsch.jpg"); scan(); time.sleep(3)
+            neu(); tipp("Alben", True); time.sleep(2); tipp("Album oder Ordner finden"); adb("input text zwillinge"); time.sleep(1.8); braucht("Ordner Zwillinge"); b = finde("Ordner Zwillinge")[2]; x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; adb(f"input swipe {x} {y} {x} {y} 800"); time.sleep(1); runter("Doppelte in diesem Ordner suchen"); tipp("Doppelte in diesem Ordner suchen"); braucht("2-mal", 90); foto("doppelt_ordner")
             if sum("-mal, " in k[0] for k in knoten()) != 1: raise RuntimeError("Mehr als eine Gruppe gefunden")
             braucht("Dasselbe Foto, 1200 × 900")
             tipp("Überall nur eins"); time.sleep(1); tipp("2 löschen", True); time.sleep(1); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); a = adb(f"ls {o} {o}/tief"); da2 = [n for n in ("eins.mp4", "urlaub-ganz-anders.mp4") if "\n" + n in a]
             if len(da2) != 1 or "\nfast.mp4" not in a: raise RuntimeError("Falsches gelöscht: " + a)
             if "\nscharf.jpg" not in a or "\nmatsch.jpg" in a: raise RuntimeError("Nicht das bessere Foto behalten: " + a)
-            return "eine Kopie weg, das ähnliche Video und das bessere Foto bleiben"
+            braucht("Ähnliche, 1", 20); tipp("Ähnliche, 1"); time.sleep(1); foto("doppelt_aehnlich")
+            if "\nspiegel.jpg" not in a: raise RuntimeError("Nur Ähnliches gelöscht: " + a)
+            tipp("Erstes, bleibt"); time.sleep(.6); tipp("Schlechtere Fassung, bleibt"); time.sleep(.6); tipp("2 löschen", True); time.sleep(1); braucht("bleibt nichts übrig"); foto("doppelt_beide"); tipp("In den Papierkorb", True); time.sleep(3); erlauben(); time.sleep(3); a = adb(f"ls {o} {o}/tief")
+            if "scharf.jpg" in a or "spiegel.jpg" in a or "\nfast.mp4" not in a: raise RuntimeError("Beide löschen ging nicht: " + a)
+            return "eine Kopie weg, das ähnliche Video und das bessere Foto bleiben; Ähnliche einzeln, auf Wunsch beide weg"
         finally: geraet(f"rm -rf {o}"); scan(); neu()
     @schritt("Zurück aus einem Ordner: die Liste steht, wo sie war")
     def _():
@@ -787,13 +791,14 @@ def main():
         adb("rm -f " + " ".join(f"/sdcard/DCIM/Camera/{x}*.mp4" for x in n)); scan()
     @schritt("Effekte: Übergang, Blitz und Zoom-Stoß, genaue Vorschau")
     def _():
+        weg("reihe", "abbr", "ton", "haupt", "tv")
         for i, f in enumerate(("0xA01818", "0x187818", "0x909090")): farbvideo(f"wirk{i}", f, 8, -130 - i)
         lied("/tmp/Wirklied.mp3", 124, .37, 40); run("adb push /tmp/Wirklied.mp3 /sdcard/Music/Wirklied.mp3"); scan(); videos_waehlen(3); tipp("Effekte", True); time.sleep(1); foto("effekte"); tipp("Zoom", True); tipp("Übergang ansehen"); braucht("antippen hält an", 120); foto("uebergang"); zurueck(); braucht("Übergang ansehen")
         tipp("Takt", True); tipp("Erst Musik wählen"); time.sleep(1.5); erlauben(); time.sleep(2); lied_an("Wirklied"); braucht("Mit Klick anhören", 90); time.sleep(1); tipp("Effekte", True); tipp("Zoom-Stoß, aus"); tipp("Aufblitzen, aus"); braucht("Aufblitzen, an"); tipp("Am Schnitt", True); foto("effekte_an")
-        tipp("Rückgängig", True); time.sleep(1); foto("effekte_zurueck"); tipp("Wiederholen", True); time.sleep(1); runter("Film weich beginnen"); foto("effekte_unten"); tipp("Film weich beginnen"); film_holen("/tmp/wirk.mp4"); run(f"cp /tmp/wirk.mp4 '{OUT}/wirk.mp4'")
+        tipp("Rückgängig", True); time.sleep(1); foto("effekte_zurueck"); tipp("Wiederholen", True); time.sleep(1); runter("Film weich beginnen"); foto("effekte_unten"); tipp("Film weich beginnen"); film_holen("/tmp/wirk.mp4"); run(f"cp /tmp/wirk.mp4 '{OUT}/wirk{int(time.time()) % 100000}.mp4'")
         b = subprocess.run("ffmpeg -loglevel error -i /tmp/wirk.mp4 -map 0:v -vf scale=1:1 -vsync passthrough -f rawvideo -pix_fmt gray -", shell=True, capture_output=True).stdout
         w, o, z = schnitte("/tmp/wirk.mp4"); p = 60 / 124; k = [min(o, key=lambda y: abs(x - y)) for x in w]; erste = [x for i, x in enumerate(w) if i == 0 or x - w[i-1] > .3]; i0 = min(range(len(z)), key=lambda i: abs(z[i] - erste[0])) if erste else 0; blitz = [b[i] for i in range(i0, min(i0 + 14, len(b)))]
-        h = f"Farbsprünge {[round(x, 3) for x in w]}, Abstand zum Schlag {[round(abs(x - min(o, key=lambda y: abs(x - y))) * 1000) for x in erste]} ms, Helligkeit nach dem Schnitt {blitz}, Länge {z[-1]:.2f}"
+        h = f"Farbsprünge {[round(x, 3) for x in w]}, Abstand zum Schlag {[round(abs(x - min(o, key=lambda y: abs(x - y))) * 1000) for x in erste]} ms, Schläge {[round(x, 3) for x in o]}, Helligkeit nach dem Schnitt {blitz}, Länge {z[-1]:.2f}"
         if len(erste) != 2 or any(min(abs(x - y) for y in o) > .012 for x in erste): raise RuntimeError("Schnitte sitzen nicht auf dem Schlag: " + h)
         if max(blitz) < blitz[-1] + 25: raise RuntimeError("kein Blitz zu sehen: " + h)
         return h
@@ -1112,7 +1117,7 @@ def main():
         foto("abbruch_leer"); a = adb("ls /sdcard/Movies/Piks/")
         if da("Film wird gerechnet", 1): raise RuntimeError("Rechnet nach „Alles abbrechen“ weiter")
         if "Film_" in a: raise RuntimeError("Abgebrochenes liegt trotzdem da: " + a)
-        return "einzeln und alles abgebrochen, nichts gespeichert"
+        weg("reihe", "abbr"); return "einzeln und alles abgebrochen, nichts gespeichert"
     @schritt("Mixer: ein Stück stumm, das andere doppelt so laut")
     def _():
         weg("ton", "tv"); adb("rm -f /sdcard/DCIM/Camera/laut*")

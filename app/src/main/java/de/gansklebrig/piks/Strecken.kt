@@ -5,7 +5,7 @@ object Strecken {
     const val VON_SELBST = 0; const val TEMPO = 1; const val WIEDERHOLEN = 2
     /** Bringt den Film auf die Länge der Musik. [ganz] = ab dem Anfang des Lieds, sonst ab der gewählten Stelle. [bis] > 0: nur so lang (ms im Film), etwa weil die Musik gekürzt ist; dann geht es auch ohne Filmmusik, nur mit der Tonleiste. Gesperrte Stücke behalten ihre Länge. */
     fun strecken(p: FilmPlan, art: Int, ganz: Boolean, bis: Long = 0) = with(p) { val l = clips
-        val mu = musik?.takeIf { tonVideo == null }; if (mu == null && bis <= 0) throw Arbeit.Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Arbeit.Grund("Im Film ist noch nichts.")
+        val mu = musik?.takeIf { tonVideo == null }; if (mu == null && bis <= 0) throw Arbeit.Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Arbeit.Grund("Im Film ist noch nichts."); ziel = bis
         // Endete die Musik vor dem Film, endet der Film jetzt mit ihr
         if (bis > 0) l.indexOfLast { it.haupt > .005f }.let { i -> if (i >= 0) for (k in i + 1 until l.size) l[k].haupt = l[i].haupt }
         // Was gerade zu sehen ist, wird zur Grundlage; Rampen werden gleichmäßig, sobald sich das Tempo ändern muss
