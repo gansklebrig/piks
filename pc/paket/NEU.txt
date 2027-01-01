@@ -1,4 +1,4 @@
-Filme abbrechen, Warteschlange im Blick
+Filmlänge bleibt beim Würfeln
 
-- Unten rechts stehen jetzt alle wartenden Filme offen da. Das Kreuz nimmt einen heraus, „Abbrechen“ stoppt den laufenden, „Alle abbrechen“ beides. Entwürfe bleiben.
-- „Überall nur eins“ lässt bei Fotos in verschiedener Qualität nur das beste stehen.
+- „Film auf die Länge der Musik“: Neu würfeln, „Andere Version“ und „Schneiden“ halten jetzt die gekürzte Länge.
+- War das Lied schon vor der stummen Stelle zu Ende, rechnete Piks mit einer zu langen Musik. Behoben.

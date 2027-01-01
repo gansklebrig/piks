@@ -74,7 +74,7 @@ class Plan {
     var ueber = Wirkung.HART; var fx = 0; var fxWo = Wirkung.JE_TAKT; var kraft = .6f; var filter = 0
     /** Feuer-Look 0 (aus) bis 1, [spur] = Lichtspuren in Sekunden ([Feuer]) */
     var feuer = 0f; var spur = 0f
-    var musik: Ding? = null; var musikAb = 0L; var musikLaut = .8f; var tonLaut = 1f; var ausblenden = true
+    var musik: Ding? = null; var musikAb = 0L; /** Gewollte Filmlänge aus der gekürzten Musik (ms), 0 = keine; gilt weiter, wenn neu gewürfelt oder geschnitten wird */ var ziel = 0L; var musikLaut = .8f; var tonLaut = 1f; var ausblenden = true
     /** Musik wird leiser, sobald im Originalton jemand spricht */
     var platz = false
     var angleich = false
@@ -161,7 +161,7 @@ class Plan {
     fun wuerfeln() {
         val alt = l.toList(); val g = grenzen(); val nr = alt.map { it.herkunft }.distinct().withIndex().associate { it.value to it.index.toLong() }; val takt = getaktet
         val p = Wuerfel.werfen(LongArray(alt.size) { nr[alt[it].herkunft]!! }, BooleanArray(alt.size) { alt[it].fest || alt[it].d.id == Bestand.KARTE }, java.util.Random()) { q, platz -> if (takt && alt[q].video && (g[platz + 1] - g[platz]) / 1000 * alt[q].mittel(alt[platz].schlaege) > alt[q].d.dauer) .6 else 0.0 }
-        l.clear(); p.forEachIndexed { i, q -> l += alt[q].kopie().also { n -> if (takt) { val s = alt[i]; n.schlaege = s.schlaege; n.ueber = s.ueber; n.fx = s.fx; n.drop = s.drop } } }
+        /* Der Ton gehört zum Platz, nicht zum Stück: sonst wandert das Ende der gekürzten Musik mit */ l.clear(); p.forEachIndexed { i, q -> l += alt[q].kopie().also { n -> n.haupt = alt[i].haupt; if (takt) { val s = alt[i]; n.schlaege = s.schlaege; n.ueber = s.ueber; n.fx = s.fx; n.drop = s.drop } } }
     }
 
     // ---------- Längen ----------
@@ -174,7 +174,7 @@ class Plan {
 
     /** Bringt den Film auf die Länge der Musik. [ganz] = ab dem Anfang des Lieds, sonst ab der gewählten Stelle. [bis] > 0: nur so lang (ms im Film), etwa weil die Musik gekürzt ist; dann geht es auch ohne Filmmusik, nur mit der Tonleiste. Gesperrte Stücke behalten ihre Länge. */
     fun strecken(art: Int, ganz: Boolean, bis: Long = 0) {
-        if (musik == null && bis <= 0) throw Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Grund("Im Film ist noch nichts.")
+        if (musik == null && bis <= 0) throw Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Grund("Im Film ist noch nichts."); ziel = bis
         // Endete die Musik vor dem Film, endet der Film jetzt mit ihr
         if (bis > 0) l.indexOfLast { it.haupt > .005f }.let { i -> if (i >= 0) for (k in i + 1 until l.size) l[k].haupt = l[i].haupt }
         // Was gerade zu sehen ist, wird zur Grundlage; Rampen werden gleichmäßig, sobald sich das Tempo ändern muss
@@ -209,7 +209,7 @@ class Plan {
     }
 
     fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "profil" to profil, "weich" to weich, "hand" to hand, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter, "feuer" to feuer, "spur" to spur,
-        "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "tonband" to tonband.map { it.json() }, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
+        "musik" to musik?.id, "musikAb" to musikAb, "ziel" to ziel, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "tonband" to tonband.map { it.json() }, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
 
     /** Was die Oberfläche zum Zeichnen braucht. Übergänge, Rampen und Fahrten kommen fertig gerechnet, damit die Vorschau nichts nachbauen muss. */
     fun ansicht(): Map<String, Any?> {
@@ -247,7 +247,7 @@ class Plan {
             val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(HOECHSTENS).forEach { p.l += it }
             p.format = j.i("format").coerceIn(0, 5); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.profil = j.s("profil").take(40); p.weich = j.b("weich", true); p.hand = j.b("hand")
             p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices); p.feuer = j.f("feuer").coerceIn(0f, 1f); p.spur = if (p.feuer > 0) j.f("spur").coerceIn(0f, 5f) else 0f
-            p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
+            p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.ziel = j.l("ziel").coerceIn(0, 6 * 3_600_000L); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
             p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(2000); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
             j.a("tonband").mapNotNull { Tonstueck.lies(J(it)) }.take(Tonband.HOECHSTENS).forEach { p.tonband += it }
