@@ -82,7 +82,10 @@ def chip(ziel, *reihe):
     raise RuntimeError(f"in der Reihe nicht gefunden: „{ziel}“")
 def lebt(): return adb(f"pidof {PKG}").strip() != ""
 def start(): adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
-def neu(): adb(f"am force-stop {PKG}"); adb("am force-stop com.google.android.documentsui"); adb("am force-stop com.android.documentsui"); start()   # eine offen gebliebene Dateiauswahl läge über allem
+def neu(): adb(f"am force-stop {PKG}"); adb("am force-stop com.google.android.documentsui"); adb("am force-stop com.android.documentsui"); start(); frage_weg()   # eine offen gebliebene Dateiauswahl läge über allem
+def frage_weg():
+    """Eine übrig gebliebene Lösch-Rückfrage von Android ablehnen, sonst scheitert alles danach"""
+    if finde("Allow Piks to", t=1): k = finde("Deny", True, 2); k and tippen(k[2]); time.sleep(1.5); start()
 def groesse(): return map(int, re.search(r"(\d+)x(\d+)", adb("wm size")).groups())
 def wisch(x1, y1, x2, y2, ms=200): W, H = groesse(); adb(f"input swipe {int(W*x1)} {int(H*y1)} {int(W*x2)} {int(H*y2)} {ms}"); time.sleep(1)
 def mitte(): W, H = groesse(); adb(f"input tap {W//2} {int(H*.45)}"); time.sleep(1.3)
@@ -1520,7 +1523,7 @@ def main():
         try:
             tipp("Alben", True); time.sleep(2); runter("Ordner Lagerfeuer"); halte("Ordner Lagerfeuer"); foto("tf_halten"); tipp("Ganzen Ordner in den Tresor"); time.sleep(1); tipp("Verstanden", True, 2, muss=False); braucht("mindestens 6 Zeichen")
             for w in ("mindestens 6 Zeichen", "Noch einmal"): tipp(w); adb("input text Feuer1234"); time.sleep(.6)
-            tipp("Tresor anlegen", True); time.sleep(4); erlauben(); time.sleep(4)
+            tipp("Tresor anlegen", True); finde("Allow", True, 60); erlauben(); time.sleep(4)   # Android fragt auf dem langsamen Emulator manchmal spät
             if adb(f"find {P} -type f").strip(): raise RuntimeError("Originale liegen noch da: " + adb(f"find {P} -type f"))
             los(); oeffnen(); foto("tf_tresor"); braucht("Lagerfeuer, 3")
             if da("Bild 1,", 1): raise RuntimeError("Bilder aus dem Ordner liegen auch lose im Tresor")
