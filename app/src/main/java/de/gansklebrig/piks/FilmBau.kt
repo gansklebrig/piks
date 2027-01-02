@@ -254,7 +254,10 @@ internal class Spaeter<T>(name: String, private val tun: (halt: () -> Boolean) -
 object FilmTon {
     const val RATE = 48000
     class Stueck(val zeit: Long, val daten: ByteArray)
-    class Spur(val format: MediaFormat, val stuecke: List<Stueck>)
+    class Spur(val format: MediaFormat, val stuecke: List<Stueck>) {
+        /** Fehlt kein Paket? Jedes trägt 1024 Werte, das nächste muss genau dort weitermachen */
+        fun lueckenlos(n: Long): Boolean { for (i in 2 until stuecke.size) if (stuecke[i].zeit - stuecke[i - 1].zeit > 1024 * 1_500_000L / RATE) return false; return stuecke.size >= n / 1024 }
+    }
 
     /** Liest den Ton aus [uri] ab [vonUs] und schreibt genau [n] Abtastpaare (16 Bit, links/rechts) nach [aus]. Was fehlt, wird Stille.
      * [vonAnfang] liest das Lied ab Sekunde 0 und wirft den Anfang weg: Beim Springen in MP3-Dateien liegt Android sonst manchmal deutlich daneben. */
@@ -276,7 +279,7 @@ object FilmTon {
                 val de = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!); dec = de; de.configure(f, null, null, 0); de.start()
                 var sr = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); var ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); var gleit = false
                 val info = MediaCodec.BufferInfo(); var rein = false; var erst = true; var pos = 0.0; var basis = 0L; var ruhe = System.currentTimeMillis()
-                var li = FloatArray(3); var re = FloatArray(3); var gelesen = 0L
+                var li = FloatArray(3); var re = FloatArray(3); var gelesen = 0L; var vorMarke = -1L; var haeppchen = 0   // wann das nächste Häppchen beginnen müsste
                 while (geschrieben < n) {
                     if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 12000) { android.util.Log.w("piks", "Ton: Dekoder steht nach $geschrieben von $n, Versuch ${versuch + 1}"); weiter = true; break }
                     if (!rein) when (de.fuettern(x)) { 2 -> { rein = true } }
@@ -287,6 +290,9 @@ object FilmTon {
                     if (info.size > 0 && ch > 0 && sr > 0) {
                         val bb = de.getOutputBuffer(o)!!; bb.order(ByteOrder.LITTLE_ENDIAN); val breit = ch * if (gleit) 4 else 2; val m = info.size / breit; var ab = 0
                         // Ganz von vorn: Abtastwerte zählen statt Zeitmarken glauben. MP3-Vorlauf schneidet Android weg, die Marken zählen ihn aber mit.
+                        // Unter Last geht manchmal ein Häppchen verloren, dann käme danach alles zu früh: noch einmal lesen. Hat die Datei selbst eine Lücke, bleibt es beim zweiten Mal dabei.
+                        if (versuch == 0 && ++haeppchen > 3 && info.presentationTimeUs - vorMarke > 8000) { android.util.Log.w("piks", "Ton: Lücke von ${info.presentationTimeUs - vorMarke} µs bei $vorMarke, noch einmal"); de.releaseOutputBuffer(o, false); weiter = true; break }
+                        vorMarke = info.presentationTimeUs + m * 1_000_000L / sr
                         if (vonAnfang) { if (gelesen == 0L) android.util.Log.i("piks", "Ton: erste Marke ${info.presentationTimeUs}, $m Werte, $sr Hz"); ab = (vonUs * sr / 1_000_000 - gelesen).coerceIn(0, m.toLong()).toInt(); gelesen += m }
                         else if (erst) { val d = vonUs - info.presentationTimeUs
                             if (d > 0) ab = minOf(m.toLong(), d * sr / 1_000_000).toInt() else { var st = minOf(n, -d * RATE / 1_000_000); if (st < RATE / 50 && !genau) st = 0; while (st-- > 0) raus(0f, 0f) }
@@ -350,7 +356,7 @@ object FilmTon {
     /** Mischt die [stimmen] und die Musik (Rohdateien mit bis zu [n] Abtastpaaren) und liefert die fertige AAC-Spur. */
     fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null, /** Lautstärke der Musik je Abschnitt, siehe [Clip.haupt] */ grund: Stimme? = null): Spur {
         // Ist das Handy voll ausgelastet, bleibt der Kodierer manchmal stehen. Mit einem frischen geht es weiter; die Rohdateien sind ja noch da.
-        for (v in 0..2) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: IllegalStateException) { android.util.Log.w("piks", "Tonkodierer", e); Thread.sleep(1500L * (v + 1)) }
+        for (v in 0..2) try { val s = einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund); if (v < 2 && !s.lueckenlos(n)) { android.util.Log.w("piks", "Ton: ein Paket fehlt, noch einmal"); continue }; return s } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: IllegalStateException) { android.util.Log.w("piks", "Tonkodierer", e); Thread.sleep(1500L * (v + 1)) }
         return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund)
     }
     private class Steht : IllegalStateException("Ton: es geht nicht weiter")
