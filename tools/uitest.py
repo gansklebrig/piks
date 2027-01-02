@@ -82,7 +82,7 @@ def chip(ziel, *reihe):
     raise RuntimeError(f"in der Reihe nicht gefunden: „{ziel}“")
 def lebt(): return adb(f"pidof {PKG}").strip() != ""
 def start(): adb(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
-def neu(): adb(f"am force-stop {PKG}"); start()
+def neu(): adb(f"am force-stop {PKG}"); adb("am force-stop com.google.android.documentsui"); adb("am force-stop com.android.documentsui"); start()   # eine offen gebliebene Dateiauswahl läge über allem
 def groesse(): return map(int, re.search(r"(\d+)x(\d+)", adb("wm size")).groups())
 def wisch(x1, y1, x2, y2, ms=200): W, H = groesse(); adb(f"input swipe {int(W*x1)} {int(H*y1)} {int(W*x2)} {int(H*y2)} {ms}"); time.sleep(1)
 def mitte(): W, H = groesse(); adb(f"input tap {W//2} {int(H*.45)}"); time.sleep(1.3)
@@ -906,6 +906,13 @@ def main():
         for z, eigen in ((2, rgb[0]), (10, rgb[2])):
             for x in (q[z][0], q[z][2]):
                 if nah(x, eigen, 30) or not any(nah(x, a, 30) for a in rgb): raise RuntimeError("Ränder falsch: " + h)
+        weiter(); tipp("Format", True); time.sleep(.6); runter("Bewegung in den Rändern"); foto("rand_wirkung")
+        for _ in range(6):
+            if da("Pegel", 1): break
+            b = finde("Puls")[2] if da("Puls", 1) else finde("Spiegel")[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe 900 {y} 250 {y} 300"); time.sleep(.8)
+        tipp("Pegel", True); time.sleep(.6); foto("rand_pegel"); film_holen("/tmp/rand2.mp4"); run(f"cp /tmp/rand2.mp4 '{OUT}/rand2.mp4'")
+        s = [sum(farbe("/tmp/rand2.mp4", 1.38, .325, y / 40)) for y in range(1, 40)]; m = farbe("/tmp/rand2.mp4", 1.38, .5, .5); h += f"; Pegel: Helligkeit {min(s)} bis {max(s)}, Mitte {m}"
+        if max(s) - min(s) < 120 or not nah(m, rgb[0], 30): raise RuntimeError("Bewegung in den Rändern fehlt: " + h)
         return h
     @schritt("Lied aus der Bandcamp-Sammlung, Originalton im Autoschnitt")
     def _():

@@ -96,7 +96,7 @@ class FilmPlan {
     /** 0 quer 16:9, 1 hoch 9:16, 2 Quadrat */
     var format = 0; var fuellen = false; /** lange Kante bei 16:9 */ var kante = 1920; /** H.265 statt H.264 */ var klein = false; /** als Feld im geteilten Bild: feste Größe in Bildpunkten, 0 = eigener Film */ var feldB = 0; var feldH = 0
     /** Was in die Ränder kommt, wenn ein Stück nicht ins Format passt: 0 weich, 1 schwarz, 2 andere Aufnahmen */
-    var balken = 0; /** geladenes [Profil], nur zum Anzeigen */ var profil = ""; /** jedes Bild für sich kodieren, für [Umkehr]; nie im Entwurf */ var einzeln = false
+    var balken = 0; /** Bewegung in den Rändern, Nummer aus [RandWirkung] */ var randFx = 0; /** geladenes [Profil], nur zum Anzeigen */ var profil = ""; /** jedes Bild für sich kodieren, für [Umkehr]; nie im Entwurf */ var einzeln = false
     /** Musik wird leiser, sobald im Originalton jemand spricht */ var platz = false
     /** Farben der Aufnahmen angleichen; [farben] = Verstärkung je Aufnahme */ var angleich = false; var farben: Map<Long, FloatArray> = emptyMap()
     fun farbe(k: Clip) = if (angleich) farben[k.herkunft.id] else null
@@ -184,10 +184,10 @@ class FilmPlan {
     val geheim: Boolean get() = clips.any { it.herkunft.geheim } || musik?.geheim == true || tonband.any { it.m.geheim } || quellen.any { Tresor.medium(it.first)?.geheim == true }
     fun kopie() = FilmPlan().also { it.nimm(this) }
     /** Alles von [p] übernehmen */
-    fun nimm(p: FilmPlan) { val tb = p.tonband.map { it.kopie() }; clips.clear(); p.clips.forEach { clips += it.kopie() }; tonband.clear(); tonband += tb; format = p.format; fuellen = p.fuellen; balken = p.balken; profil = p.profil; platz = p.platz; angleich = p.angleich; farben = p.farben; einzeln = p.einzeln; kante = p.kante; klein = p.klein; feldB = p.feldB; feldH = p.feldH; weich = p.weich; hartEnde = p.hartEnde; hand = p.hand; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; look = p.look?.kopie(); quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; ziel = p.ziel; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
+    fun nimm(p: FilmPlan) { val tb = p.tonband.map { it.kopie() }; clips.clear(); p.clips.forEach { clips += it.kopie() }; tonband.clear(); tonband += tb; format = p.format; fuellen = p.fuellen; balken = p.balken; randFx = p.randFx; profil = p.profil; platz = p.platz; angleich = p.angleich; farben = p.farben; einzeln = p.einzeln; kante = p.kante; klein = p.klein; feldB = p.feldB; feldH = p.feldH; weich = p.weich; hartEnde = p.hartEnde; hand = p.hand; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; look = p.look?.kopie(); quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; ziel = p.ziel; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
 
     fun json(): String {
-        val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("ba", balken).put("we", weich).put("he", hartEnde).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("zi", ziel).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
+        val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("ba", balken).put("rx", randFx).put("we", weich).put("he", hartEnde).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("zi", ziel).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
         look?.let { j.put("lo", org.json.JSONObject(Looks.text(it))) }; if (platz) j.put("pl", true); if (hand) j.put("ha", true); if (profil.isNotEmpty()) j.put("pr", profil); if (angleich) { j.put("an", true); j.put("af", org.json.JSONObject().also { o -> farben.forEach { (k, v) -> o.put(k.toString(), org.json.JSONArray(v.map { it.toDouble() })) } }) }
         if (tonband.isNotEmpty()) j.put("tb", org.json.JSONArray(tonband.map { it.json() }))
         if (quellen.isNotEmpty()) j.put("aq", org.json.JSONArray(quellen.map { org.json.JSONArray(listOf(it.first, it.second, it.third)) }))
@@ -196,7 +196,7 @@ class FilmPlan {
     }
     companion object {
         /** Stücke, die es nicht mehr gibt, fehlen einfach */
-        fun lies(c: Context, t: String): FilmPlan { val j = org.json.JSONObject(t); val p = FilmPlan(); p.format = j.optInt("fo"); p.fuellen = j.optBoolean("fu"); p.balken = j.optInt("ba").coerceIn(0, 2); p.weich = j.optBoolean("we", true); p.hartEnde = j.optBoolean("he"); p.ueber = j.optInt("ue", if (p.weich) Wirkung.WEICH else Wirkung.HART).coerceIn(0, 7); p.fx = j.optInt("fx"); p.fxWo = j.optInt("fw", Wirkung.JE_TAKT).coerceIn(0, 2); p.fxKraft = j.optDouble("fk", .6).toFloat(); p.feuer = j.optDouble("fe", 0.0).toFloat(); p.spur = j.optDouble("sp", 0.0).toFloat(); j.optJSONArray("aq")?.let { a -> p.quellen = (0 until a.length()).map { a.getJSONArray(it).let { q -> Triple(q.getLong(0), q.getLong(1), q.getLong(2)) } } }; p.musikAb = j.optLong("ma"); p.ziel = j.optLong("zi"); p.musikLaut = j.optDouble("ml", .8).toFloat(); p.tonLaut = j.optDouble("tl", 1.0).toFloat(); p.ausblenden = j.optBoolean("au", true); p.imTakt = j.optBoolean("it"); p.dBpm = j.optDouble("db", 0.0).toFloat(); p.dMs = j.optDouble("dm", 0.0).toFloat(); p.drop = j.optDouble("dr", -1.0)
+        fun lies(c: Context, t: String): FilmPlan { val j = org.json.JSONObject(t); val p = FilmPlan(); p.format = j.optInt("fo"); p.fuellen = j.optBoolean("fu"); p.balken = j.optInt("ba").coerceIn(0, 2); p.randFx = j.optInt("rx").coerceIn(RandWirkung.NAMEN.indices); p.weich = j.optBoolean("we", true); p.hartEnde = j.optBoolean("he"); p.ueber = j.optInt("ue", if (p.weich) Wirkung.WEICH else Wirkung.HART).coerceIn(0, 7); p.fx = j.optInt("fx"); p.fxWo = j.optInt("fw", Wirkung.JE_TAKT).coerceIn(0, 2); p.fxKraft = j.optDouble("fk", .6).toFloat(); p.feuer = j.optDouble("fe", 0.0).toFloat(); p.spur = j.optDouble("sp", 0.0).toFloat(); j.optJSONArray("aq")?.let { a -> p.quellen = (0 until a.length()).map { a.getJSONArray(it).let { q -> Triple(q.getLong(0), q.getLong(1), q.getLong(2)) } } }; p.musikAb = j.optLong("ma"); p.ziel = j.optLong("zi"); p.musikLaut = j.optDouble("ml", .8).toFloat(); p.tonLaut = j.optDouble("tl", 1.0).toFloat(); p.ausblenden = j.optBoolean("au", true); p.imTakt = j.optBoolean("it"); p.dBpm = j.optDouble("db", 0.0).toFloat(); p.dMs = j.optDouble("dm", 0.0).toFloat(); p.drop = j.optDouble("dr", -1.0)
             j.optJSONObject("lo")?.let { o -> p.look = runCatching { Looks.lies(o.toString()) }.getOrNull()?.takeIf { !it.leer } }; p.platz = j.optBoolean("pl"); p.hand = j.optBoolean("ha"); p.profil = j.optString("pr"); p.angleich = j.optBoolean("an"); j.optJSONObject("af")?.let { o -> p.farben = o.keys().asSequence().associate { k -> k.toLong() to o.getJSONArray(k).let { a -> FloatArray(3) { a.getDouble(it).toFloat() } } } }
             p.tonband += TonClip.lies(j.optJSONArray("tb"))
             if (j.has("mu")) { p.musik = Lager.audio.firstOrNull { it.id == j.getLong("mu") } ?: Tresor.medium(j.getLong("mu"))?.takeIf { it.art == VIDEO }; if (p.musik == null) p.imTakt = false }
@@ -220,7 +220,7 @@ object Balken {
         val andere = alle.filter { it.id != k.m.id }.ifEmpty { alle }; if (andere.isEmpty()) return null; val gut = andere.filter { (it.hoehe > it.breite) == hoch }; val topf = if (gut.size >= 2) gut else gut + andere.filter { it !in gut }; val m = topf[(i * 2 + seite) % topf.size]
         val n = p.laenge(i); return m to if (m.art == VIDEO && m.dauer > n) ((m.dauer - n) * ((i * .618 + seite * .37 + .1) % 1.0)).toLong() else 0L }
     /** Der Film für einen Rand: dieselben Schnitte wie der Hauptfilm, dazwischen nichts */
-    fun film(c: Context, p: FilmPlan, seite: Int, stuecke: Set<Int>, w: Int, h: Int): FilmPlan { val o = p.kopie(); o.clips.clear(); o.weich = false; o.ueber = Wirkung.HART; o.fx = 0; o.feuer = 0f; o.spur = 0f; o.fuellen = true; o.balken = 0; o.feldB = w; o.feldH = h; val tafel = Clip.tafel(c)
+    fun film(c: Context, p: FilmPlan, seite: Int, stuecke: Set<Int>, w: Int, h: Int): FilmPlan { val o = p.kopie(); o.clips.clear(); o.weich = false; o.ueber = Wirkung.HART; o.fx = 0; o.feuer = 0f; o.spur = 0f; o.fuellen = true; o.balken = 0; o.randFx = 0; o.feldB = w; o.feldH = h; val tafel = Clip.tafel(c)
         p.clips.forEachIndexed { i, k -> val n = maxOf(40L, p.laenge(i)); val x = if (i in stuecke) wahl(p, i, seite) else null; o.clips += Clip(x?.first ?: tafel).also { q -> q.von = x?.second ?: 0; q.bis = if (q.video) q.von + n else n; q.schlaege = k.schlaege; q.drop = k.drop; q.ueber = Wirkung.HART; q.fx = 0 } }; return o }
 }
 
@@ -466,6 +466,15 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, randTex[i]); GLES20.glUniform1i(wo(pVideo, "bild"), 0); GLES20.glUniformMatrix4fv(wo(pVideo, "st"), 1, false, m[i], 0); viereck(pVideo, EINS) }
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glViewport(0, 0, w, h) }
     fun randForm(v: Float) { randSeite = v }
+    /** Bewegung in den Rändern zur Filmzeit; null = keine */
+    var wand: ((Long) -> RandWirkung.Stand)? = null; private var pWand = 0; private val wandTex = IntArray(1)
+    /** Nimmt den fertigen Hintergrund als Vorlage und malt die freien Flächen daraus neu */
+    private fun wandMalen(o: List<IntArray>, s: RandWirkung.Stand) {
+        if (pWand == 0) { pWand = programm(WAND_PUNKT); GLES20.glGenTextures(1, wandTex, 0) }; val p = pWand
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wandTex[0]); for ((n, v) in listOf(GLES20.GL_TEXTURE_MIN_FILTER to GLES20.GL_LINEAR, GLES20.GL_TEXTURE_MAG_FILTER to GLES20.GL_LINEAR, GLES20.GL_TEXTURE_WRAP_S to GLES20.GL_CLAMP_TO_EDGE, GLES20.GL_TEXTURE_WRAP_T to GLES20.GL_CLAMP_TO_EDGE)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, n, v)
+        GLES20.glCopyTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, 0, 0, w, h, 0); GLES20.glUseProgram(p); GLES20.glUniform1i(wo(p, "bild"), 0); setze(p, "art", s.art.toFloat()); setze(p, "hell", s.hell); setze(p, "zeit", s.t, s.e, s.q, s.nr.toFloat()); val feld = maxOf(w, h) / 15f
+        for (i in 0..1) { val q = o[i]; GLES20.glViewport(q[0], h - q[1] - q[3], q[2], q[3]); setze(p, "flaeche", q[0].toFloat() / w, q[1].toFloat() / h, q[2].toFloat() / w, q[3].toFloat() / h); setze(p, "lage", if (q[2] == w && q[3] < h) 1f else 0f, i.toFloat()); setze(p, "gitter", q[2] / feld, q[3] / feld); viereck(p, EINS) }
+        GLES20.glViewport(0, 0, w, h) }
     fun stueckAnfang() { look?.neu() }
     fun szene(video: Boolean, bw: Int, bh: Int, dreh: Int, fuellen: Boolean, zoom: Float, zeitUs: Long, ohneLook: Boolean = false, /** aus [Ausschnitt] */ ort: DoubleArray? = null, gleich: FloatArray? = null) {
         farbe = gleich; schub.fill(0f)
@@ -474,6 +483,7 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
         val l = if (ohneLook) null else look; GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, l?.roh?.f ?: fbo[jetzt]); GLES20.glViewport(0, 0, w, h); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         val fl = if (voll || ohneLook) null else rand?.let { Balken.flaechen(bw, bh, w, h) }?.takeIf { (it[0][3] == h) == (randSeite < w.toFloat() / h) }
         if (fl != null) raender(fl, rand!!(zeitUs)) else if (!voll && !schwarz) bild(tex[4], EINS, .36f, 1f, false)
+        if (!voll && !ohneLook) wand?.let { f -> Balken.flaechen(bw, bh, w, h)?.let { wandMalen(it, f(zeitUs)) } }
         if (ort != null) { schub[0] = ort[1].toFloat(); schub[1] = ort[2].toFloat() }
         inhalt(video, lage(bw.toFloat(), bh.toFloat(), dreh, voll, if (ort != null) ort[0].toFloat() else zoom)); schub.fill(0f)
         l?.malen(fbo[jetzt], zeitUs)
@@ -498,6 +508,7 @@ private class FilmMaler(ziel: Surface, val w: Int, val h: Int, private val feuer
         val EINS = floatArrayOf(1f, 0f, 0f, 1f)
         const val ECK = "attribute vec2 ecke; uniform mat2 m; uniform vec2 v; varying vec2 roh; void main(){ roh = ecke * .5 + .5; gl_Position = vec4(m * ecke + v, 0., 1.); }"
         const val VIDEO_PUNKT = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES bild; uniform highp mat4 st; uniform vec3 farbe; varying vec2 roh; void main(){ vec3 c = texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb * farbe; gl_FragColor = vec4(c, 1.); }"
+        val WAND_PUNKT = "precision highp float; uniform sampler2D bild; uniform vec4 flaeche; varying vec2 roh;\n" + RandWirkung.GLSL + "void main(){ bool qu = lage.x > .5, un = lage.y > .5; float u = roh.x, v = 1. - roh.y; float a = qu ? (un ? v : 1. - v) : (un ? u : 1. - u); vec4 p = punkt(a, qu ? u : v); float qx = qu ? p.y : un ? p.x : 1. - p.x, qy = qu ? (un ? p.x : 1. - p.x) : p.y; vec2 k = vec2(flaeche.x + qx * flaeche.z, 1. - flaeche.y - qy * flaeche.w); gl_FragColor = vec4(texture2D(bild, k).rgb * p.z + p.w * vec3(1., .78, .42), 1.); }"
         const val TITEL_PUNKT = "precision mediump float; uniform sampler2D bild; uniform float deck; varying vec2 roh; void main(){ gl_FragColor = texture2D(bild, vec2(roh.x, 1. - roh.y)) * deck; }"
         /** Helles herauslösen, aus vier Nachbarn gemittelt */
         const val HELL_PUNKT = "precision highp float; uniform sampler2D bild; uniform vec2 px; varying vec2 roh; vec3 h(vec2 o){ vec3 c = texture2D(bild, roh + o * px).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(.5, .92, l) * (.45 + .55 * smoothstep(-.02, .22, c.r - c.b)); } void main(){ gl_FragColor = vec4((h(vec2(-1.)) + h(vec2(1., -1.)) + h(vec2(-1., 1.)) + h(vec2(1.))) * .25, 1.); }"
@@ -635,7 +646,7 @@ object FilmBau {
                         val neu = if (!gemalt) 0L else if (ra != null) (ra.film((z - von) / laenge.toDouble()) * laenge).toLong() else ((z - von) / k.tempo).toLong(); val zeigen = i2.size > 0 && z >= von && z < bis && neu < steht + (if (gemalt) 0 else 1) && (!gemalt || neu - vorher >= 15_500); if (zeigen) halten(neu) /* mit dem alten Bild, darum bevor das neue kommt */; ank.vorher(); de.releaseOutputBuffer(o, zeigen)
                         if (zeigen) { vorher = neu
                             ank.holen(i2.presentationTimeUs)
-                            g.videoBild(); val vb = if (quer) h0 else w0; val vh = if (quer) w0 else h0; val fa = plan.farbe(k); g.szene(true, vb, vh, dreh, plan.fuellen, 1f, basis + neu, ort = ort(k, vb, vh, neu), gleich = fa); raus(neu); gemalt = true; if (leser.isNotEmpty() || k.fahrt != 0) nochmal = { q -> g.szene(true, vb, vh, dreh, plan.fuellen, 1f, q, ort = ort(k, vb, vh, q - basis), gleich = fa) } }
+                            g.videoBild(); val vb = if (quer) h0 else w0; val vh = if (quer) w0 else h0; val fa = plan.farbe(k); g.szene(true, vb, vh, dreh, plan.fuellen, 1f, basis + neu, ort = ort(k, vb, vh, neu), gleich = fa); raus(neu); gemalt = true; if (leser.isNotEmpty() || k.fahrt != 0 || plan.randFx > 0) nochmal = { q -> g.szene(true, vb, vh, dreh, plan.fuellen, 1f, q, ort = ort(k, vb, vh, q - basis), gleich = fa) } }
                         if (aus || z >= bis) break
                     }
                 } finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; runCatching { flaeche?.release() }; x.release(); fd.close() }
@@ -650,7 +661,7 @@ object FilmBau {
             }
             for (k in plan.clips) {
                 if (abbruch()) throw InterruptedException("abgebrochen")
-                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; titelZ = if (k.titel?.takt == true) plan.schlaege(nr) else DoubleArray(0); titelN = -1; g.stueckAnfang(); g.titelLaden(k.titel, if (k.titel?.takt == true) 0 else -1); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
+                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; titelZ = if (k.titel?.takt == true) plan.schlaege(nr) else DoubleArray(0); titelN = -1; g.wand = if (plan.randFx == 0 || plan.fuellen) null else { val art = RandWirkung.art(plan.randFx, nr, 1); val s = plan.schlaege(nr); val ab = basis; val n = nr * 5; { z -> RandWirkung.Stand(art, (z - ab) / 1e6f, s, n, k.drop) } }; g.stueckAnfang(); g.titelLaden(k.titel, if (k.titel?.takt == true) 0 else -1); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
                 g.stueckEnde(gemalt); nr++
             }
             if (letzte < 0) throw Arbeit.Grund("Keines der Stücke ließ sich lesen.")
