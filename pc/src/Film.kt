@@ -71,7 +71,7 @@ class Tonstueck(val d: Ding) : TonTeil() {
 /** Ein Film: dieselbe Rechnung wie `FilmPlan` am Handy. [grenzen] ist die eine Quelle aller Schnittzeiten, direkt aus dem Raster und nie aufsummiert. */
 class Plan {
     val l = ArrayList<Stueck>()
-    var format = 0; var fuellen = false; /** Ränder: 0 weich, 1 schwarz, 2 mit anderen Aufnahmen */ var balken = 0; /** andere Zahl, andere Mischung */ var balkenSaat = 1L; /** Bewegung in den Rändern, Nummer aus [RandWirkung] */ var randFx = 0; /** ihre Stärke (1 = normal, bis 2) und bei welchem Anteil der Stücke sie vorkommt */ var randKraft = 1f; var randOft = 1f; /** geladenes Profil, nur zum Anzeigen */ var profil = ""; var weich = true; /** Übergänge oder Effekte sind von Hand gewählt, nicht vom Autoschnitt */ var hand = false
+    var format = 0; var fuellen = false; /** Ränder: 0 weich, 1 schwarz, 2 mit anderen Aufnahmen */ var balken = 0; /** andere Zahl, andere Mischung */ var balkenSaat = 1L; /** Bewegung in den Rändern, Nummer aus [RandWirkung] */ var randFx = 0; /** ihre Stärke (1 = normal, bis 2) und bei welchem Anteil der Stücke sie vorkommt */ var randKraft = 1f; var randOft = 1f; /** welche Bewegungen mitspielen, wenn mehrere an sind */ var randMix = RandWirkung.ALLE; /** geladenes Profil, nur zum Anzeigen */ var profil = ""; var weich = true; /** Übergänge oder Effekte sind von Hand gewählt, nicht vom Autoschnitt */ var hand = false
     var ueber = Wirkung.HART; var fx = 0; var fxWo = Wirkung.JE_TAKT; var kraft = .6f; var filter = 0
     /** Feuer-Look 0 (aus) bis 1, [spur] = Lichtspuren in Sekunden ([Feuer]) */
     var feuer = 0f; var spur = 0f
@@ -213,7 +213,7 @@ class Plan {
         return o
     }
 
-    fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "randFx" to randFx, "randKraft" to randKraft, "randOft" to randOft, "profil" to profil, "weich" to weich, "hand" to hand, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter, "feuer" to feuer, "spur" to spur,
+    fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "randFx" to randFx, "randKraft" to randKraft, "randOft" to randOft, "randMix" to randMix, "profil" to profil, "weich" to weich, "hand" to hand, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter, "feuer" to feuer, "spur" to spur,
         "musik" to musik?.id, "musikAb" to musikAb, "ziel" to ziel, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "tonband" to tonband.map { it.json() }, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
 
     /** Was die Oberfläche zum Zeichnen braucht. Übergänge, Rampen und Fahrten kommen fertig gerechnet, damit die Vorschau nichts nachbauen muss. */
@@ -250,7 +250,7 @@ class Plan {
         private fun ultrabreit(kurz: Int) = when { kurz == 1080 -> 2560 to 1080; kurz > 1440 -> 3840 to 1608; else -> kurz * 43 / 18 / 2 * 2 to kurz }
         fun lies(j: J): Plan {
             val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(HOECHSTENS).forEach { p.l += it }
-            p.format = j.i("format").coerceIn(0, 5); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.randFx = j.i("randFx").coerceIn(RandWirkung.NAMEN.indices); p.randKraft = j.f("randKraft", 1f).coerceIn(0f, 2f); p.randOft = j.f("randOft", 1f).coerceIn(0f, 1f); p.profil = j.s("profil").take(40); p.weich = j.b("weich", true); p.hand = j.b("hand")
+            p.format = j.i("format").coerceIn(0, 5); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.randFx = j.i("randFx").coerceIn(RandWirkung.NAMEN.indices); p.randKraft = j.f("randKraft", 1f).coerceIn(0f, 2f); p.randMix = j.i("randMix", RandWirkung.ALLE) and RandWirkung.ALLE; p.randOft = j.f("randOft", 1f).coerceIn(0f, 1f); p.profil = j.s("profil").take(40); p.weich = j.b("weich", true); p.hand = j.b("hand")
             p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices); p.feuer = j.f("feuer").coerceIn(0f, 1f); p.spur = if (p.feuer > 0) j.f("spur").coerceIn(0f, 5f) else 0f
             p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.ziel = j.l("ziel").coerceIn(0, 6 * 3_600_000L); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)

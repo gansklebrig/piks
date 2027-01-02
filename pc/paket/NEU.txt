@@ -1,5 +1,5 @@
-Ränder: Stärke und Häufigkeit einstellbar
+Ränder: einzelne Bewegungen an und aus, Stärke, Häufigkeit
 
-- Bei „Bewegung in den Rändern“ gibt es zwei neue Regler. „Stärke“ geht von ganz sanft bis doppelt so kräftig. „Häufigkeit“ legt fest, ob jedes Stück eine Bewegung bekommt oder nur ein Teil, gleichmäßig über den Film verteilt.
-- Auf dem Drop kommt immer eine Bewegung.
-- Beides wird in deinen Profilen mitgespeichert.
+- Jede „Bewegung in den Rändern“ lässt sich jetzt einzeln an- und abschalten. Sind mehrere an, wechselt Piks von Stück zu Stück nur zwischen diesen.
+- „Stärke“ geht von ganz sanft bis doppelt so kräftig. „Häufigkeit“ legt fest, ob jedes Stück eine Bewegung bekommt oder nur ein Teil. Auf dem Drop kommt immer eine.
+- Alles wird in deinen Profilen mitgespeichert.
