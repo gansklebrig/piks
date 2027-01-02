@@ -614,7 +614,9 @@ def main():
         if len(w) != 2 or max(abs(a - b) for a, b in zip(w, soll)) > .012: raise RuntimeError("Schnitte sitzen falsch: " + h)
         if o[0] > .03: raise RuntimeError("erster Anschlag fehlt: " + h)
         if max(d) > 8: raise RuntimeError("Ton und Bild liegen auseinander: " + h)
-        weiter(); tipp("Takt", True); braucht("Mit Klick anhören", 60); run("adb logcat -c"); runter("Zufällig nimmt"); tipp("Zufällig", True); gemeldet("Kurz und lang gemischt"); foto("takt_zufall"); runter("Zufällig mit 1 Schlag"); tipp("Zufällig mit 1 Schlag"); braucht("Zufällig mit 1 Schlag: aus"); run("adb logcat -c"); tipp("Zufällig", True); gemeldet("Kurz und lang gemischt"); foto("takt_laengen"); tipp("Zufällig mit 1 Schlag"); braucht("Zufällig mit 1 Schlag: an"); return h
+        weiter(); tipp("Takt", True); braucht("Mit Klick anhören", 60); LANG = lambda: finde("Film, ")[0]; lang0 = LANG(); run("adb logcat -c"); runter("Zufällig nimmt"); tipp("Zufällig", True); gemeldet("Kurz und lang gemischt"); foto("takt_zufall"); runter("Zufällig mit 1 Schlag"); tipp("Zufällig mit 1 Schlag"); braucht("Zufällig mit 1 Schlag: aus"); run("adb logcat -c"); tipp("Zufällig", True); gemeldet("Kurz und lang gemischt"); foto("takt_laengen"); time.sleep(1)
+        if LANG() != lang0: raise RuntimeError(f"Zufällig ändert die Filmlänge: {lang0} → {LANG()}")
+        tipp("Zufällig mit 1 Schlag"); braucht("Zufällig mit 1 Schlag: an"); return h + "; Länge bleibt: " + lang0
     @schritt("Film: Text, Titelkarte, Zeitlupe, Entwurf wieder öffnen")
     def _():
         videos_waehlen(2); tipp("Text", True); time.sleep(1); adb("input text Feuerinsel"); time.sleep(.5); foto("text_tastatur"); adb("input keyevent 4"); time.sleep(1); foto("text_blatt"); tipp("Ganzes Stück"); tipp("Übernehmen", True); time.sleep(1); foto("film_text"); tipp("Tempo", True); foto("film_tempo"); tipp("½×", True); time.sleep(1); braucht("½×")
