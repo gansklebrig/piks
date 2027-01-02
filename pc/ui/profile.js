@@ -1,6 +1,6 @@
 'use strict';
 // Einstellungsprofile für Filme: merken, laden, für neue Filme voreinstellen. Dieselben Schlüssel wie am Handy (Profil.kt), beide gleichen sie ab.
-const PROFIL_FILM = ['format', 'fuellen', 'balken', 'weich', 'ueber', 'fx', 'fxWo', 'kraft', 'filter', 'musikLaut', 'tonLaut', 'ausblenden', 'platz', 'angleich', 'feuer', 'spur'];
+const PROFIL_FILM = ['format', 'fuellen', 'balken', 'randFx', 'weich', 'ueber', 'fx', 'fxWo', 'kraft', 'filter', 'musikLaut', 'tonLaut', 'ausblenden', 'platz', 'angleich', 'feuer', 'spur'];
 const PROFIL_AUTO = ['stil', 'sekunden', 'schnitte', 'abstand', 'zeitlupe', 'ohne', 'drop', 'momente', 'selbst', 'einstieg', 'ausklang'];
 /** Das setzt der Autoschnitt selbst; dadurch gilt ein Profil nicht als geändert */
 const PROFIL_LOSE = new Set(['ueber', 'fx', 'fxWo', 'kraft', 'imTakt', 'hand', 'folge', 'stueckLaut', 'jede']);

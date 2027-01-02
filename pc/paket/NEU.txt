@@ -1,5 +1,5 @@
-VR-Filme mit echter Tiefe (3D)
+Bewegung in den Rändern, VR-Filme mit echter Tiefe
 
-- Im VR-Raum unter „Raum“: „Echte Tiefe (3D)“. Die Leinwände hängen verschieden weit weg, die vordere am nächsten. „Natürlich“ oder „Stark“, Piks merkt sich deine Wahl.
-- Geht bei 360° und 180°. Jedes Auge bekommt dafür sein eigenes Bild.
-- Der Dateiname endet auf „_TB_360“ oder „_LR_180“, daran erkennen VR-Player das 3D.
+- Passt eine Aufnahme nicht ins Format, kannst du den Rändern jetzt Leben geben: Puls, Hereingleiten, Spiegel, Welle, Lichtlauf, Funken, Pegel, Sprung. Alles läuft im Takt. „Bunt gemischt“ nimmt für jedes Stück etwas anderes. Zu finden unter „Ganzer Film“, „Format“.
+- VR-Filme: „Echte Tiefe (3D)“ unter „Raum“. Die Leinwände hängen verschieden weit weg, die vordere am nächsten. „Natürlich“ oder „Stark“, bei 360° und 180°.
+- Der Dateiname endet dann auf „_TB_360“ oder „_LR_180“, daran erkennen VR-Player das 3D.

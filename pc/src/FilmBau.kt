@@ -1,5 +1,6 @@
 package de.gansklebrig.piks.pc
 
+import de.gansklebrig.piks.RandWirkung
 import de.gansklebrig.piks.TonTeil
 import de.gansklebrig.piks.Tonband
 import de.gansklebrig.piks.Farbe
@@ -292,7 +293,7 @@ object FilmBau {
             fun abgeben(z: IntArray) { while (!fertig.offer(z, 100, TimeUnit.MILLISECONDS)) { schreibFehler?.let { throw kaputt(it) }; if (ab()) throw InterruptedException("abgebrochen") } }
             fun quelle(i: Int): Quelle { return offen.getOrPut(i) { Quelle(p, i, g, w, h, fps, faeden) } }
 
-            val m = Maler(w, h, true); maler = m; val fe = if (p.feuer > 0) Feuer(w, h, p.feuer, p.spur) else null; var i = -1; var szene = feld(); var alt: IntArray? = null; var frei: IntArray? = null; var hinter: IntArray? = null; var randAb = 0; var wi: Wirkung.Stueck? = null; val l1 = Lage(); val l2 = Lage(); var tab: IntArray? = null
+            var wand: List<IntArray>? = null; var wandArt = 0; var wandS: DoubleArray? = null; val m = Maler(w, h, true); maler = m; val fe = if (p.feuer > 0) Feuer(w, h, p.feuer, p.spur) else null; var i = -1; var szene = feld(); var alt: IntArray? = null; var frei: IntArray? = null; var hinter: IntArray? = null; var randAb = 0; var wi: Wirkung.Stueck? = null; val l1 = Lage(); val l2 = Lage(); var tab: IntArray? = null
             // Beginnt der Abschnitt mit einer Überblendung, braucht er das letzte Bild des vorigen Stücks
             var start = 0; while (start + 1 < p.l.size && von * 1_000_000 / fps + 1 >= g[start + 1]) start++; val vor = von > 0 && blendet(p, start); val letztes = if (bis * 1_000_000 / fps + 1 >= g.last()) p.l.size - 1 else { var k = start; while (k + 1 < p.l.size && (bis - 1) * 1_000_000 / fps + 1 >= g[k + 1]) k++; k }
             for (f in (if (vor) von - 1 else von) until bis) {
@@ -307,6 +308,8 @@ object FilmBau {
                 var jetzt = 0; var ri = randAb; while (ri < rand.size && rand[ri].ab - us < (if (gross) 700_000 else 1_500_000)) { val r = rand[ri++]; if (r.bis > us && r.ab < bis * 1_000_000 / fps) randOffen.getOrPut(r) { RandBild(r, w, h, fps, faeden) }; if (r.ab <= us && r.bis > us) jetzt++ }
                 if (jetzt > 0) { java.util.Arrays.fill(szene, 0); for ((r, b) in randOffen) if (r.ab <= us) b.malen(szene, w, us, ab) }
                 else if (!q.deckt || q.b < w || q.hh < h) { if (p.balken != 1) { val x = hinter ?: feld().also { hinter = it }; if (neu || f % 2 == 0L) m.hintergrund(x, q.bild, q.b, q.hh); System.arraycopy(x, 0, szene, 0, w * h) } else java.util.Arrays.fill(szene, 0) }
+                if (neu) { wand = p.randFlaechen(i, w, h); wandArt = RandWirkung.art(p.randFx, i, p.balkenSaat); wandS = if (wand != null) p.schlaegeIn(i, g) else null }
+                wand?.let { fl -> RandMaler.malen(szene, w, h, fl, RandWirkung.Stand(wandArt, t.toFloat(), wandS!!, i * 5, p.l[i].drop)) }
                 q.legen(m, szene, t); if (p.l[i].d.id != Bestand.KARTE) fe?.malen(szene, 1.0 / fps); tab?.let { x -> val s = szene; viele(32) { y -> Tabelle.anwenden(s, h * y / 32 * w, h * (y + 1) / 32 * w, x) } }
                 if (f < von) continue
                 val l = Wirkung.bei(wi!!, t, l1, l2); var hell = 1.0; if (p.weich) { val z = us / 1e6; val r = g.last() / 1e6 - z - 1.0 / fps; val d = min(.5, g.last() / 4e6); hell = min(z / d, r / d).coerceIn(0.0, 1.0) }
@@ -364,4 +367,14 @@ object Umkehr {
             en.waitFor(); if (en.exitValue() != 0) throw IllegalStateException("Umkehren: " + log.readText().take(600)); if (fach != null) { fach.angekommen(); fach.fertig = true; Kammer.gedreht[id] = fach; gut = true } else if (!t.renameTo(f)) throw Grund("Der Zwischenfilm ließ sich nicht speichern."); return ding(id)!!
         } finally { en.destroyForcibly(); log.delete(); t.delete(); if (!gut) fach?.weg() }
     }
+}
+
+/** Malt [RandWirkung] in die freien Flächen eines fertigen Hintergrunds */
+object RandMaler {
+    fun malen(z: IntArray, w: Int, h: Int, fl: List<IntArray>, s: RandWirkung.Stand) { val feld = max(w, h) / 15f
+        for ((i, f) in fl.withIndex()) { val (x0, y0, b, hh) = f; val quer = b == w && hh < h; val q = Bildfelder.hole(b * hh); for (y in 0 until hh) System.arraycopy(z, (y0 + y) * w + x0, q, y * b, b); val gx = b / feld; val gy = hh / feld
+            viele(32) { k -> val o = FloatArray(4); for (y in hh * k / 32 until hh * (k + 1) / 32) { val v = (y + .5f) / hh; for (x in 0 until b) { val u = (x + .5f) / b; val a = if (quer) (if (i == 0) 1 - v else v) else if (i == 0) 1 - u else u; RandWirkung.punkt(s, a, if (quer) u else v, quer, i == 1, gx, gy, o)
+                val qu = if (quer) o[1] else if (i == 0) 1 - o[0] else o[0]; val qv = if (!quer) o[1] else if (i == 0) 1 - o[0] else o[0]; val fx = (qu * b - .5f).coerceIn(0f, b - 1.001f); val fy = (qv * hh - .5f).coerceIn(0f, hh - 1.001f); val ix = fx.toInt(); val iy = fy.toInt(); val ax = fx - ix; val ay = fy - iy; val p = iy * b + ix
+                val c0 = q[p]; val c1 = q[p + 1]; val c2 = q[p + b]; val c3 = q[p + b + 1]; var r = 0; for (n in 0..2) { val sh = 16 - 8 * n; val c = (((c0 ushr sh and 255) * (1 - ax) + (c1 ushr sh and 255) * ax) * (1 - ay) + ((c2 ushr sh and 255) * (1 - ax) + (c3 ushr sh and 255) * ax) * ay) * o[2] + o[3] * 255 * RandWirkung.LICHT[n]; r = r shl 8 or (c + .5f).toInt().coerceIn(0, 255) }; z[(y0 + y) * w + x0 + x] = r } } }
+            Bildfelder.gib(q) } }
 }
