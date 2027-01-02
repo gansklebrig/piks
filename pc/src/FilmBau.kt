@@ -309,7 +309,7 @@ object FilmBau {
                 if (jetzt > 0) { java.util.Arrays.fill(szene, 0); for ((r, b) in randOffen) if (r.ab <= us) b.malen(szene, w, us, ab) }
                 else if (!q.deckt || q.b < w || q.hh < h) { if (p.balken != 1) { val x = hinter ?: feld().also { hinter = it }; if (neu || f % 2 == 0L) m.hintergrund(x, q.bild, q.b, q.hh); System.arraycopy(x, 0, szene, 0, w * h) } else java.util.Arrays.fill(szene, 0) }
                 if (neu) { wand = p.randFlaechen(i, w, h); wandArt = RandWirkung.art(p.randFx, i, p.balkenSaat); wandS = if (wand != null) p.schlaegeIn(i, g) else null }
-                wand?.let { fl -> RandMaler.malen(szene, w, h, fl, RandWirkung.Stand(wandArt, t.toFloat(), wandS!!, i * 5, p.l[i].drop)) }
+                wand?.let { fl -> RandMaler.malen(szene, w, h, fl, RandWirkung.Stand(wandArt, t.toFloat(), wandS!!, i * 5, p.l[i].drop, p.randKraft)) }
                 q.legen(m, szene, t); if (p.l[i].d.id != Bestand.KARTE) fe?.malen(szene, 1.0 / fps); tab?.let { x -> val s = szene; viele(32) { y -> Tabelle.anwenden(s, h * y / 32 * w, h * (y + 1) / 32 * w, x) } }
                 if (f < von) continue
                 val l = Wirkung.bei(wi!!, t, l1, l2); var hell = 1.0; if (p.weich) { val z = us / 1e6; val r = g.last() / 1e6 - z - 1.0 / fps; val d = min(.5, g.last() / 4e6); hell = min(z / d, r / d).coerceIn(0.0, 1.0) }
