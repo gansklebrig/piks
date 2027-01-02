@@ -90,8 +90,8 @@ object FeldBau {
     }
 
     internal class Leser(f: File, textur: Int, handler: Handler) {
-        private val x = MediaExtractor(); private val de: MediaCodec; val st = SurfaceTexture(textur); private val fl = Surface(st); val m = FloatArray(16); private val schloss = Object(); private var da = 0; private val info = MediaCodec.BufferInfo(); private var rein = false; private var bereit = -1; private var zeit = 0L; private var ende = false; var gemalt = false; private set
-        init { st.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, handler); x.setDataSource(f.path); val s = (0 until x.trackCount).first { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/") }; x.selectTrack(s); val q = x.getTrackFormat(s); de = MediaCodec.createDecoderByType(q.getString(MediaFormat.KEY_MIME)!!); de.configure(q, fl, null, 0); de.start() }
+        private val x = MediaExtractor(); private val de: MediaCodec; val st = SurfaceTexture(textur); private val fl = Surface(st); val m = FloatArray(16); private val ank = Ankunft(st, handler); private val info = MediaCodec.BufferInfo(); private var rein = false; private var bereit = -1; private var zeit = 0L; private var ende = false; var gemalt = false; private set
+        init { x.setDataSource(f.path); val s = (0 until x.trackCount).first { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/") }; x.selectTrack(s); val q = x.getTrackFormat(s); de = MediaCodec.createDecoderByType(q.getString(MediaFormat.KEY_MIME)!!); de.configure(q, fl, null, 0); de.start() }
         /** Wann kommt das nächste Bild? (µs) */
         val naechstes get() = if (bereit >= 0) zeit else Long.MAX_VALUE / 2
         /** Holt das Bild, das zur Zeit [t] (µs) zu sehen ist */
@@ -101,7 +101,7 @@ object FeldBau {
                     if (!rein) when (de.fuettern(x)) { 2 -> { rein = true } }
                     val o = de.dequeueOutputBuffer(info, 1000); if (o < 0) continue; ruhe = System.currentTimeMillis(); if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) ende = true; if (info.size > 0) { bereit = o; zeit = info.presentationTimeUs } else de.releaseOutputBuffer(o, false); continue }
                 if (bereit < 0 || (gemalt && zeit > t)) return
-                val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(bereit, true); bereit = -1; synchronized(schloss) { val z = System.currentTimeMillis() + 3000; while (da == vor) { val r = z - System.currentTimeMillis(); if (r <= 0) throw IllegalStateException("Feld: Bild kam nicht an"); schloss.wait(r) } }
+                ank.vorher(); de.releaseOutputBuffer(bereit, true); bereit = -1; ank.holen(zeit)
                 st.updateTexImage(); st.getTransformMatrix(m); gemalt = true } }
         fun weg() { runCatching { de.stop() }; runCatching { de.release() }; runCatching { fl.release() }; runCatching { st.release() }; x.release() }
     }

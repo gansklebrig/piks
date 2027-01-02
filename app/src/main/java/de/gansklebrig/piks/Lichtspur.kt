@@ -40,7 +40,7 @@ object Lichtspur {
             val r = MediaMetadataRetriever(); val grund = try { r.setDataSource(fd.fileDescriptor); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0 } finally { r.release() }
             x.setDataSource(fd.fileDescriptor); val sp = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true } ?: throw IllegalStateException("Kein Bild im Video")
             x.selectTrack(sp); val f = x.getTrackFormat(sp); val w = f.getInteger(MediaFormat.KEY_WIDTH); val h = f.getInteger(MediaFormat.KEY_HEIGHT)
-            val g = Sammler(w, h, ab, voll); gl = g; val schloss = Object(); var da = 0; g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))
+            val g = Sammler(w, h, ab, voll); gl = g; val ank = Ankunft(g.eingang, Handler(faden.looper))
             f.setInteger(MediaFormat.KEY_ROTATION, 0); if (Build.VERSION.SDK_INT >= 31) f.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
             val de = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!); dec = de; val s = Surface(g.eingang); fl = s; de.configure(f, s, null, 0); de.start(); x.seekTo(von, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val info = MediaCodec.BufferInfo(); var rein = false; var n = 0; val ende = minOf(bis, m.dauer * 1000 + 1_000_000); val lang = maxOf(1L, minOf(ende, m.dauer * 1000) - von); var ruhe = System.currentTimeMillis()
@@ -48,8 +48,8 @@ object Lichtspur {
                 if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter")
                 if (!rein) when (de.fuettern(x)) { 1 -> ruhe = System.currentTimeMillis(); 2 -> { rein = true; ruhe = System.currentTimeMillis() } }
                 val o = de.dequeueOutputBuffer(info, 4000); if (o < 0) continue
-                ruhe = System.currentTimeMillis(); val t = info.presentationTimeUs; val zeigen = info.size > 0 && t >= von && t <= ende; val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
-                if (zeigen) { synchronized(schloss) { val z = System.currentTimeMillis() + 3000; while (da == vor) { val rest = z - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }; g.dazu(n == 0); n++; if (n % 5 == 0) fort(((t - von).toFloat() / lang).coerceIn(0f, 1f)) }
+                ruhe = System.currentTimeMillis(); val t = info.presentationTimeUs; val zeigen = info.size > 0 && t >= von && t <= ende; ank.vorher(); de.releaseOutputBuffer(o, zeigen)
+                if (zeigen) { ank.holen(info.presentationTimeUs); g.dazu(n == 0); n++; if (n % 5 == 0) fort(((t - von).toFloat() / lang).coerceIn(0f, 1f)) }
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || t > ende) break
             }
             if (n < 2) throw IllegalStateException("Der Ausschnitt ist zu kurz")
@@ -79,8 +79,7 @@ void main(){ vec3 c = texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb; float h 
             val fps = zahl(MediaFormat.KEY_FRAME_RATE).takeIf { it in 5..240 } ?: 30
             val ef = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface); setInteger(MediaFormat.KEY_BIT_RATE, (w * h * 8).coerceIn(4_000_000, 30_000_000)); setInteger(MediaFormat.KEY_FRAME_RATE, minOf(fps, 60)); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1) }
             val en = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); enc = en; en.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); val es = en.createInputSurface(); ein = es; en.start()
-            val g = Filmer(es, w, h, ab, voll); gl = g; val schloss = Object(); var da = 0
-            g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))
+            val g = Filmer(es, w, h, ab, voll); gl = g; val ank = Ankunft(g.eingang, Handler(faden.looper))
             bf.setInteger(MediaFormat.KEY_ROTATION, 0); if (Build.VERSION.SDK_INT >= 31) bf.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
             val de = MediaCodec.createDecoderByType(bf.getString(MediaFormat.KEY_MIME)!!); dec = de; val fl = Surface(g.eingang); de.configure(bf, fl, null, 0); de.start()
             val mu = android.media.MediaMuxer(ziel.path, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); mux = mu; mu.setOrientationHint((grund + extraDreh) % 360)
@@ -93,8 +92,8 @@ void main(){ vec3 c = texture2D(bild, (st * vec4(roh, 0., 1.)).xy).rgb; float h 
                 if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter")
                 if (!rein) when (de.fuettern(bx)) { 1 -> ruhe = System.currentTimeMillis(); 2 -> { rein = true; ruhe = System.currentTimeMillis() } }
                 if (!gemalt) { val o = de.dequeueOutputBuffer(info, 2000); if (o >= 0) { ruhe = System.currentTimeMillis(); val aus = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; val z = info.presentationTimeUs
-                    val zeigen = info.size > 0 && z >= von && z <= ende && (vorher < 0 || z - vorher >= 15_500); val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
-                    if (zeigen) { synchronized(schloss) { val t = System.currentTimeMillis() + 3000; while (da == vor) { val rest = t - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }
+                    val zeigen = info.size > 0 && z >= von && z <= ende && (vorher < 0 || z - vorher >= 15_500); ank.vorher(); de.releaseOutputBuffer(o, zeigen)
+                    if (zeigen) { ank.holen(info.presentationTimeUs)
                         g.bild(if (vorher < 0) -1f else (z - vorher) / 1_000_000f, schweif, (z - von) * 1000); vorher = z }
                     if (aus || z > ende) { gemalt = true; rein = true; en.signalEndOfInputStream() } } }
                 while (true) { val o = en.dequeueOutputBuffer(info, if (gemalt) 2000 else 0); if (o == MediaCodec.INFO_TRY_AGAIN_LATER) break

@@ -1307,7 +1307,7 @@ def main():
         neu(); videos_waehlen(2); runter("Profil"); tipp("Profil"); time.sleep(1); runter("Profile verwalten"); tipp("Profile verwalten"); time.sleep(1); tipp("Folge"); time.sleep(1); tipp("Profil löschen"); time.sleep(2); tipp("Schließen", True); time.sleep(1); return s[:500]
     @schritt("Autoschnitt auf mehrere Lieder, Film aus einem Ordner")
     def _():
-        adb("rm -rf /sdcard/Movies/Reihe"); adb("mkdir -p /sdcard/Movies/Reihe")
+        adb("rm -rf /sdcard/Movies/Reihe"); adb("mkdir -p /sdcard/Movies/Reihe"); adb("'rm -f /sdcard/Music/Reihe*'"); scan()
         for i, f in enumerate(("0xA01818", "0x187818", "0x909090", "0xA08018")): farbvideo(f"mehr{i}", f, 9, -270 - i); adb(f"mv /sdcard/DCIM/Camera/mehr{i}.mp4 /sdcard/Movies/Reihe/")
         L = (("Reiheeins", 124, .37), ("Reihezwei", 100, .81), ("Reihedrei", 140, .22))
         for n, b, e in L: lied(f"/tmp/{n}.mp3", b, e, 22); run(f"adb push /tmp/{n}.mp3 /sdcard/Music/{n}.mp3")

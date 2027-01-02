@@ -22,15 +22,15 @@ object Beruhigen {
         try {
             x.setDataSource(fd.fileDescriptor); val sp = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true } ?: throw IllegalStateException("Kein Bild im Video")
             x.selectTrack(sp); val f = x.getTrackFormat(sp); val w0 = f.getInteger(MediaFormat.KEY_WIDTH); val h0 = f.getInteger(MediaFormat.KEY_HEIGHT); val s = 320f / maxOf(w0, h0); val w = maxOf(64, (w0 * s).toInt() / 4 * 4); val h = maxOf(64, (h0 * s).toInt() / 4 * 4)
-            val g = Klein(w, h); gl = g; val schloss = Object(); var da = 0; g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))
+            val g = Klein(w, h); gl = g; val ank = Ankunft(g.eingang, Handler(faden.looper))
             f.setInteger(MediaFormat.KEY_ROTATION, 0); val de = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!); dec = de; val s2 = Surface(g.eingang); fl = s2; de.configure(f, s2, null, 0); de.start(); x.seekTo(von, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val r = Ruhe(w, h); val info = MediaCodec.BufferInfo(); var rein = false; val ende = minOf(bis, m.dauer * 1000 + 1_000_000); val lang = maxOf(1L, minOf(ende, m.dauer * 1000) - von); var ruhe = System.currentTimeMillis()
             while (true) {
                 if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 15000) throw IllegalStateException("Es geht nicht weiter")
                 if (!rein) when (de.fuettern(x)) { 1 -> ruhe = System.currentTimeMillis(); 2 -> { rein = true; ruhe = System.currentTimeMillis() } }
                 val o = de.dequeueOutputBuffer(info, 4000); if (o < 0) continue
-                ruhe = System.currentTimeMillis(); val t = info.presentationTimeUs; val zeigen = info.size > 0 && t in von..ende; val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
-                if (zeigen) { synchronized(schloss) { val z = System.currentTimeMillis() + 3000; while (da == vor) { val rest = z - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }; r.dazu(t, g.grau()); fort(((t - von).toFloat() / lang).coerceIn(0f, 1f)) }
+                ruhe = System.currentTimeMillis(); val t = info.presentationTimeUs; val zeigen = info.size > 0 && t in von..ende; ank.vorher(); de.releaseOutputBuffer(o, zeigen)
+                if (zeigen) { ank.holen(info.presentationTimeUs); r.dazu(t, g.grau()); fort(((t - von).toFloat() / lang).coerceIn(0f, 1f)) }
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || t > ende) break
             }
             return r
@@ -48,7 +48,7 @@ object Beruhigen {
             val f = x.getTrackFormat(sp); val w0 = f.getInteger(MediaFormat.KEY_WIDTH); val h0 = f.getInteger(MediaFormat.KEY_HEIGHT); val s = 96f / maxOf(w0, h0); val w = maxOf(24, (w0 * s).toInt() / 4 * 4); val h = maxOf(24, (h0 * s).toInt() / 4 * 4); anfang(w, h)
             val lang = maxOf(1L, bis - von); val schluessel = ArrayList<Long>(); if (lang > Sehen.GANZ) { val je = maxOf(Sehen.HAPPEN, lang * Sehen.HAPPEN / Sehen.GANZ); var z = von; while (z < bis) { x.seekTo(z * 1000, MediaExtractor.SEEK_TO_NEXT_SYNC); val t = x.sampleTime; if (t < 0) break; if (schluessel.lastOrNull() != t / 1000) schluessel += t / 1000; z = maxOf(z + je, t / 1000 + 1) } }
             val teile = Sehen.plan(von, bis, schluessel.toLongArray()).ifEmpty { listOf(longArrayOf(von, bis)) }
-            val g = Klein(w, h); gl = g; val schloss = Object(); var da = 0; g.eingang.setOnFrameAvailableListener({ synchronized(schloss) { da++; schloss.notifyAll() } }, Handler(faden.looper))
+            val g = Klein(w, h); gl = g; val ank = Ankunft(g.eingang, Handler(faden.looper))
             f.setInteger(MediaFormat.KEY_ROTATION, 0); val de = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!); dec = de; val s2 = Surface(g.eingang); fl = s2; de.configure(f, s2, null, 0); de.start()
             var rn = 0; var rein = false; var an = 0; var letzte = Long.MIN_VALUE / 2; var ruhe = System.currentTimeMillis(); val info = MediaCodec.BufferInfo(); x.seekTo(teile[0][0] * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             while (true) {
@@ -57,8 +57,8 @@ object Beruhigen {
                     val i = de.dequeueInputBuffer(0); if (i < 0) break; val k = if (x.sampleTime < 0 || (rn == teile.size - 1 && x.sampleTime / 1000 > teile[rn][1])) -1 else x.readSampleData(de.getInputBuffer(i)!!, 0)
                     if (k < 0) { de.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); rein = true } else { de.queueInputBuffer(i, 0, k, x.sampleTime, 0); x.advance() } }
                 val o = de.dequeueOutputBuffer(info, 4000); if (o < 0) continue; ruhe = System.currentTimeMillis(); val t = info.presentationTimeUs / 1000; while (an < teile.size - 1 && t > teile[an][1] && t >= teile[an + 1][0]) an++
-                val zeigen = info.size > 0 && t in teile[an][0]..teile[an][1] && t - letzte >= Sehen.ABSTAND; val vor = synchronized(schloss) { da }; de.releaseOutputBuffer(o, zeigen)
-                if (zeigen) { letzte = t; synchronized(schloss) { val z = System.currentTimeMillis() + 3000; while (da == vor) { val rest = z - System.currentTimeMillis(); if (rest <= 0) throw IllegalStateException("Bild kam nicht an"); schloss.wait(rest) } }; val gr = g.grau(); bild(t, gr, g.warm()); fort(((t - von).toFloat() / lang).coerceIn(0f, 1f)) }
+                val zeigen = info.size > 0 && t in teile[an][0]..teile[an][1] && t - letzte >= Sehen.ABSTAND; ank.vorher(); de.releaseOutputBuffer(o, zeigen)
+                if (zeigen) { letzte = t; ank.holen(info.presentationTimeUs); val gr = g.grau(); bild(t, gr, g.warm()); fort(((t - von).toFloat() / lang).coerceIn(0f, 1f)) }
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
         } finally { runCatching { dec?.stop() }; runCatching { dec?.release() }; runCatching { fl?.release() }; gl?.ende(); x.release(); faden.quitSafely(); fd.close() }
