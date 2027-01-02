@@ -175,7 +175,7 @@ class Plan {
     fun zufall(z: java.util.Random = java.util.Random(), erlaubt: LongArray? = null) { if (!getaktet) throw Grund("Schalte zuerst „Im Takt schneiden“ ein."); val per = schlagMs(); val d = dropStueck
         for (teil in if (d > 0) listOf(0 until d, d until l.size) else listOf(l.indices)) { val m = teil.filter { !l[it].fest }
             val hoechst = LongArray(m.size) { val k = l[m[it]]; if (k.video) maxOf(1L, (k.d.dauer / k.mittel(0) / per).toLong()) else 256L }; val summe = m.sumOf { maxOf(1, l[it].schlaege).toLong() }
-            /* in einem kurzen Film keine Stücke, die ihn allein füllen */ val passt = erlaubt?.filter { it * 4 <= summe }?.toLongArray()?.takeIf { it.isNotEmpty() } ?: erlaubt?.let { longArrayOf(it.min()) }
+            /* in einem kurzen Film keine Stücke, die ihn allein füllen */ val passt = if (laenge == 0L || erlaubt == null) erlaubt /* hier wird nichts nachgefüllt */ else erlaubt.filter { it * 4 <= summe }.toLongArray().takeIf { it.isNotEmpty() } ?: longArrayOf(erlaubt.minOrNull() ?: 1L)
             (if (passt == null) Laengen.zufall(hoechst, summe, z) else Laengen.auswahl(hoechst, summe, passt, z)).forEachIndexed { i, s -> l[m[i]].schlaege = s.toInt() } } }
 
     /** Nach einer Änderung an den Stücklängen wieder auf [bis] ms bringen. [alt] = der Film davor: Dort steht, wo er beginnt und wie weit es bis zum Drop ist. */

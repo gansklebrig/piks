@@ -1,5 +1,3 @@
-Der Film behält seine Länge
+„Zufällig“ macht Filme nicht mehr kürzer
 
-- Hast du den Film auf die Länge des Lieds gebracht, bleibt er jetzt so lang: bei „Schneiden“, „Andere Version“, „Zufällig“, „Alle Stücke gleich lang“ und beim Würfeln. Bisher wurde er dabei oft wieder länger.
-- Kürzt oder löschst du etwas von Hand, gilt ab dann die neue Länge.
-- Eine andere Länge stellst du mit dem Regler „Länge ungefähr“ ein oder mit „Film auf die Länge der Musik“.
+- In einem Film, den du ganz von Hand geschnitten hast, konnte „Zufällig“ seit der letzten Version den Film kürzer machen, wenn einzelne Takt-Längen abgeschaltet waren. Das ist behoben.
