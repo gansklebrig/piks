@@ -910,7 +910,9 @@ def main():
         for _ in range(6):
             if da("Pegel", 1): break
             b = finde("Puls")[2] if da("Puls", 1) else finde("Spiegel")[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe 900 {y} 250 {y} 300"); time.sleep(.8)
-        tipp("Pegel", True); time.sleep(.6); foto("rand_pegel"); film_holen("/tmp/rand2.mp4"); run(f"cp /tmp/rand2.mp4 '{OUT}/rand2.mp4'")
+        tipp("Pegel", True); time.sleep(.6); runter("Häufigkeit: jedes Stück"); foto("rand_pegel")
+        if not da("Stärke: 100 %", 2): raise RuntimeError("Regler für die Stärke fehlt")
+        film_holen("/tmp/rand2.mp4"); run(f"cp /tmp/rand2.mp4 '{OUT}/rand2.mp4'")
         s = [sum(farbe("/tmp/rand2.mp4", 1.38, .325, y / 40)) for y in range(1, 40)]; m = farbe("/tmp/rand2.mp4", 1.38, .5, .5); h += f"; Pegel: Helligkeit {min(s)} bis {max(s)}, Mitte {m}"
         if max(s) - min(s) < 120 or not nah(m, rgb[0], 30): raise RuntimeError("Bewegung in den Rändern fehlt: " + h)
         return h
