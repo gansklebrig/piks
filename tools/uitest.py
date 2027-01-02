@@ -906,11 +906,13 @@ def main():
         for z, eigen in ((2, rgb[0]), (10, rgb[2])):
             for x in (q[z][0], q[z][2]):
                 if nah(x, eigen, 30) or not any(nah(x, a, 30) for a in rgb): raise RuntimeError("Ränder falsch: " + h)
-        weiter(); tipp("Format", True); time.sleep(.6); runter("Bewegung in den Rändern"); foto("rand_wirkung")
+        weiter(); tipp("Format", True); time.sleep(.6); runter("Bewegung in den Rändern, jede einzeln an und aus"); foto("rand_wirkung")
         for _ in range(6):
             if da("Pegel", 1): break
             b = finde("Puls")[2] if da("Puls", 1) else finde("Spiegel")[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe 900 {y} 250 {y} 300"); time.sleep(.8)
-        tipp("Pegel", True); time.sleep(.6); foto("rand_pegel"); film_holen("/tmp/rand2.mp4"); run(f"cp /tmp/rand2.mp4 '{OUT}/rand2.mp4'")
+        tipp("Pegel", True); time.sleep(.6); runter("Häufigkeit: jedes Stück"); foto("rand_pegel")
+        if not da("Stärke: 100 %", 2): raise RuntimeError("Regler für die Stärke fehlt")
+        film_holen("/tmp/rand2.mp4"); run(f"cp /tmp/rand2.mp4 '{OUT}/rand2.mp4'")
         s = [sum(farbe("/tmp/rand2.mp4", 1.38, .325, y / 40)) for y in range(1, 40)]; m = farbe("/tmp/rand2.mp4", 1.38, .5, .5); h += f"; Pegel: Helligkeit {min(s)} bis {max(s)}, Mitte {m}"
         if max(s) - min(s) < 120 or not nah(m, rgb[0], 30): raise RuntimeError("Bewegung in den Rändern fehlt: " + h)
         return h
@@ -1655,7 +1657,12 @@ def main():
             zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); time.sleep(6); los()
             tipp("Alben", True); time.sleep(2); runter("Ordner Ahorn"); halte("Ordner Ahorn"); foto("mo_halten"); runter("Mehrere auswählen"); tipp("Mehrere auswählen"); time.sleep(1.5); foto("mo_wahl"); braucht("Weiter mit 1"); tipp("Ordner oder Album finden"); time.sleep(.6); adb("input text birk"); time.sleep(1); adb("input keyevent 111"); time.sleep(.6); tipp("Birke", True); foto("mo_suche"); tipp("Weiter mit 2"); time.sleep(1); foto("mo_was"); tipp("Alle in den Tresor legen"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False); time.sleep(4)
             if da("Tresor öffnen", 1): raise RuntimeError("Fragt beim Hineinlegen nach dem Passwort")
-            foto("mo_frage"); erlauben(); time.sleep(3); foto("mo_danach"); rest = adb(f"find {P}/Ahorn {P}/Birke -type f").strip()
+            foto("mo_frage")
+            for _ in range(8):   # auf einem trägen Gerät kommt die Rückfrage von Android erst nach einer Weile
+                ja = erlauben(); time.sleep(3); rest = adb(f"find {P}/Ahorn {P}/Birke -type f").strip()
+                if not rest: break
+                time.sleep(4)
+            foto("mo_danach")
             if rest: raise RuntimeError("Originale liegen noch da: " + rest)
             offen = als_root(lambda: (geraet(f"ls {D}"), geraet(f"grep -rlaE 'Ahorn|Birke|JFIF' {D}")))
             if offen[0].count(".briefschl") != 4 or offen[1]: raise RuntimeError(f"Wartendes stimmt nicht: {offen}")

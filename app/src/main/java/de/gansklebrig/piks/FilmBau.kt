@@ -96,7 +96,7 @@ class FilmPlan {
     /** 0 quer 16:9, 1 hoch 9:16, 2 Quadrat */
     var format = 0; var fuellen = false; /** lange Kante bei 16:9 */ var kante = 1920; /** H.265 statt H.264 */ var klein = false; /** als Feld im geteilten Bild: feste Größe in Bildpunkten, 0 = eigener Film */ var feldB = 0; var feldH = 0
     /** Was in die Ränder kommt, wenn ein Stück nicht ins Format passt: 0 weich, 1 schwarz, 2 andere Aufnahmen */
-    var balken = 0; /** Bewegung in den Rändern, Nummer aus [RandWirkung] */ var randFx = 0; /** geladenes [Profil], nur zum Anzeigen */ var profil = ""; /** jedes Bild für sich kodieren, für [Umkehr]; nie im Entwurf */ var einzeln = false
+    var balken = 0; /** Bewegung in den Rändern, Nummer aus [RandWirkung] */ var randFx = 0; /** ihre Stärke (bis 2) und bei welchem Anteil der Stücke */ var randKraft = 1f; var randOft = 1f; /** welche mitspielen, wenn mehrere an sind */ var randMix = RandWirkung.ALLE; /** geladenes [Profil], nur zum Anzeigen */ var profil = ""; /** jedes Bild für sich kodieren, für [Umkehr]; nie im Entwurf */ var einzeln = false
     /** Musik wird leiser, sobald im Originalton jemand spricht */ var platz = false
     /** Farben der Aufnahmen angleichen; [farben] = Verstärkung je Aufnahme */ var angleich = false; var farben: Map<Long, FloatArray> = emptyMap()
     fun farbe(k: Clip) = if (angleich) farben[k.herkunft.id] else null
@@ -184,10 +184,10 @@ class FilmPlan {
     val geheim: Boolean get() = clips.any { it.herkunft.geheim } || musik?.geheim == true || tonband.any { it.m.geheim } || quellen.any { Tresor.medium(it.first)?.geheim == true }
     fun kopie() = FilmPlan().also { it.nimm(this) }
     /** Alles von [p] übernehmen */
-    fun nimm(p: FilmPlan) { val tb = p.tonband.map { it.kopie() }; clips.clear(); p.clips.forEach { clips += it.kopie() }; tonband.clear(); tonband += tb; format = p.format; fuellen = p.fuellen; balken = p.balken; randFx = p.randFx; profil = p.profil; platz = p.platz; angleich = p.angleich; farben = p.farben; einzeln = p.einzeln; kante = p.kante; klein = p.klein; feldB = p.feldB; feldH = p.feldH; weich = p.weich; hartEnde = p.hartEnde; hand = p.hand; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; look = p.look?.kopie(); quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; ziel = p.ziel; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
+    fun nimm(p: FilmPlan) { val tb = p.tonband.map { it.kopie() }; clips.clear(); p.clips.forEach { clips += it.kopie() }; tonband.clear(); tonband += tb; format = p.format; fuellen = p.fuellen; balken = p.balken; randFx = p.randFx; randKraft = p.randKraft; randOft = p.randOft; randMix = p.randMix; profil = p.profil; platz = p.platz; angleich = p.angleich; farben = p.farben; einzeln = p.einzeln; kante = p.kante; klein = p.klein; feldB = p.feldB; feldH = p.feldH; weich = p.weich; hartEnde = p.hartEnde; hand = p.hand; ueber = p.ueber; fx = p.fx; fxWo = p.fxWo; fxKraft = p.fxKraft; feuer = p.feuer; spur = p.spur; look = p.look?.kopie(); quellen = p.quellen; musik = p.musik; musikAb = p.musikAb; ziel = p.ziel; musikLaut = p.musikLaut; tonLaut = p.tonLaut; ausblenden = p.ausblenden; imTakt = p.imTakt; roh = p.roh?.kopie(); dBpm = p.dBpm; dMs = p.dMs; drop = p.drop }
 
     fun json(): String {
-        val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("ba", balken).put("rx", randFx).put("we", weich).put("he", hartEnde).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("zi", ziel).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
+        val j = org.json.JSONObject().put("fo", format).put("fu", fuellen).put("ba", balken).put("rx", randFx).put("rk", randKraft.toDouble()).put("ro", randOft.toDouble()).put("rm", randMix).put("we", weich).put("he", hartEnde).put("ue", ueber).put("fx", fx).put("fw", fxWo).put("fk", fxKraft.toDouble()).put("fe", feuer.toDouble()).put("sp", spur.toDouble()).put("ma", musikAb).put("zi", ziel).put("ml", musikLaut.toDouble()).put("tl", tonLaut.toDouble()).put("au", ausblenden).put("it", imTakt).put("db", dBpm.toDouble()).put("dm", dMs.toDouble()).put("dr", drop); musik?.let { j.put("mu", it.id) }
         look?.let { j.put("lo", org.json.JSONObject(Looks.text(it))) }; if (platz) j.put("pl", true); if (hand) j.put("ha", true); if (profil.isNotEmpty()) j.put("pr", profil); if (angleich) { j.put("an", true); j.put("af", org.json.JSONObject().also { o -> farben.forEach { (k, v) -> o.put(k.toString(), org.json.JSONArray(v.map { it.toDouble() })) } }) }
         if (tonband.isNotEmpty()) j.put("tb", org.json.JSONArray(tonband.map { it.json() }))
         if (quellen.isNotEmpty()) j.put("aq", org.json.JSONArray(quellen.map { org.json.JSONArray(listOf(it.first, it.second, it.third)) }))
@@ -196,7 +196,7 @@ class FilmPlan {
     }
     companion object {
         /** Stücke, die es nicht mehr gibt, fehlen einfach */
-        fun lies(c: Context, t: String): FilmPlan { val j = org.json.JSONObject(t); val p = FilmPlan(); p.format = j.optInt("fo"); p.fuellen = j.optBoolean("fu"); p.balken = j.optInt("ba").coerceIn(0, 2); p.randFx = j.optInt("rx").coerceIn(RandWirkung.NAMEN.indices); p.weich = j.optBoolean("we", true); p.hartEnde = j.optBoolean("he"); p.ueber = j.optInt("ue", if (p.weich) Wirkung.WEICH else Wirkung.HART).coerceIn(0, 7); p.fx = j.optInt("fx"); p.fxWo = j.optInt("fw", Wirkung.JE_TAKT).coerceIn(0, 2); p.fxKraft = j.optDouble("fk", .6).toFloat(); p.feuer = j.optDouble("fe", 0.0).toFloat(); p.spur = j.optDouble("sp", 0.0).toFloat(); j.optJSONArray("aq")?.let { a -> p.quellen = (0 until a.length()).map { a.getJSONArray(it).let { q -> Triple(q.getLong(0), q.getLong(1), q.getLong(2)) } } }; p.musikAb = j.optLong("ma"); p.ziel = j.optLong("zi"); p.musikLaut = j.optDouble("ml", .8).toFloat(); p.tonLaut = j.optDouble("tl", 1.0).toFloat(); p.ausblenden = j.optBoolean("au", true); p.imTakt = j.optBoolean("it"); p.dBpm = j.optDouble("db", 0.0).toFloat(); p.dMs = j.optDouble("dm", 0.0).toFloat(); p.drop = j.optDouble("dr", -1.0)
+        fun lies(c: Context, t: String): FilmPlan { val j = org.json.JSONObject(t); val p = FilmPlan(); p.format = j.optInt("fo"); p.fuellen = j.optBoolean("fu"); p.balken = j.optInt("ba").coerceIn(0, 2); p.randFx = j.optInt("rx").coerceIn(RandWirkung.NAMEN.indices); p.randKraft = j.optDouble("rk", 1.0).toFloat().coerceIn(0f, 2f); p.randMix = j.optInt("rm", RandWirkung.ALLE) and RandWirkung.ALLE; p.randOft = j.optDouble("ro", 1.0).toFloat().coerceIn(0f, 1f); p.weich = j.optBoolean("we", true); p.hartEnde = j.optBoolean("he"); p.ueber = j.optInt("ue", if (p.weich) Wirkung.WEICH else Wirkung.HART).coerceIn(0, 7); p.fx = j.optInt("fx"); p.fxWo = j.optInt("fw", Wirkung.JE_TAKT).coerceIn(0, 2); p.fxKraft = j.optDouble("fk", .6).toFloat(); p.feuer = j.optDouble("fe", 0.0).toFloat(); p.spur = j.optDouble("sp", 0.0).toFloat(); j.optJSONArray("aq")?.let { a -> p.quellen = (0 until a.length()).map { a.getJSONArray(it).let { q -> Triple(q.getLong(0), q.getLong(1), q.getLong(2)) } } }; p.musikAb = j.optLong("ma"); p.ziel = j.optLong("zi"); p.musikLaut = j.optDouble("ml", .8).toFloat(); p.tonLaut = j.optDouble("tl", 1.0).toFloat(); p.ausblenden = j.optBoolean("au", true); p.imTakt = j.optBoolean("it"); p.dBpm = j.optDouble("db", 0.0).toFloat(); p.dMs = j.optDouble("dm", 0.0).toFloat(); p.drop = j.optDouble("dr", -1.0)
             j.optJSONObject("lo")?.let { o -> p.look = runCatching { Looks.lies(o.toString()) }.getOrNull()?.takeIf { !it.leer } }; p.platz = j.optBoolean("pl"); p.hand = j.optBoolean("ha"); p.profil = j.optString("pr"); p.angleich = j.optBoolean("an"); j.optJSONObject("af")?.let { o -> p.farben = o.keys().asSequence().associate { k -> k.toLong() to o.getJSONArray(k).let { a -> FloatArray(3) { a.getDouble(it).toFloat() } } } }
             p.tonband += TonClip.lies(j.optJSONArray("tb"))
             if (j.has("mu")) { p.musik = Lager.audio.firstOrNull { it.id == j.getLong("mu") } ?: Tresor.medium(j.getLong("mu"))?.takeIf { it.art == VIDEO }; if (p.musik == null) p.imTakt = false }
@@ -254,7 +254,10 @@ internal class Spaeter<T>(name: String, private val tun: (halt: () -> Boolean) -
 object FilmTon {
     const val RATE = 48000
     class Stueck(val zeit: Long, val daten: ByteArray)
-    class Spur(val format: MediaFormat, val stuecke: List<Stueck>)
+    class Spur(val format: MediaFormat, val stuecke: List<Stueck>) {
+        /** Fehlt kein Paket? Jedes trägt 1024 Werte, das nächste muss genau dort weitermachen */
+        fun lueckenlos(n: Long): Boolean { for (i in 2 until stuecke.size) if (stuecke[i].zeit - stuecke[i - 1].zeit > 1024 * 1_500_000L / RATE) return false; return stuecke.size >= n / 1024 }
+    }
 
     /** Liest den Ton aus [uri] ab [vonUs] und schreibt genau [n] Abtastpaare (16 Bit, links/rechts) nach [aus]. Was fehlt, wird Stille.
      * [vonAnfang] liest das Lied ab Sekunde 0 und wirft den Anfang weg: Beim Springen in MP3-Dateien liegt Android sonst manchmal deutlich daneben. */
@@ -276,7 +279,7 @@ object FilmTon {
                 val de = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!); dec = de; de.configure(f, null, null, 0); de.start()
                 var sr = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); var ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); var gleit = false
                 val info = MediaCodec.BufferInfo(); var rein = false; var erst = true; var pos = 0.0; var basis = 0L; var ruhe = System.currentTimeMillis()
-                var li = FloatArray(3); var re = FloatArray(3); var gelesen = 0L
+                var li = FloatArray(3); var re = FloatArray(3); var gelesen = 0L; var vorMarke = -1L; var haeppchen = 0   // wann das nächste Häppchen beginnen müsste
                 while (geschrieben < n) {
                     if (abbruch()) throw InterruptedException("abgebrochen"); if (System.currentTimeMillis() - ruhe > 12000) { android.util.Log.w("piks", "Ton: Dekoder steht nach $geschrieben von $n, Versuch ${versuch + 1}"); weiter = true; break }
                     if (!rein) when (de.fuettern(x)) { 2 -> { rein = true } }
@@ -287,6 +290,9 @@ object FilmTon {
                     if (info.size > 0 && ch > 0 && sr > 0) {
                         val bb = de.getOutputBuffer(o)!!; bb.order(ByteOrder.LITTLE_ENDIAN); val breit = ch * if (gleit) 4 else 2; val m = info.size / breit; var ab = 0
                         // Ganz von vorn: Abtastwerte zählen statt Zeitmarken glauben. MP3-Vorlauf schneidet Android weg, die Marken zählen ihn aber mit.
+                        // Unter Last geht manchmal ein Häppchen verloren, dann käme danach alles zu früh: noch einmal lesen. Hat die Datei selbst eine Lücke, bleibt es beim zweiten Mal dabei.
+                        if (versuch == 0 && ++haeppchen > 3 && info.presentationTimeUs - vorMarke > 8000) { android.util.Log.w("piks", "Ton: Lücke von ${info.presentationTimeUs - vorMarke} µs bei $vorMarke, noch einmal"); de.releaseOutputBuffer(o, false); weiter = true; break }
+                        vorMarke = info.presentationTimeUs + m * 1_000_000L / sr
                         if (vonAnfang) { if (gelesen == 0L) android.util.Log.i("piks", "Ton: erste Marke ${info.presentationTimeUs}, $m Werte, $sr Hz"); ab = (vonUs * sr / 1_000_000 - gelesen).coerceIn(0, m.toLong()).toInt(); gelesen += m }
                         else if (erst) { val d = vonUs - info.presentationTimeUs
                             if (d > 0) ab = minOf(m.toLong(), d * sr / 1_000_000).toInt() else { var st = minOf(n, -d * RATE / 1_000_000); if (st < RATE / 50 && !genau) st = 0; while (st-- > 0) raus(0f, 0f) }
@@ -350,7 +356,7 @@ object FilmTon {
     /** Mischt die [stimmen] und die Musik (Rohdateien mit bis zu [n] Abtastpaaren) und liefert die fertige AAC-Spur. */
     fun mischen(stimmen: List<Stimme>, musik: File?, n: Long, musikLaut: Float, ausblenden: Boolean, hart: Boolean, abbruch: () -> Boolean, /** Verlauf aus [Vortritt] */ platz: FloatArray? = null, /** Lautstärke der Musik je Abschnitt, siehe [Clip.haupt] */ grund: Stimme? = null): Spur {
         // Ist das Handy voll ausgelastet, bleibt der Kodierer manchmal stehen. Mit einem frischen geht es weiter; die Rohdateien sind ja noch da.
-        for (v in 0..2) try { return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund) } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: IllegalStateException) { android.util.Log.w("piks", "Tonkodierer", e); Thread.sleep(1500L * (v + 1)) }
+        for (v in 0..2) try { val s = einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund); if (v < 2 && !s.lueckenlos(n)) { android.util.Log.w("piks", "Ton: ein Paket fehlt, noch einmal"); continue }; return s } catch (e: Steht) { android.util.Log.w("piks", "Tonkodierer stand still, Versuch ${v + 1}") } catch (e: IllegalStateException) { android.util.Log.w("piks", "Tonkodierer", e); Thread.sleep(1500L * (v + 1)) }
         return einmal(stimmen, musik, n, musikLaut, ausblenden, hart, abbruch, platz, grund)
     }
     private class Steht : IllegalStateException("Ton: es geht nicht weiter")
@@ -661,7 +667,7 @@ object FilmBau {
             }
             for (k in plan.clips) {
                 if (abbruch()) throw InterruptedException("abgebrochen")
-                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; titelZ = if (k.titel?.takt == true) plan.schlaege(nr) else DoubleArray(0); titelN = -1; g.wand = if (plan.randFx == 0 || plan.fuellen) null else { val art = RandWirkung.art(plan.randFx, nr, 1); val s = plan.schlaege(nr); val ab = basis; val n = nr * 5; { z -> RandWirkung.Stand(art, (z - ab) / 1e6f, s, n, k.drop) } }; g.stueckAnfang(); g.titelLaden(k.titel, if (k.titel?.takt == true) 0 else -1); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
+                basis = gr[nr]; seitZuletzt = -1; nochmal = null; wirk = plan.wirkung(nr, gr); titelK = k; titelL = gr[nr + 1] - gr[nr]; titelZ = if (k.titel?.takt == true) plan.schlaege(nr) else DoubleArray(0); titelN = -1; g.wand = if (plan.randFx == 0 || plan.fuellen || !RandWirkung.dran(nr, plan.randOft, k.drop)) null else { val art = RandWirkung.art(plan.randFx, nr, 1, plan.randMix); val s = plan.schlaege(nr); val ab = basis; val n = nr * 5; { z -> RandWirkung.Stand(art, (z - ab) / 1e6f, s, n, k.drop, plan.randKraft) } }; g.stueckAnfang(); g.titelLaden(k.titel, if (k.titel?.takt == true) 0 else -1); val gemalt = try { if (k.video) video(k) else foto(k) } catch (e: InterruptedException) { throw e } catch (e: Arbeit.Grund) { throw e } catch (e: Exception) { android.util.Log.w("piks", "Stück ${k.m.name}", e); false }
                 g.stueckEnde(gemalt); nr++
             }
             if (letzte < 0) throw Arbeit.Grund("Keines der Stücke ließ sich lesen.")
