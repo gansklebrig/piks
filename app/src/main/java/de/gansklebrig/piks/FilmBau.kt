@@ -170,7 +170,7 @@ class FilmPlan {
     /** Kurz und lang im Wechsel, jedes Mal anders. Filmlänge, Drop und gesperrte Stücke bleiben. */
     fun zufall(erlaubt: LongArray? = null) { val per = 60000 / (takt?.bpm ?: return); val d = if (drop >= 0) clips.indexOfFirst { it.drop } else -1; for (teil in if (d > 0) listOf(0 until d, d until clips.size) else listOf(clips.indices)) { val l = teil.filter { !clips[it].fest }
         val hoechst = LongArray(l.size) { val k = clips[l[it]]; if (k.video) maxOf(1L, (k.m.dauer / k.mittel(0) / per).toLong()) else 256L }; val summe = l.sumOf { maxOf(1, clips[it].schlaege).toLong() }; val z = java.util.Random()
-        /* in einem kurzen Film keine Stücke, die ihn allein füllen */ val passt = erlaubt?.filter { it * 4 <= summe }?.toLongArray()?.takeIf { it.isNotEmpty() } ?: erlaubt?.minOrNull()?.let { longArrayOf(it) }
+        /* in einem kurzen Film keine Stücke, die ihn allein füllen */ val passt = if (!haelt || erlaubt == null) erlaubt /* hier wird nichts nachgefüllt */ else erlaubt.filter { it * 4 <= summe }.toLongArray().takeIf { it.isNotEmpty() } ?: longArrayOf(erlaubt.minOrNull() ?: 1L)
         (if (passt == null) Laengen.zufall(hoechst, summe, z) else Laengen.auswahl(hoechst, summe, passt, z)).forEachIndexed { i, s -> clips[l[i]].schlaege = s.toInt() } } }
     /** Nach einer Änderung an den Stücklängen wieder auf [bis] ms bringen, wie `Plan.halten` am PC. [alt] = der Film davor: Dort steht, wo er beginnt und wie weit es bis zum Drop ist. */
     fun halten(alt: FilmPlan, bis: Long) {
