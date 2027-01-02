@@ -1,0 +1,53 @@
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=de -Duser.country=DE
+[16:33:47.503] Running candle.exe
+[16:33:47.584] Running light.exe
+[16:33:47.705] [light.exe]-Version [3.14.1.8722] erkannt.
+[16:33:47.705] [candle.exe]-Version [3.14.1.8722] erkannt.
+[16:33:47.705] WiX 3.14.1.8722 erkannt. Erweiterte Bereinigungsaktion wird aktiviert.
+[16:33:47.836] Benutzerdefinierte Packageressource [icon] wird verwendet (aus Datei D:\a\piks\piks\pc\paket\piks.ico geladen).
+[16:33:47.869] Standardpackageressource WinLauncher.template [Vorlage für das Erstellen der ausführbaren Eigenschaftendatei] wird verwendet (durch Hinzufügen von Piks.properties zu resource-dir ist eine Anpassung möglich).
+[16:33:48.308] MSI-ProductCode: 83af2e89-23a3-3ae2-a96f-612b9ddd3723.
+[16:33:48.308] MSI-UpgradeCode: 6f1c7c0e-52b5-4d1b-9a55-0f3f0c1f7a52.
+[16:33:48.320] Standardpackageressource MsiInstallerStrings_de.wxl [WiX-Lokalisierungsdatei] wird verwendet (durch Hinzufügen von MsiInstallerStrings_de.wxl zu resource-dir ist eine Anpassung möglich).
+[16:33:48.320] Standardpackageressource MsiInstallerStrings_en.wxl [WiX-Lokalisierungsdatei] wird verwendet (durch Hinzufügen von MsiInstallerStrings_en.wxl zu resource-dir ist eine Anpassung möglich).
+[16:33:48.320] Standardpackageressource MsiInstallerStrings_ja.wxl [WiX-Lokalisierungsdatei] wird verwendet (durch Hinzufügen von MsiInstallerStrings_ja.wxl zu resource-dir ist eine Anpassung möglich).
+[16:33:48.322] Standardpackageressource MsiInstallerStrings_zh_CN.wxl [WiX-Lokalisierungsdatei] wird verwendet (durch Hinzufügen von MsiInstallerStrings_zh_CN.wxl zu resource-dir ist eine Anpassung möglich).
+[16:33:48.323] Benutzerdefinierte Packageressource [Haupt-WiX-Projektdatei] wird verwendet (aus main.wxs geladen).
+[16:33:48.324] Standardpackageressource overrides.wxi [Überschreibt WiX-Projektdatei] wird verwendet (durch Hinzufügen von overrides.wxi zu resource-dir ist eine Anpassung möglich).
+[16:33:48.326] MSI-Konfiguration wird vorbereitet: D:\a\piks\piks\pc\paket\build\msi\Piks-1.0.6.msi.
+[16:33:48.327] MSI wird generiert: D:\a\piks\piks\pc\paket\build\msi\Piks-1.0.6.msi.
+[16:33:48.339] Running candle.exe in D:\a\piks\piks\pc\paket\build\t\images\win-msi.image\Piks
+[16:33:48.525] Command [PID: 3204]:
+    candle.exe -nologo D:\a\piks\piks\pc\paket\build\t\config\main.wxs -ext WixUtilExtension -arch x64 -out D:\a\piks\piks\pc\paket\build\t\wixobj\main.wixobj -dJpAppDescription=Bilder ansehen, Filme schneiden -dJpAppVersion=1.0.6 -dJpProductCode=83af2e89-23a3-3ae2-a96f-612b9ddd3723 -dJpAppName=Piks -dJpAllowUpgrades=yes -dJpProductUpgradeCode=6f1c7c0e-52b5-4d1b-9a55-0f3f0c1f7a52 -dJpAllowDowngrades=yes -dJpIcon=D:\a\piks\piks\pc\paket\build\t\images\win-msi.image\Piks\Piks.exe -dJpAppVendor=gansklebrig -dJpAppSizeKb=253130 -dJpConfigDir=D:\a\piks\piks\pc\paket\build\t\config
+[16:33:48.525] Output:
+    main.wxs
+[16:33:48.528] Returned: 0
+
+[16:33:48.529] Running candle.exe in D:\a\piks\piks\pc\paket\build\t\images\win-msi.image\Piks
+[16:33:48.742] Command [PID: 4592]:
+    candle.exe -nologo D:\a\piks\piks\pc\paket\build\t\config\bundle.wxf -ext WixUtilExtension -arch x64 -out D:\a\piks\piks\pc\paket\build\t\wixobj\bundle.wixobj
+[16:33:48.742] Output:
+    bundle.wxf
+[16:33:48.742] Returned: 0
+
+[16:33:48.742] Running candle.exe in D:\a\piks\piks\pc\paket\build\t\images\win-msi.image\Piks
+[16:33:48.884] Command [PID: 4296]:
+    candle.exe -nologo D:\a\piks\piks\pc\paket\build\t\config\ui.wxf -ext WixUtilExtension -arch x64 -out D:\a\piks\piks\pc\paket\build\t\wixobj\ui.wixobj
+[16:33:48.884] Output:
+    ui.wxf
+[16:33:48.884] Returned: 0
+
+[16:33:48.886] Running light.exe in D:\a\piks\piks\pc\paket\build\t\images\win-msi.image\Piks
+[16:34:30.270] Command [PID: 4368]:
+    light.exe -nologo -spdb -ext WixUtilExtension -out D:\a\piks\piks\pc\paket\build\msi\Piks-1.0.6.msi -b D:\a\piks\piks\pc\paket\build\t\config -sice:ICE27 -sice:ICE91 -loc D:\a\piks\piks\pc\paket\build\t\config\MsiInstallerStrings_de.wxl -loc D:\a\piks\piks\pc\paket\build\t\config\MsiInstallerStrings_en.wxl -loc D:\a\piks\piks\pc\paket\build\t\config\MsiInstallerStrings_ja.wxl -loc D:\a\piks\piks\pc\paket\build\t\config\MsiInstallerStrings_zh_CN.wxl -cultures:de-de D:\a\piks\piks\pc\paket\build\t\wixobj\main.wixobj D:\a\piks\piks\pc\paket\build\t\wixobj\bundle.wixobj D:\a\piks\piks\pc\paket\build\t\wixobj\ui.wixobj
+[16:34:30.270] Output:
+    D:\a\piks\piks\pc\paket\build\t\config\main.wxs(44) : warning LGHT1076 : ICE40: REINSTALLMODE is defined in the Property table. This may cause difficulties.
+    D:\a\piks\piks\pc\paket\build\t\config\bundle.wxf(645) : warning LGHT1076 : ICE60: The file filecbfd2cdd25273ff28dc13e1f7239a744 is not a Font, and its version is not a companion file reference. It should have a language specified in the Language column.
+    D:\a\piks\piks\pc\paket\build\t\config\bundle.wxf(1527) : warning LGHT1076 : ICE60: The file file91d2912088173edf9f34e420c7b376f3 is not a Font, and its version is not a companion file reference. It should have a language specified in the Language column.
+    D:\a\piks\piks\pc\paket\build\t\config\main.wxs(54) : warning LGHT1076 : ICE61: This product should remove only older versions of itself. No Maximum version was detected for the current product. (JP_DOWNGRADABLE_FOUND)
+    D:\a\piks\piks\pc\paket\build\t\config\bundle.wxf(11) : warning LGHT1076 : ICE69: Mismatched component reference. Entry 'shortcuteca82c2fd020337ab604f76f5efe709e' of the Shortcut table belongs to component 'cshortcuteca82c2fd020337ab604f76f5efe709e'. However, the formatted string in column 'Target' references file 'file3ecf5d803f67305b9b2f4ea225727576' which belongs to component 'cfile3ecf5d803f67305b9b2f4ea225727576'. Components are in the same feature.
+    D:\a\piks\piks\pc\paket\build\t\config\bundle.wxf(21) : warning LGHT1076 : ICE69: Mismatched component reference. Entry 'shortcut491060fa2ffe3b6d8fa02eaeaf98196d' of the Shortcut table belongs to component 'cshortcut491060fa2ffe3b6d8fa02eaeaf98196d'. However, the formatted string in column 'Target' references file 'file3ecf5d803f67305b9b2f4ea225727576' which belongs to component 'cfile3ecf5d803f67305b9b2f4ea225727576'. Components are in the same feature.
+[16:34:30.270] Returned: 0
+
+[16:34:30.270] MSI-Installationsprogrammpackage-Package wurde erfolgreich erstellt
+[16:34:30.270] Arbeitsverzeichnis für Debug beibehalten: D:\a\piks\piks\pc\paket\build\t

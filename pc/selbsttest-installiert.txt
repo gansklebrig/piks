@@ -1,0 +1,541 @@
+Piks 1.0.66, Windows Server 2025, 4 Kerne, Java 21.0.13.1, ffmpeg C:\Users\runneradmin\AppData\Local\Piks-Programm\app\ffmpeg\ffmpeg.exe
+
+== Bestand und Fotos
+gut      Videolänge: 20000 ms, 1280×720
+gut      Drehvermerk und Aufnahmezeit: 800×1200, Sun Jul 04 12:30:00 UTC 2021
+gut      Vorschaubild aufrecht: d21e1f
+gut      Zuschnitt, Schwarzweiß, neue Datei: 400×600, Grau 146 statt 120
+gut      Original unverändert
+gut      Aufnahmezeit bleibt, Drehvermerk gerade
+gut      Drehen, spiegeln, gerade richten: 1200×800
+gut      Stift trifft in jeder Lage: 0 von 32 daneben
+gut      Entfernen: roter Fleck ist weg, der Rest unverändert: 0 rote Punkte
+gut      Verpixeltes zeigt nur noch Mittelwerte: 127 und 127
+gut      Schrift steht in der Mitte: 444, 304, 3745
+gut      Zauberstab erkennt schiefen Horizont: 5.0
+         (9.2 s)
+
+== Takt und Drop
+gut      Tempo: 120.0034348508145
+gut      Schlag bei 8,25 s: -0.9 ms daneben
+gut      Drop bei 16,25 s: 16.248882973421612
+         (0.2 s)
+
+== Tonleiste
+gut      Getrennter Ton liegt an seinem neuen Platz: 0.997
+gut      Der andere Ton bleibt, wo er war
+gut      Film bleibt gleich lang: 384000
+gut      Halbe Lautstärke, ein- und ausgeblendet: 0.500
+gut      Zwei übereinander sind doppelt so laut: 1.964
+gut      Was über das Filmende ragt, hört dort auf: 384000
+gut      Teilen
+gut      Tonleiste bleibt im Entwurf: 2
+gut      Naht nach dem Teilen ist nicht zu hören: 1.001
+gut      Einrasten am Anfang und am Ende
+gut      Weicht in die nächste Spur aus
+         (1.3 s)
+
+== Schnitte auf dem Schlag
+gut      Schnittzeiten liegen auf den Schlägen: höchstens 1.29 ms daneben
+gut      Drop-Stück beginnt auf dem Drop: 16.248883
+         takt.mp4: 10.00 s Film in 3.4 s, 179 KB
+gut      Anzahl Bilder: 300
+gut      Jedes Bild zeigt das richtige Stück in der richtigen Farbe: 0 von 300 falsch, erstes Bild [186, 28, 26]
+gut      Ton passt zum Bild: 1.3 ms
+         (3.6 s)
+
+== Autoschnitt
+gut      Stil 0, Version 1: 7 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 0, Version 2: 6 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 0, Version 3: 6 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 1, Version 1: 11 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 1, Version 2: 12 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 1, Version 3: 10 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 2, Version 1: 22 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 2, Version 2: 24 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Stil 2, Version 3: 21 Stücke, 20.0 s, Drop bei 16.249, Moment drin
+gut      Seltener und öfter schneiden: 34 Stücke, 46.0 s, 17 Stücke, 46.0 s, 9 Stücke, 46.0 s, 4 Stücke, 46.0 s, 3 Stücke, 46.0 s
+gut      Gewünschte Schnittzahl 14: 14
+gut      Gesperrtes Stück bleibt an seinem Platz: vorher 5999 ms, jetzt 5999 ms
+gut      Entwurf hin und zurück
+         (1.5 s)
+
+== Ton aus einem Video
+gut      Zu sehen, Stufe 0: 0 von 4 Stücken
+gut      Zu sehen, Stufe 1: 1 von 4 Stücken
+gut      Zu sehen, Stufe 2: 2 von 4 Stücken
+         eich.mp4: 8.00 s Film in 1.4 s, 150 KB
+         ab 249, Drop -1.0, Takt 120.01615869627399 0:tonquelle.mp4:249, 3999:weiss.mp4:0, 5999:tonquelle.mp4:6248, 6999:rot.mp4:0
+         tonvideo.mp4: 8.00 s Film in 1.3 s, 144 KB
+gut      Autoschnitt: Bild und Ton passen zusammen: 140 Bilder, im Mittel -15 ms, höchstens 53 ms
+gut      Autoschnitt: derselbe Ton ohne Lücke: Versatz 0.2 ms
+         ab 249, Drop -1.0, Takt 120.01615869627399 0:weiss.mp4:0, 1999:tonquelle.mp4:2249, 5999:tonquelle.mp4:6248, 6999:rot.mp4:0
+         tonvideo.mp4: 8.00 s Film in 1.2 s, 144 KB
+gut      Nach dem Umsortieren: Bild und Ton passen zusammen: 140 Bilder, im Mittel -14 ms, höchstens 70 ms
+gut      Nach dem Umsortieren: derselbe Ton ohne Lücke: Versatz 0.2 ms
+         ab 700, Drop -1.0, Takt 120.01615869627399 0:weiss.mp4:0, 4000:tonquelle.mp4:4700, 7999:tonquelle.mp4:8699, 8999:rot.mp4:0
+         tonvideo.mp4: 10.00 s Film in 1.3 s, 178 KB
+gut      Ohne Takt: Bild und Ton passen zusammen: 140 Bilder, im Mittel 1 ms, höchstens 54 ms
+gut      Ohne Takt: derselbe Ton ohne Lücke: Versatz 0.0 ms
+gut      Ganzes Album: alle 48 Aufnahmen sind drin: 48 in 48 Stücken, 46.0 s
+gut      Ohne andere Aufnahmen kommt ein klarer Hinweis
+         (6.9 s)
+
+== Hauptvideo
+gut      Bild steigt passend ein und endet mit dem Video: (4000, 16000), 20.0 s
+gut      Hauptton läuft durch, eigener Ton nur wo eingeschaltet: [(505.0, 0.300201416015625), (905.0, 0.300201416015625), (1500.0, 0.4998779296875)]
+gut      Herausgeschnitten ist still, danach passt der Ton weiter: [(0.0, 0.0), (625.0, 0.300323486328125), (905.0, 0.300201416015625)]
+gut      Alles still: keine Tonspur
+         (1.3 s)
+
+== Ränder als Collage
+gut      Nur freie Ränder, lückenlos, nie das Stück selbst
+gut      Lange Stücke wechseln am Rand: 3
+gut      Gleich gerechnet, neu gemischt anders
+         raender.mp4: 20.00 s Film in 3.2 s, 22 KB
+gut      Im Film laufen dort die anderen Aufnahmen: [[196, 196, 198] [26, 157, 31], [196, 196, 198] [26, 157, 31], [196, 196, 198] [26, 157, 31]]
+gut      Ohne Rand bleibt alles wie es war
+         raender2.mp4: 1.00 s Film in 0.7 s, 2 KB
+gut      Hochformat: Ränder oben und unten: [25, 155, 27]
+         rand0.mp4: 5.00 s Film in 1.4 s, 185 KB
+         rand0.mp4: 5.00 s Film in 1.3 s, 185 KB
+         rand1.mp4: 5.00 s Film in 1.7 s, 217 KB
+         rand1.mp4: 5.00 s Film in 1.6 s, 217 KB
+         rand2.mp4: 5.00 s Film in 1.6 s, 206 KB
+         rand2.mp4: 5.00 s Film in 1.8 s, 206 KB
+         rand3.mp4: 5.00 s Film in 1.8 s, 183 KB
+         rand3.mp4: 5.00 s Film in 1.5 s, 183 KB
+         rand4.mp4: 5.00 s Film in 1.6 s, 238 KB
+         rand4.mp4: 5.00 s Film in 1.6 s, 238 KB
+         rand5.mp4: 5.00 s Film in 1.8 s, 256 KB
+         rand5.mp4: 5.00 s Film in 1.8 s, 256 KB
+         rand6.mp4: 5.00 s Film in 1.7 s, 239 KB
+         rand6.mp4: 5.00 s Film in 1.7 s, 239 KB
+         rand7.mp4: 5.00 s Film in 2.1 s, 364 KB
+         rand7.mp4: 5.00 s Film in 2.1 s, 364 KB
+         rand8.mp4: 5.00 s Film in 1.7 s, 242 KB
+         rand8.mp4: 5.00 s Film in 1.7 s, 242 KB
+         rand9.mp4: 5.00 s Film in 1.7 s, 122 KB
+         rand9.mp4: 5.00 s Film in 1.7 s, 122 KB
+gut      Bewegung in den Rändern, Mitte bleibt: Bunt gemischt 49.8/0.0, Puls 7.1/0.0, Hereingleiten 11.1/0.0, Spiegel 78.3/0.0, Welle 7.3/0.0, Lichtlauf 26.2/0.0, Funken 30.1/0.0, Pegel 73.9/0.0, Sprung 22.1/0.0
+         rand2.mp4: 5.00 s Film in 1.6 s, 193 KB
+         rand2.mp4: 5.00 s Film in 1.6 s, 192 KB
+         rand2.mp4: 5.00 s Film in 1.6 s, 206 KB
+gut      Stärke wirkt: schwach, normal, stark: 2.5, 7.1, 12.3
+         rand8.mp4: 5.00 s Film in 1.5 s, 216 KB
+gut      Häufigkeit wirkt: jedes zweite Stück: 74.16, 0.08; von 100 Stücken [10, 25, 50, 80, 100]
+gut      Nur die eingeschalteten kommen vor
+gut      Bunt gemischt: alle kommen vor, nie zweimal dieselbe
+gut      Nur eine Aufnahme: füllt sich selbst
+         (49.9 s)
+
+== Lange Filme und Musiklänge
+gut      Zufällig nimmt nur erlaubte Längen: 3000 von 3000, Länge gehalten 53 von 53
+gut      Verteilen geht immer auf: 4000 von 4000
+gut      Zufällig: gemischt, jedes Mal anders, gleich lang: [[1, 2, 4, 1, 1, 4, 2, 1, 2], [3, 1, 1, 3, 5, 1, 2, 1, 1], [2, 1, 1, 3, 1, 2, 4, 3, 1]]
+gut      Zufällig: Drop und Gesperrtes bleiben: [1, 2, 4, 1, 2, 3, 1, 1, 3]
+gut      Auf Musiklänge, von selbst: 9 Stücke, 48.00 von 48.00 s, Tempo 1.0 bis 1.0
+gut      Auf Musiklänge, nur Tempo: 18 Stücke, 47.96 von 48.00 s, Tempo 0.37495312 bis 0.3750938
+gut      Auf Musiklänge, wiederholen: 48 Stücke, 48.00 von 48.00 s, Tempo 1.0 bis 1.0
+gut      Auf Musiklänge, von selbst, im Takt: 9 Stücke, 47.50 von 48.00 s, Tempo 0.9000258 bis 1.0
+gut      Auf Musiklänge, nur Tempo, im Takt: 18 Stücke, 47.50 von 48.00 s, Tempo 0.33300954 bis 0.39961144
+gut      Auf Musiklänge, wiederholen, im Takt: 48 Stücke, 47.50 von 48.00 s, Tempo 1.0 bis 1.0
+gut      Der Drop bleibt auf dem Drop: Stück 4
+gut      Zu langer Film wird kürzer: 48000
+gut      Film endet mit der gekürzten Musik, ohne Takt: 4000 statt 4000 ms
+gut      Film endet mit der gekürzten Musik, im Takt: 3999 statt 3999 ms
+gut      Würfeln behält die gekürzte Länge, ohne Takt: 4000 statt 4000 ms
+gut      Würfeln behält die gekürzte Länge, im Takt: 3999 statt 3999 ms
+gut      Auf ein Lied in der Tonleiste: 10000
+gut      Gesperrtes behält seine Länge: 1000
+         gestreckt.mp4: 47.50 s Film in 4.6 s, 843 KB
+gut      Gestreckter Film ist wirklich so lang: 47500
+gut      Autoschnitt über das ganze Set: 24.0 Minuten, 838 Stücke in 6.8 s
+gut      Alle Stücke bleiben im Entwurf
+         Ansicht: 1044 kB in 0.10 s
+gut      Ton in voller Länge: 276 MB in 37.8 s
+         (56.8 s)
+
+== Mixer
+gut      Stück auf 50 %: 0.500
+gut      Stück auf 150 %: 1.500
+gut      Tonwechsel genau am Schnitt
+gut      Originalton im ganzen Film auf 25 %: 0.250
+gut      Alles stumm ergibt keine Tonspur
+gut      Laut gegen laut wird weich begrenzt: 1.000
+gut      Musik macht Platz, wenn jemand spricht: leiser auf 26 %, danach wieder 99 %
+         (1.4 s)
+
+== Übergänge und Tempo
+         uebergaenge.mp4: 12.00 s Film in 2.2 s, 21 KB
+gut      Weich: beide Bilder gemischt: [119, 81, 28]
+gut      Über Schwarz: am Schnitt dunkel: [0, 0, 0]
+gut      Blitz: am Schnitt fast weiß: [233, 243, 222]
+gut      Wischen: kein Schwarz am Rand: [187, 28, 28]
+gut      Hart: sofort das neue Bild: [187, 28, 28] [26, 157, 31]
+         tempo.mp4: 6.00 s Film in 0.7 s, 13 KB
+         tempo.mp4: 12.00 s Film in 0.9 s, 25 KB
+         tempo.mp4: 3.00 s Film in 0.6 s, 7 KB
+gut      Normal: 6 s, Stelle stimmt: 180 Bilder, Mitte 4.97 s
+gut      Halbes Tempo: 12 s: 360, 4.97
+gut      Doppeltes Tempo: 3 s: 90, 4.97
+         tempo.mp4: 4.92 s Film in 0.6 s, 11 KB
+gut      Rampe: schnell, langsam, schnell: 148 Bilder
+         (5.4 s)
+
+== Rückwärts und Bumerang
+gut      Rückwärts: läuft von 8 nach 2: 180 Bilder, 7.97 bis 2.02
+gut      Bumerang: hin und zurück: 120 Bilder
+         bumerang.mp4: 4.00 s Film in 0.6 s, 9 KB
+gut      Bumerang im Film: 120
+gut      Fehlender Zwischenfilm entsteht neu
+         (4.0 s)
+
+== Formate, Text, Fahrt, Farben
+         format0.mp4: 0.50 s Film in 0.4 s, 6 KB
+gut      Format 0: 1280×720
+         format1.mp4: 0.50 s Film in 0.7 s, 6 KB
+gut      Format 1: 720×1280
+         format2.mp4: 0.50 s Film in 0.6 s, 5 KB
+gut      Format 2: 720×720
+         format3.mp4: 0.50 s Film in 0.6 s, 4 KB
+gut      Format 3: 720×900
+         format4.mp4: 0.50 s Film in 0.6 s, 5 KB
+gut      Format 4: 960×720
+         format5.mp4: 0.50 s Film in 0.7 s, 10 KB
+gut      Format 5: 1720×720
+         uwqhd.mp4: 0.50 s Film in 1.8 s, 31 KB
+gut      UWQHD: 3440×1440
+gut      21:9 in Full HD und 4K: (2560, 1080)
+         ausschnitt.mp4: 8.00 s Film in 2.8 s, 37 KB
+gut      Ausschnitt rechts und links: [27, 156, 29] [187, 28, 28]
+gut      Kamerafahrt nach rechts: [118, 82, 28] dann [95, 100, 27]
+gut      Text ist zu sehen: [127, 113, 70]
+         rand.mp4: 1.00 s Film in 0.5 s, 3 KB
+         schwarz.mp4: 1.00 s Film in 0.4 s, 3 KB
+gut      Rand weich oder schwarz: [66, 9, 9] [0, 0, 0]
+gut      Gedrehtes Handyvideo: 720×1280
+         angleich.mp4: 2.00 s Film in 0.8 s, 3 KB
+gut      Farben angleichen: Unterschied wird kleiner: [80, 80, 86] [89, 86, 79], vorher 1,8-mal so hell
+         h265.mp4: 1.50 s Film in 1.5 s, 29 KB
+gut      H.265
+         hdraus.mp4: 0.80 s Film in 0.6 s, 2 KB
+gut      HDR-Video wird umgerechnet: [140, 140, 140]
+         (15.2 s)
+
+== Guter Ton
+gut      Stelle gefunden: -0.00 ms daneben, Güte 1.29
+gut      Bild unverändert
+gut      Guter Ton sitzt und ist sauber: 0.00 ms, Übereinstimmung 1.000
+         (2.1 s)
+
+== Lichtspur
+gut      Spur geschlossen, Hintergrund bleibt: auf der Bahn mindestens 255, daneben höchstens 24
+gut      Als Video: Schweif verblasst: nach 0,3 s 187, nach 3,7 s 23
+gut      Als Video: Spur bleibt stehen: 253
+         (1.0 s)
+
+== Ein Video bearbeiten
+gut      Kürzen, Tempo, Drehen, Zuschnitt, Filter: 1500 ms, (360, 320), 90 Bilder, [55, 55, 55]
+gut      Ton im Tempo, Tonhöhe bleibt: 0.1242
+gut      Standbild an der Stelle
+gut      Musik setzt an der Stelle ein, Bildspur unverändert: [0.0000, 0.0707, 0.0621, 0.0621]
+gut      Beruhigen: Wackeln 0.08540 → 0.00723
+gut      Einzelbild
+         (5.5 s)
+
+== Feuer-Look, Schnipsel, Fotocollage
+gut      Feuer-Look: Grund wird schwarz, Flamme strahlt aus: Grund 30 → 1, neben der Flamme 93 → 36
+gut      Lichtspur bleibt stehen und beginnt mit jedem Stück neu: 6 / 109, im nächsten Stück 6
+gut      Zugleich gerechnet kommt dasselbe heraus: 120 / 120
+gut      Schnipsel lückenlos: [0-800, 1433-2233, 2816-3616]
+gut      Fotocollage: Felder und Goldrand: bf201f 1ebe1e c9a24a
+         (4.6 s)
+
+== Collage
+gut      Länge der Collage: 150
+gut      Vier Felder, jedes mit seiner Aufnahme: 0 Bilder falsch
+gut      Nur das laute Feld ist zu hören: 0.497 gegen 0.0000
+gut      Kleines Fenster kommt und geht: [185, 27, 25] [25, 155, 27] [185, 27, 25]
+gut      Kreis schneidet die Ecken weg: [185, 27, 25]
+gut      Feld 1: Musik beginnt gleich: 0 ms
+gut      Feld 2: Musik beginnt gleich: 0 ms
+gut      Schnitte in allen Feldern auf dem Schlag: höchstens 1.40 ms daneben
+gut      Fertige Datei zeigt die richtigen Stücke: 0 von 940 Bildern falsch
+gut      Entwurf bleibt gleich
+         (12.5 s)
+
+== VR-Raum
+gut      Leinwände überdecken sich nie: 0 
+         2 s in 3840 x 1920: 10.0 s
+gut      2:1, H.265, 60 Bilder, als 360° gekennzeichnet: codec_name=hevc width=3840 height=1920 nb_read_frames=N/A nb_read_packets=60 projection=equirectangular codec_name=aac nb_read_frames=N/A nb_read_packets=95
+gut      Jede Leinwand hängt da, wo man hinschaut
+gut      Vorn: gerade, richtig herum, Bild für Bild gleich: Ähnlichkeit 0.992 bis 0.995
+gut      Ton der gewählten Leinwand
+gut      180°: quadratisch, jede Leinwand am Platz
+gut      Echte Tiefe, 360° übereinander: jede Leinwand im richtigen Abstand: 0.79/-0.79 statt ±0.79, 0.68/-0.73 statt ±0.66, 0.73/-0.68 statt ±0.66
+gut      Echte Tiefe, 180° nebeneinander: jede Leinwand im richtigen Abstand: 0.79/-0.79 statt ±0.79, 0.65/-0.71 statt ±0.68, 0.71/-0.65 statt ±0.68
+gut      Zwölf Leinwände schneiden auf dem Schlag, beim Drop alle: höchstens 1.40 ms, 12 beim Drop
+gut      VR-Entwurf bleibt gleich
+gut      Film vorn zeigt die richtigen Stücke: 0 von 210, 480 Bilder
+         (57.4 s)
+
+== Filmlänge halten
+gut      Filmlänge bleibt bei Zufällig und gleich lang: 399 Fälle, höchstens 0 ms anders
+gut      Zufällig mit abgeschalteter Länge in einem Film von Hand: 0
+gut      Gesperrtes bleibt dabei, der Drop an seinem Platz: 0, 0
+         (0.1 s)
+
+== Personen und Dinge
+gut      Gesichter finden rechnet richtig
+gut      Gesichter vergleichen rechnet richtig
+gut      Dinge: Anteile ergeben zusammen eins: 1001
+         848 ms je Bild auf einem Kern
+gut      Alle Bilder im Hintergrund angesehen: 24.200000000000003 s
+gut      Nach einem Neustart noch da
+gut      Kommt ein Bild weg, ist auch das Erkannte weg
+gut      Alles vergessen
+         (29.6 s)
+
+== Tresor
+gut      Originale sind weg, zwei Dateien im Tresor
+gut      Nichts Lesbares auf der Platte
+gut      Tresor zu, Briefkasten da
+gut      Ohne Passwort hineingelegt, Originale weg: {offen=false, da=true, fremd=false, anzahl=3, brief=true, wartet=3}
+gut      Wartendes verrät nichts
+gut      Abgebrochen: nichts verloren: {offen=true, da=true, fremd=false, anzahl=3, brief=true, wartet=1}
+gut      Beim Öffnen einsortiert: piks-ordnung 1
+o	Gelb
+o	Rot
+o	Rot/Tief
+f	67ceac53-f3c1-4187-acbc-76342bbd2b2a	Rot
+f	e9a0e502-29c1-4922-8d91-64d129e70f82	Rot/Tief
+f	ea555890-1e8e-4bee-9a2a-06f44ac1d17f	Gelb
+
+gut      Byte für Byte gleich
+gut      Zweimal einsortiert, trotzdem nur einmal da
+gut      Beschädigtes hält den Rest nicht auf: 1
+gut      Ausgetauschtes Schloss wird berichtigt
+gut      Älteres Schloss gilt weiter
+gut      Auch dort fällt ein Tausch auf
+gut      Falsches Passwort
+gut      Ordner: Eltern entstehen mit
+gut      Ordner auflösen rückt alles hoch: piks-ordnung 1
+o	Reise
+o	Strand
+f	a	Strand
+f	c	Reise
+
+gut      Umbenennen, Name gesäubert: Meer 2026
+gut      Zwei Ordner mit gleichem Namen kommen zusammen
+gut      Heimweg
+gut      Ganzer Ordner im Tresor: piks-ordnung 1
+o	Ausflug
+o	Ausflug/Abend
+f	043773ca-0189-4225-ada1-eb427024188c	Ausflug
+f	ca4378fa-3f9d-40c8-82bc-ab71bdf171a8	Ausflug/Abend
+f	e34c011e-2dfb-4742-874d-3320473e8320	Ausflug
+
+gut      Ordnernamen stehen nirgends offen
+gut      Alter Platz gefunden: D:\a\piks\piks\selbst\medien\Ausflug
+gut      Ganzer Ordner wieder am alten Platz, Byte für Byte gleich
+gut      Titelbild eines Ordners: piks-ordnung 1
+o	Z
+o	Z/Y
+f	b	Z/Y
+t	Z	b
+t	Z/Y	a
+
+gut      Eigener Ordner ohne alten Platz
+gut      Ordner umbenannt
+gut      Warteschlange: Plätze: {nr=1, platz=0} {nr=2, platz=1} {nr=3, platz=2}
+gut      Der Reihe nach, Herausgenommenes fehlt, ein Fehler hält nichts auf: [eins, zwei, vier] [{nr=1, ergebnis=gut, neu=[x], fehler=}, {nr=2, ergebnis=, neu=[], fehler=ging nicht}, {nr=4, ergebnis=Abgebrochen, neu=[], fehler=}]
+gut      Drei Lieder verbunden: Schläge sitzen über alle: 131.8 s, 256 Schläge, auf dem Schlag 4.20, dazwischen 0.00, Abstände 0.500 bis 0.556
+gut      Dieselbe Reihe wird nicht neu gerechnet
+gut      Ordner in OneDrive wird erkannt
+gut      Herausgeholt, Byte für Byte gleich
+gut      Sicherung im OneDrive-Ordner gefunden: [D:\a\piks\piks\selbst\OneDrive\Apps\Piks App\Piks\Tresor\abcd1234]
+gut      Sicherung geöffnet, nur lesbar
+gut      Passwort geändert
+gut      Nach dem Schließen gesperrt
+         (6.7 s)
+
+== Film aus dem Tresor
+gut      Plan erkennt den Tresor
+gut      Nie offen schreiben
+gut      Film aus dem Tresor, 1 zugleich: Bild und Ton wie sonst: 439 / 439, anders 0
+gut      Nichts offen auf der Platte: []
+gut      Liegt im Tresor beim Material und spielt: Mein Film.mp4
+gut      Film aus dem Tresor, 3 zugleich: Bild und Ton wie sonst: 439 / 439, anders 0
+gut      Nichts offen auf der Platte: []
+gut      Liegt im Tresor beim Material und spielt: Mein Film.mp4
+gut      Bumerang aus dem Tresor
+gut      Collage erkennt den Tresor
+gut      Collage aus dem Tresor wie sonst: 231 / 231
+gut      Umgedrehtes entsteht neu
+gut      Guter Ton im Tresor: rot_Ton.mp4
+gut      Hörprobe aus dem Tresor
+gut      Lichtspur aus dem Tresor
+gut      Lichtspur als Video aus dem Tresor
+gut      Video aus dem Tresor bearbeiten: rot_Piks.mp4
+gut      Foto aus dem Tresor bearbeiten: bild_Piks.jpg 600×900
+gut      Momente bleiben im Tresor
+gut      Werkzeuge: nichts offen auf der Platte: []
+gut      Vorschaubilder aus dem Tresor
+gut      Autoschnitt mit Aufnahmen aus dem Tresor: 6
+gut      Leichte Fassung verschlüsselt
+gut      Tresor zu: nichts mehr da: [aufnahme1955787186151754315.pcm, ffm13407357467185489745.txt, ffm16034933839622734748.txt, ffm17340350414143331250.txt]
+         (31.5 s)
+
+== Papierkorb
+gut      Datei ist weg vom Platz
+gut      und liegt im Windows-Papierkorb: 97 Einträge
+         (0.0 s)
+
+== Doppelte
+gut      Warteschlange: einzeln herausnehmen, abbrechen, alles abbrechen: 4 3 true true 2 2 [Abgebrochen, Abgebrochen]
+gut      Dasselbe Foto in schlechterer Qualität, das beste vorn: 0 [[gut.jpg, matsch.jpg, mini.jpg]]
+gut      Das bemalte Foto ist nur ähnlich: [[bemalt.jpg, gut.jpg, zweite.jpg]]
+gut      Überall nur eins lässt nur das beste stehen: [9f1937c26e3473fcd1, e65cb450ea45a21d40, c19262b731e06976a9] 
+gut      48 Kopien in anderer Qualität, alle zugeordnet, nichts Falsches: 48 von 48, falsch 0, fehlt []
+gut      Bearbeitet, gedreht, gespiegelt, beschnitten: ähnlich: 48 von 48; fehlt {}, fremd 0
+gut      Dasselbe Video: kleiner, 24 Bilder, umgepackt: [[tanz.mp4, anderer name.mov, export neu.mp4, VID-WA0012.mp4]]
+gut      Anderer Film vom selben Stativ gilt nicht als doppelt: [[tanz.mp4, filter.mp4]]
+gut      Verfärbtes Video ist ähnlich oder dasselbe: [[tanz.mp4, anderer name.mov, export neu.mp4, VID-WA0012.mp4], [tanz.mp4, filter.mp4]]
+gut      Reihe fast gleicher Fotos, das schärfste vorn: [[r1.jpg, r2.jpg, r0.jpg]]
+gut      Unscharfes erkannt: [r0.jpg]
+gut      Genug Video: Fotos höchstens zweimal, Version 1: 52 Stücke, [2, 2, 2, 0, 0, 0]
+gut      Genug Video: Fotos höchstens zweimal, Version 2: 54 Stücke, [2, 2, 2, 0, 0, 0]
+gut      Genug Video: Fotos höchstens zweimal, Version 3: 53 Stücke, [2, 2, 2, 0, 0, 0]
+gut      Kaum Video: Fotos gleichmäßig verteilt: 52 Stücke, [7, 7, 7, 7, 7, 7]
+gut      Gruppen: ein Bild dreimal, ein Video zweimal: [[bild 1.jpg, WhatsApp.jpg, bild 1 (1).jpg], [rot.mp4, rot kopie.mp4]]
+gut      Ein fast gleiches Video ist nicht doppelt
+gut      Autoschnitt nimmt jede Aufnahme einmal
+gut      Markierte Momente bleiben
+gut      Was im Album liegt, bleibt
+gut      Alle auf einmal löschen geht nicht
+gut      Beide löschen nur mit ausdrücklichem Ja: [] [8fed51bf7435da7645, 499346cb5b722059e6]
+gut      Verändertes bleibt, die Kopie liegt im Papierkorb, das Album zieht um: [1183cf0299e2a8feff] Manche Dateien haben sich geändert und bleiben darum stehen.
+         (21.0 s)
+
+== Abschnitte zugleich
+gut      Aufteilung für 2: lückenlos: 5
+gut      Aufteilung für 3: lückenlos: 5
+gut      Aufteilung für 4: lückenlos: 5
+gut      Aufteilung für 5: lückenlos: 5
+gut      Aufteilung für 6: lückenlos: 5
+         ganz.mp4: 18.84 s Film in 5.7 s, 500 KB
+         teile.mp4: 18.84 s Film in 4.1 s, 503 KB
+         karte.mp4: 18.84 s Film in 4.1 s, 503 KB
+         karteweg.mp4: 18.84 s Film in 4.1 s, 503 KB
+         teile265.mp4: 18.84 s Film in 5.5 s, 506 KB
+gut      Drei Abschnitte zugleich: 565 von 565 Bildern, 0 anders, größter Zeitfehler 0.326 ms
+gut      Mit Grafikkarte (nachgestellt): 565 von 565 Bildern, 0 anders, größter Zeitfehler 0.326 ms
+gut      Grafikkarte fehlt: Prozessor springt ein: 565 von 565 Bildern, 0 anders, größter Zeitfehler 0.326 ms
+gut      Abschnitte in H.265: 565 von 565 Bildern, 0 anders, größter Zeitfehler 0.326 ms
+         liest.mp4: 18.84 s Film in 4.2 s, 503 KB
+         liestnicht.mp4: 18.84 s Film in 4.2 s, 503 KB
+         faelltaus.mp4: 18.84 s Film in 4.3 s, 503 KB
+gut      Karte liest (nachgestellt): 0 Bilder anders
+gut      Karte kann nicht lesen: 0 Bilder anders
+gut      Karte fällt beim Lesen aus: Prozessor springt ein: 0 Bilder anders
+gut      Keine Reste neben dem Film
+         (38.2 s)
+
+== Dienst
+gut      Ohne Geheimwort gesperrt
+gut      Fremder Host gesperrt: HTTP/1.1 403 Forbidden
+gut      Teil eines Videos: 206
+gut      Freie Pfade gehen nicht
+gut      Bestand: 27437 Byte
+gut      Fotovorschau
+gut      Musikstück als WAV: 384044
+gut      Oberfläche: 2613
+         (0.1 s)
+
+== Handy
+gut      Favoriten: Neues auf beiden Seiten, Weggenommenes bleibt weg: [a, c, d]
+gut      Beim ersten Mal kommt alles zusammen
+gut      Aufgelöstes Album bleibt drüben stehen und kommt nicht wieder: {}
+gut      Momente: Änderung gewinnt, Gelöschtes bleibt weg: {a=[100,2,1,0], b=[5,0,0,1]}
+gut      Namen wandern nur zu denselben Gesichtern: {2=Ben} {11=Anna} 1
+gut      Umbenennen wirkt drüben: {1=Anna Lena}
+gut      Zwei Personen: keine neue Frage
+gut      Dateinamen können nirgends hin: _.._a_b_c.jpg
+gut      Nur das eigene Netz
+gut      Falscher Code
+gut      Wer den Code nicht beweist, wird abgelehnt
+gut      Beweis gilt nur für ein Zertifikat
+gut      Gekoppelt: Verbunden mit Testhandy
+gut      Fremdes Zertifikat wird abgelehnt
+gut      Ohne Schein kommt niemand an Daten
+gut      Erster Abgleich
+gut      Favoriten auf beiden Seiten: [77aafef01619f747ee, 7d62e04425b2d3a758, de04aa3af829c7c266] [handy-a.jpg|2400, handy-b.jpg|2398]
+gut      Alben auf beiden Seiten: {Urlaub=[handy-a.jpg|2400], Feuer=[handy-b.jpg|2398]}
+gut      Momente auf beiden Seiten: {handy-b.jpg|2398=[700,2,0,1], handy-a.jpg|2400=[1200,0,1,0]}
+gut      Profile auf beiden Seiten, das jüngere gewinnt: [Vom PC, Vom Handy]
+gut      Ändern und Löschen wandern mit, Fremdes bleibt: {id=hh, zeit=1798886949544, name=Vom Handy, film={format=0, feuer=0.7}}
+gut      Wegnehmen wandert mit: {Urlaub=[], Feuer=[handy-b.jpg|2398]}
+gut      Was nur am PC liegt, bleibt unberührt
+gut      Aufgelöstes Album bleibt am Handy und kommt nicht zurück
+gut      Vom Handy geholt: Eine Datei vom Handy ist da. Eine war schon hier.
+gut      Byte für Byte gleich, Zeit erhalten
+gut      Nach dem Abbruch weitergeholt statt neu: [0, 2031616]
+gut      Schon Vorhandenes wird nicht doppelt geholt: [vom handy ä.mp4]
+gut      Aufs Handy gebracht: 2 Dateien sind auf dem Handy.
+gut      Auch hier Byte für Byte gleich und weitergeführt: [0, 2506735]
+gut      Zum Schluss sind beide wieder verbunden
+gut      Handy weg: merkt der PC
+gut      Handy wieder da: von selbst verbunden
+gut      Am Handy getrennt: der PC sagt es
+gut      Am PC getrennt: das Handy vergisst ihn
+         (21.8 s)
+
+== Musikordner und Titelbilder
+gut      Ohne Einstellung ist alles da
+gut      Reine Musikquelle: Lied ja, Hülle nein, ähnlich heißender Ordner bleibt
+gut      Titelbild aus Bild, Lied und Video: [bf211e, be201d, 9e1e1d]
+gut      Titelbild: fremde Kennung geht nicht
+gut      Datei liegt in der Zwischenablage: en\Meine Musik\Platte\eins.mp3
+         (1.8 s)
+
+== Bandcamp
+gut      Vor der Anmeldung gibt es nichts
+gut      Anmelden im Browserfenster
+gut      Sammlung über mehrere Seiten: 2 Käufe, 2 Anfragen
+gut      Lieder eines Albums mit eigenem Link: [Feuer: "Kreis", Ohne Ton]
+gut      Holen, auch wenn die erste Adresse abgelaufen ist: Glutnest - Feuer Kreis.mp3, 4000 ms
+gut      Zweimal holen gibt dieselbe Datei
+gut      Ohne Hörprobe verständliche Meldung
+gut      Keine Anmeldung und keine Tonadresse auf der Platte
+gut      Abmelden räumt den Browser weg
+         (3.5 s)
+
+== Update
+gut      Neue Fassung gefunden: 999.1.2
+gut      Erster Download bricht ab
+gut      Weitergeladen statt neu: [0, 1000000]
+gut      Geprüft und bereit
+gut      Alte Installationsdatei gelöscht, neue bleibt
+gut      Veränderte Datei wird nicht installiert
+gut      Versionen vergleichen
+         (0.0 s)
+
+== Effekte auf der Karte
+         effekt-prozessor.mp4: 8.00 s Film in 8.4 s, 3081 KB
+         Hier nicht prüfbar: Diese Grafikkarte kann die Effekte nicht rechnen. 
+gut      Ohne OpenGL malt der Prozessor
+         (9.7 s)
+
+== Tempo beim Rechnen
+         Full HD, harte Schnitte: 27 Bilder je Sekunde
+         Full HD, Zoom-Stöße und Wischen: 12 Bilder je Sekunde
+         Genaue Vorschau: 63 Bilder je Sekunde
+         4K: 8 Bilder je Sekunde
+         (66.5 s)
+
+== Windows
+gut      Ordnerdialog lässt sich anlegen
+         (0.6 s)
+
+ALLES GUT

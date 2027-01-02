@@ -1,0 +1,7 @@
+{
+ "version": "1.0.66",
+ "notes": "„Zufällig“ macht Filme nicht mehr kürzer\n\n- In einem Film, den du ganz von Hand geschnitten hast, konnte „Zufällig“ seit der letzten Version den Film kürzer machen, wenn einzelne Takt-Längen abgeschaltet waren. Das ist behoben.",
+ "size": 129904733,
+ "sha256": "379e20e954f03f4258206745e06335fe0d3c49a1d1b1a30b53df261d651a17a4",
+ "msi": "https://github.com/gansklebrig/piks/releases/download/pc-v1.0.66/Piks-1.0.66.msi"
+}

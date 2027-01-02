@@ -1,0 +1,7 @@
+2027-01-02T10:42:33 Update: Download unterbrochen
+2027-01-02T10:42:36 Update: Prüfsumme stimmt nicht, die geladene Datei ist gelöscht
+2027-01-02T10:42:37 Update: Umleitung zu einer fremden Adresse abgelehnt: http://localhost
+2027-01-02T10:42:37 Update: Download unterbrochen
+2027-01-02T10:42:52 Update auf 1.0.66 ist eingespielt
+2027-01-02T10:51:39 Update auf 1.0.66 wurde unterbrochen (Versuch 1, Windows meldet 1). Bereit zum Weitermachen: true
+2027-01-02T10:52:02 Update auf 1.0.66 ist eingespielt

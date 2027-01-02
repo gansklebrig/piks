@@ -1,0 +1,24 @@
+Piks 1.0.66, Windows Server 2025, 4 Kerne, Java 21.0.13.1, ffmpeg D:\a\piks\piks\pc\paket\build\app\ffmpeg\ffmpeg.exe
+
+== Bestand und Fotos
+gut      Videolänge: 20000 ms, 1280×720
+gut      Drehvermerk und Aufnahmezeit: 800×1200, Sun Jul 04 12:30:00 UTC 2021
+gut      Vorschaubild aufrecht: d21e1f
+gut      Zuschnitt, Schwarzweiß, neue Datei: 400×600, Grau 146 statt 120
+gut      Original unverändert
+gut      Aufnahmezeit bleibt, Drehvermerk gerade
+gut      Drehen, spiegeln, gerade richten: 1200×800
+gut      Stift trifft in jeder Lage: 0 von 32 daneben
+gut      Entfernen: roter Fleck ist weg, der Rest unverändert: 0 rote Punkte
+gut      Verpixeltes zeigt nur noch Mittelwerte: 127 und 127
+gut      Schrift steht in der Mitte: 444, 304, 3745
+gut      Zauberstab erkennt schiefen Horizont: 5.0
+         (9.4 s)
+
+== Effekte auf der Karte
+         effekt-prozessor.mp4: 8.00 s Film in 11.6 s, 3081 KB
+         effekt-karte.mp4: 8.00 s Film in 9.2 s, 3075 KB
+gut      Karte malt denselben Film: llvmpipe (LLVM 21.1.7, 256 bits), 240 Bilder, 0 anders
+         (23.5 s)
+
+ALLES GUT
