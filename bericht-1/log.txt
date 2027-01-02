@@ -1,0 +1,22 @@
+--------- beginning of main
+I/piks    ( 8131): Bildschirm bleibt an: true
+I/piks    ( 8131): Bildschirm bleibt an: false
+I/piks    ( 8131): Bildschirm bleibt an: true
+I/piks    ( 8131): Bildschirm bleibt an: false
+I/piks    ( 8131): Meldung: 3 im Tresor
+I/piks    ( 8717): Meldung: Liegt jetzt in „Eigenes“.
+I/piks    ( 8717): Meldung: Der Tresor wird verschlüsselt hochgeladen, auch wenn du Piks verlässt.
+I/piks    ( 8717): Meldung: Der Tresor ist verschlüsselt in OneDrive gesichert
+I/piks    ( 9728): Meldung: Piks sieht in OneDrive nach …
+I/piks    ( 9728): Meldung: Nachgesehen
+I/piks    ( 9728): Meldung: 3 Dateien sind zurück im Tresor
+I/piks    ( 9728): Bildschirm bleibt an: true
+I/piks    ( 9728): Bildschirm bleibt an: false
+I/piks    ( 9728): Meldung: Zurück in der Galerie, ohne Online-Freigabe
+I/piks    (10738): Bildschirm bleibt an: true
+I/piks    (10738): Bildschirm bleibt an: false
+I/piks    (11068): Bildschirm bleibt an: true
+I/piks    (11068): Bildschirm bleibt an: false
+I/piks    (11068): Meldung: 4 im Tresor
+I/piks    (11534): Bildschirm bleibt an: true
+I/piks    (11534): Bildschirm bleibt an: false
