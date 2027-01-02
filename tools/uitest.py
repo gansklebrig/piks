@@ -1657,7 +1657,12 @@ def main():
             zum(); tipp("mindestens 6 Zeichen"); adb("input text Feuer1234"); time.sleep(.6); tipp("Noch einmal"); adb("input text Feuer1234"); time.sleep(.6); tipp("Tresor anlegen", True); time.sleep(6); los()
             tipp("Alben", True); time.sleep(2); runter("Ordner Ahorn"); halte("Ordner Ahorn"); foto("mo_halten"); runter("Mehrere auswählen"); tipp("Mehrere auswählen"); time.sleep(1.5); foto("mo_wahl"); braucht("Weiter mit 1"); tipp("Ordner oder Album finden"); time.sleep(.6); adb("input text birk"); time.sleep(1); adb("input keyevent 111"); time.sleep(.6); tipp("Birke", True); foto("mo_suche"); tipp("Weiter mit 2"); time.sleep(1); foto("mo_was"); tipp("Alle in den Tresor legen"); time.sleep(1.5); tipp("Verstanden", True, 2, muss=False); time.sleep(4)
             if da("Tresor öffnen", 1): raise RuntimeError("Fragt beim Hineinlegen nach dem Passwort")
-            foto("mo_frage"); erlauben(); time.sleep(3); foto("mo_danach"); rest = adb(f"find {P}/Ahorn {P}/Birke -type f").strip()
+            foto("mo_frage")
+            for _ in range(8):   # auf einem trägen Gerät kommt die Rückfrage von Android erst nach einer Weile
+                ja = erlauben(); time.sleep(3); rest = adb(f"find {P}/Ahorn {P}/Birke -type f").strip()
+                if not rest: break
+                time.sleep(4)
+            foto("mo_danach")
             if rest: raise RuntimeError("Originale liegen noch da: " + rest)
             offen = als_root(lambda: (geraet(f"ls {D}"), geraet(f"grep -rlaE 'Ahorn|Birke|JFIF' {D}")))
             if offen[0].count(".briefschl") != 4 or offen[1]: raise RuntimeError(f"Wartendes stimmt nicht: {offen}")
