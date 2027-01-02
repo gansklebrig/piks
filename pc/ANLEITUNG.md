@@ -111,10 +111,11 @@ Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
 ## VR-Film (180° oder 360°)
 Rechte Maustaste auf einen Ordner oder ein Album, **VR-Film aus allem**. Oder Aufnahmen auswählen und unter „Mehr“.
 - Unter „Raum“ wählst du **360°, rundum** (6, 8 oder 12 Leinwände um dich herum) oder **180°, vor dir** (5, 7 oder 9 Leinwände, bequem im Sitzen und schärfer). Die größte hängt immer vorn. **Musik wählen**, dann **Füllen**. „Andere Version“ mischt neu.
+- **Echte Tiefe (3D):** Die Leinwände hängen verschieden weit weg, die vordere am nächsten. „Natürlich“ ist angenehm, „Stark“ holt alles näher heran. Die Videos selbst bleiben flach. Am Bildschirm siehst du davon nichts, nur in der Brille.
 - Ein Klick auf eine Leinwand zeigt ihre Einstellungen, ein Doppelklick öffnet sie im Filmschnitt. Ziehen tauscht zwei Leinwände.
 - **Ansehen** rechnet eine kleine Fassung. Ziehen zum Umsehen, Mausrad zum Vergrößern.
-- **Speichern:** Die empfohlene Größe ist ein guter Anfang, zum Ausprobieren reicht die kleinste. 60 Bilder je Sekunde sind in der Brille ruhiger. Der Film liegt bei deinen anderen Filmen, sein Name endet auf „_MONO_360“ oder „_MONO_180“. Lass das Ende stehen, daran erkennen VR-Player die Art.
-- **In der Brille:** In Steam „DeoVR Video Player“ installieren (kostenlos), SteamVR und DeoVR starten, dort die Datei öffnen. Sieht es verzerrt aus, im Player „Mono“ und „180°“ oder „360°“ wählen.
+- **Speichern:** Die empfohlene Größe ist ein guter Anfang, zum Ausprobieren reicht die kleinste. 60 Bilder je Sekunde sind in der Brille ruhiger. Der Film liegt bei deinen anderen Filmen, sein Name endet auf „_TB_360“ oder „_LR_180“, ohne Tiefe auf „_MONO_360“ oder „_MONO_180“. Lass das Ende stehen, daran erkennen VR-Player die Art.
+- **In der Brille:** In Steam „DeoVR Video Player“ installieren (kostenlos), SteamVR und DeoVR starten, dort die Datei öffnen. Sieht es verzerrt aus, im Player „180°“ oder „360°“ wählen und dazu „side by side“ (LR), „top bottom“ (TB) oder „Mono“.
 - Aufnahmen aus dem Tresor gehen nicht, weil die Brille eine offene Datei braucht.
 
 ## Guter Ton

@@ -1,5 +1,5 @@
-VR-Filme jetzt auch in 180°
+VR-Filme mit echter Tiefe (3D)
 
-- Im VR-Raum unter „Raum“: „180°, vor dir“ oder „360°, rundum“. Piks merkt sich deine Wahl.
-- Bei 180° hängen 5, 7 oder 9 Leinwände vor dir. Du kannst sitzen bleiben, und das Bild ist bei gleicher Dateigröße schärfer.
-- Der Dateiname endet auf „_MONO_180“, daran erkennen VR-Player die Art.
+- Im VR-Raum unter „Raum“: „Echte Tiefe (3D)“. Die Leinwände hängen verschieden weit weg, die vordere am nächsten. „Natürlich“ oder „Stark“, Piks merkt sich deine Wahl.
+- Geht bei 360° und 180°. Jedes Auge bekommt dafür sein eigenes Bild.
+- Der Dateiname endet auf „_TB_360“ oder „_LR_180“, daran erkennen VR-Player das 3D.

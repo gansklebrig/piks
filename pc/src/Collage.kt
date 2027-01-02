@@ -20,7 +20,7 @@ import kotlin.math.min
 /** Geteiltes Bild oder kleines Fenster. Jedes Feld ist ein eigener [Plan] mit allem, was ein Film kann; Musik, Länge und Rand gelten für alle. Dieselbe Rechnung wie `FeldPlan` am Handy. */
 class Collage {
     var art = 5; var format = 0; /** 0 ohne Rand, 1 schwarz, 2 Gold */ var rand = 1; var rund = false; var weich = true
-    /** VR-Raum statt flachem Bild: so viele Leinwände rundum (siehe [Vr]), 0 = keiner; [format] ist dann die Form der Leinwände */ var vr = 0
+    /** VR-Raum statt flachem Bild: so viele Leinwände rundum (siehe [Vr]), 0 = keiner; [format] ist dann die Form der Leinwände */ var vr = 0; /** echte Tiefe im VR-Raum: 0 flach, 1 natürlich, 2 stark */ var tiefe = 0
     val felder = arrayOfNulls<Plan>(HOECHSTENS); var musik: Ding? = null; var musikAb = 0L; var musikLaut = .8f; /** wie laut der Originalton jedes Felds ist */ val laut = FloatArray(HOECHSTENS); var lang = 15_000L
     /** Kleines Fenster: Mitte, Größe, Form (0 wie das Video, 1 Quadrat, 2 Kreis), sichtbar von/bis (ms, bis 0 = Ende) */
     var px = .78f; var py = .76f; var pb = .32f; var form = 0; var pAb = 0L; var pBis = 0L
@@ -47,11 +47,11 @@ class Collage {
             while (da > ziel) { val l = p.l.last(); if (da - l.frei >= ziel && p.l.size > 1) { da -= l.frei; p.l.removeAt(p.l.size - 1); continue }; val rest = ziel - (da - l.frei); if (l.video) l.bis = l.von + max(40L, (rest * l.mittel(0)).toLong()) else l.bis = max(40L, rest); break } }
         return p
     }
-    fun json(): Map<String, Any?> = mapOf("collage" to 1, "vr" to vr, "art" to art, "format" to format, "rand" to rand, "rund" to rund, "weich" to weich, "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "laut" to laut.toList(), "lang" to lang, "px" to px, "py" to py, "pb" to pb, "form" to form, "pAb" to pAb, "pBis" to pBis, "felder" to felder.map { it?.json() })
+    fun json(): Map<String, Any?> = mapOf("collage" to 1, "vr" to vr, "tiefe" to tiefe, "art" to art, "format" to format, "rand" to rand, "rund" to rund, "weich" to weich, "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "laut" to laut.toList(), "lang" to lang, "px" to px, "py" to py, "pb" to pb, "form" to form, "pAb" to pAb, "pBis" to pBis, "felder" to felder.map { it?.json() })
     companion object {
         const val HOECHSTENS = 12
         fun ist(j: J) = j.i("collage") == 1
-        fun lies(j: J): Collage { val c = Collage(); c.art = j.i("art", 5).coerceIn(Felder.ARTEN.indices); c.vr = j.i("vr").takeIf { it in Vr.ZAHLEN || it in Vr.HALB } ?: 0; c.format = j.i("format").coerceIn(0, 5); c.rand = j.i("rand", 1).coerceIn(0, 2); c.rund = j.b("rund"); c.weich = j.b("weich", true); c.musik = Bestand.nach[j.s("musik")]; c.musikAb = j.l("musikAb").coerceAtLeast(0); c.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f)
+        fun lies(j: J): Collage { val c = Collage(); c.art = j.i("art", 5).coerceIn(Felder.ARTEN.indices); c.vr = j.i("vr").takeIf { it in Vr.ZAHLEN || it in Vr.HALB } ?: 0; c.tiefe = j.i("tiefe").coerceIn(0, 2); c.format = j.i("format").coerceIn(0, 5); c.rand = j.i("rand", 1).coerceIn(0, 2); c.rund = j.b("rund"); c.weich = j.b("weich", true); c.musik = Bestand.nach[j.s("musik")]; c.musikAb = j.l("musikAb").coerceAtLeast(0); c.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f)
             j.a("laut").forEachIndexed { i, v -> if (i < HOECHSTENS) c.laut[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(0f, 2f) }; c.lang = j.l("lang", 15000).coerceIn(1000, 21_600_000); c.px = j.f("px", .78f).coerceIn(0f, 1f); c.py = j.f("py", .76f).coerceIn(0f, 1f); c.pb = j.f("pb", .32f).coerceIn(.12f, .7f); c.form = j.i("form").coerceIn(0, 2); c.pAb = j.l("pAb").coerceAtLeast(0); c.pBis = j.l("pBis").coerceAtLeast(0)
             j.a("felder").forEachIndexed { i, v -> if (i < HOECHSTENS && v != null) c.felder[i] = Plan.lies(J(v)).takeIf { it.l.isNotEmpty() } }; return c }
     }
