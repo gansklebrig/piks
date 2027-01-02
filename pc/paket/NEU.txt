@@ -1,9 +1,6 @@
-Doppelte viel gründlicher finden, Filmlänge bleibt beim Würfeln
+VR-Filme: dein Ordner als Raum rundum
 
-- Piks vergleicht jetzt alles mit allem, quer durch die Ordner. Name und Datum sind egal.
-- Dasselbe Bild oder Video in anderer Qualität steht direkt mit dabei, auch stark verkleinert oder neu komprimiert. Das beste steht vorn und bleibt bei „Überall nur eins“.
-- Neu daneben „Ähnliche“: bearbeitet, leicht beschnitten, gedreht, gespiegelt oder mit anderen Farben.
-- Mehrere Ordner zusammen absuchen: „Ordner wählen“, oder Ordner ankreuzen und „Doppelte darin suchen“.
-- „Neu suchen“, „Alle Dateien ganz neu prüfen“: vergisst alles Gemerkte und nimmt auch ausgeblendete Ordner mit.
-- Du kannst von Hand auch alle Bilder einer Gruppe löschen. Piks warnt dann.
-- „Film auf die Länge der Musik“: Neu würfeln, „Andere Version“ und „Schneiden“ halten die gekürzte Länge.
+- Neu: „VR-Film (360°)“. Rund um dich hängen 6, 8 oder 12 große Leinwände mit deinen Aufnahmen, die größte vorn. Alle sind auf dein Lied geschnitten, beim Drop wechseln sie gemeinsam.
+- Zu finden bei einem Ordner oder Album (rechte Maustaste) und bei ausgewählten Aufnahmen.
+- „Ansehen“ zeigt den Raum gleich am Bildschirm: ziehen zum Umsehen, Mausrad zum Vergrößern. Fertige VR-Filme siehst du dir in Piks genauso an.
+- Gespeichert wird in 4K, 6K oder 8K. Wie du ihn in der Brille ansiehst, steht oben unter „In der Brille ansehen“.

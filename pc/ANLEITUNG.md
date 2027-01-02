@@ -108,6 +108,15 @@ Mehrere Aufnahmen auswählen, dann unter „Mehr“ **Collage**.
 - Felder tauschst du durch Ziehen. Den Originalton stellst du je Feld ein.
 - **Ansehen** rechnet eine kleine Fassung. Beim Speichern geht auch jedes Feld als eigenes Video.
 
+## VR-Film (360°)
+Rechte Maustaste auf einen Ordner oder ein Album, **VR-Film (360°) aus allem**. Oder Aufnahmen auswählen und unter „Mehr“.
+- Rund um dich hängen 6, 8 oder 12 Leinwände, die größte vorn. **Musik wählen**, dann **Füllen**. „Andere Version“ mischt neu.
+- Ein Klick auf eine Leinwand zeigt ihre Einstellungen, ein Doppelklick öffnet sie im Filmschnitt. Ziehen tauscht zwei Leinwände.
+- **Ansehen** rechnet eine kleine Fassung. Ziehen zum Umsehen, Mausrad zum Vergrößern.
+- **Speichern:** 6K ist ein guter Anfang, zum Ausprobieren reicht 4K. 60 Bilder je Sekunde sind in der Brille ruhiger. Der Film liegt bei deinen anderen Filmen, sein Name endet auf „_MONO_360“. Lass das Ende stehen, daran erkennen VR-Player die Art.
+- **In der Brille:** In Steam „DeoVR Video Player“ installieren (kostenlos), SteamVR und DeoVR starten, dort die Datei öffnen. Sieht es verzerrt aus, im Player „360°“ und „Mono“ wählen.
+- Aufnahmen aus dem Tresor gehen nicht, weil die Brille eine offene Datei braucht.
+
 ## Guter Ton
 Im Betrachter im Menü **Guter Ton**, oder mehrere Videos auswählen und unter „Mehr“. Wähle eine saubere Aufnahme desselben Auftritts. Piks findet die Stelle, du hörst zum Vergleich hinein und speicherst eine Kopie. Das Bild bleibt genau gleich.
 

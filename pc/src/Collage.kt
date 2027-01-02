@@ -20,10 +20,11 @@ import kotlin.math.min
 /** Geteiltes Bild oder kleines Fenster. Jedes Feld ist ein eigener [Plan] mit allem, was ein Film kann; Musik, Länge und Rand gelten für alle. Dieselbe Rechnung wie `FeldPlan` am Handy. */
 class Collage {
     var art = 5; var format = 0; /** 0 ohne Rand, 1 schwarz, 2 Gold */ var rand = 1; var rund = false; var weich = true
-    val felder = arrayOfNulls<Plan>(4); var musik: Ding? = null; var musikAb = 0L; var musikLaut = .8f; /** wie laut der Originalton jedes Felds ist */ val laut = FloatArray(4); var lang = 15_000L
+    /** VR-Raum statt flachem Bild: so viele Leinwände rundum (siehe [Vr]), 0 = keiner; [format] ist dann die Form der Leinwände */ var vr = 0
+    val felder = arrayOfNulls<Plan>(HOECHSTENS); var musik: Ding? = null; var musikAb = 0L; var musikLaut = .8f; /** wie laut der Originalton jedes Felds ist */ val laut = FloatArray(HOECHSTENS); var lang = 15_000L
     /** Kleines Fenster: Mitte, Größe, Form (0 wie das Video, 1 Quadrat, 2 Kreis), sichtbar von/bis (ms, bis 0 = Ende) */
     var px = .78f; var py = .76f; var pb = .32f; var form = 0; var pAb = 0L; var pBis = 0L
-    val zahl get() = Felder.zahl(art); val fenster get() = art == Felder.FENSTER
+    val zahl get() = if (vr > 0) vr else Felder.zahl(art); val fenster get() = vr == 0 && art == Felder.FENSTER; fun waende() = Plan().also { it.format = format }.masse(1920).let { (a, b) -> Vr.waende(vr, a.toDouble() / b) }
     private val imTakt get() = (0 until zahl).firstNotNullOfOrNull { i -> felder[i]?.takeIf { it.getaktet } }
     val dauer get() = imTakt?.let { it.grenzen().last() / 1000 } ?: lang
     val musikStart get() = imTakt?.let { it.musikAbUs / 1000 } ?: musikAb
@@ -31,10 +32,10 @@ class Collage {
     val schub get() = if (fenster && felder[1]?.getaktet != true) pAb else 0L
     /** Etwas darin kommt aus dem Tresor, siehe [Plan.geheim] */
     val geheim: Boolean get() = felder.any { it?.geheim == true } || musik?.geheim == true
-    fun masse(kante: Int) = Plan().also { it.format = format }.masse(kante)
+    fun masse(kante: Int) = if (vr > 0) kante to kante / 2 else Plan().also { it.format = format }.masse(kante)
     private fun fensterForm(): Float = if (form > 0) 1f else felder[1]?.l?.firstOrNull()?.d?.let { if (it.breite > 0 && it.hoehe > 0) (it.breite.toFloat() / it.hoehe).coerceIn(.45f, 2.2f) else 1f } ?: 1f
     /** links, oben, Breite, Höhe je Feld */
-    fun orte(w: Int, h: Int): List<IntArray> = if (fenster) listOf(intArrayOf(0, 0, w, h), Felder.fenster(w, h, px, py, pb, fensterForm())) else Felder.punkte(art, w, h, if (rand == 0) 0 else max(2, min(w, h) / (if (rand == 2) 160 else 90)))
+    fun orte(w: Int, h: Int): List<IntArray> = if (vr > 0) waende().map { Vr.punkte(it, w * 3).let { p -> intArrayOf(0, 0, p[0], p[1]) } } else if (fenster) listOf(intArrayOf(0, 0, w, h), Felder.fenster(w, h, px, py, pb, fensterForm())) else Felder.punkte(art, w, h, if (rand == 0) 0 else max(2, min(w, h) / (if (rand == 2) 160 else 90)))
     /** Der Film des Felds, genau [dauer] lang: zu Kurzes fängt von vorn an, zu Langes hört früher auf */
     fun film(i: Int): Plan? {
         val p = felder[i]?.kopie() ?: return null; if (p.l.isEmpty()) return null; p.weich = false; val ziel = dauer
@@ -46,12 +47,13 @@ class Collage {
             while (da > ziel) { val l = p.l.last(); if (da - l.frei >= ziel && p.l.size > 1) { da -= l.frei; p.l.removeAt(p.l.size - 1); continue }; val rest = ziel - (da - l.frei); if (l.video) l.bis = l.von + max(40L, (rest * l.mittel(0)).toLong()) else l.bis = max(40L, rest); break } }
         return p
     }
-    fun json(): Map<String, Any?> = mapOf("collage" to 1, "art" to art, "format" to format, "rand" to rand, "rund" to rund, "weich" to weich, "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "laut" to laut.toList(), "lang" to lang, "px" to px, "py" to py, "pb" to pb, "form" to form, "pAb" to pAb, "pBis" to pBis, "felder" to felder.map { it?.json() })
+    fun json(): Map<String, Any?> = mapOf("collage" to 1, "vr" to vr, "art" to art, "format" to format, "rand" to rand, "rund" to rund, "weich" to weich, "musik" to musik?.id, "musikAb" to musikAb, "musikLaut" to musikLaut, "laut" to laut.toList(), "lang" to lang, "px" to px, "py" to py, "pb" to pb, "form" to form, "pAb" to pAb, "pBis" to pBis, "felder" to felder.map { it?.json() })
     companion object {
+        const val HOECHSTENS = 12
         fun ist(j: J) = j.i("collage") == 1
-        fun lies(j: J): Collage { val c = Collage(); c.art = j.i("art", 5).coerceIn(Felder.ARTEN.indices); c.format = j.i("format").coerceIn(0, 5); c.rand = j.i("rand", 1).coerceIn(0, 2); c.rund = j.b("rund"); c.weich = j.b("weich", true); c.musik = Bestand.nach[j.s("musik")]; c.musikAb = j.l("musikAb").coerceAtLeast(0); c.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f)
-            j.a("laut").forEachIndexed { i, v -> if (i < 4) c.laut[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(0f, 2f) }; c.lang = j.l("lang", 15000).coerceIn(1000, 21_600_000); c.px = j.f("px", .78f).coerceIn(0f, 1f); c.py = j.f("py", .76f).coerceIn(0f, 1f); c.pb = j.f("pb", .32f).coerceIn(.12f, .7f); c.form = j.i("form").coerceIn(0, 2); c.pAb = j.l("pAb").coerceAtLeast(0); c.pBis = j.l("pBis").coerceAtLeast(0)
-            j.a("felder").forEachIndexed { i, v -> if (i < 4 && v != null) c.felder[i] = Plan.lies(J(v)).takeIf { it.l.isNotEmpty() } }; return c }
+        fun lies(j: J): Collage { val c = Collage(); c.art = j.i("art", 5).coerceIn(Felder.ARTEN.indices); c.vr = j.i("vr").takeIf { it in Vr.ZAHLEN } ?: 0; c.format = j.i("format").coerceIn(0, 5); c.rand = j.i("rand", 1).coerceIn(0, 2); c.rund = j.b("rund"); c.weich = j.b("weich", true); c.musik = Bestand.nach[j.s("musik")]; c.musikAb = j.l("musikAb").coerceAtLeast(0); c.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f)
+            j.a("laut").forEachIndexed { i, v -> if (i < HOECHSTENS) c.laut[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(0f, 2f) }; c.lang = j.l("lang", 15000).coerceIn(1000, 21_600_000); c.px = j.f("px", .78f).coerceIn(0f, 1f); c.py = j.f("py", .76f).coerceIn(0f, 1f); c.pb = j.f("pb", .32f).coerceIn(.12f, .7f); c.form = j.i("form").coerceIn(0, 2); c.pAb = j.l("pAb").coerceAtLeast(0); c.pBis = j.l("pBis").coerceAtLeast(0)
+            j.a("felder").forEachIndexed { i, v -> if (i < HOECHSTENS && v != null) c.felder[i] = Plan.lies(J(v)).takeIf { it.l.isNotEmpty() } }; return c }
     }
 
     /** Füllt alle Felder mit den besten Stellen, auf das Lied geschnitten */
@@ -62,12 +64,12 @@ class Collage {
             // Entweder schöpft jedes Feld aus allem (aber nie zweimal dieselbe Stelle), oder es bekommt eigene Videos. Markierte Momente kommen genau einmal vor.
             val nr = quellen.indices.filter { mischen || it % zahl == i }.ifEmpty { listOf(i % quellen.size) }; var zaehler = 0
             val eigen = nr.map { n -> val x = q[n]; if (!mischen) x else AutoSchnitt.Quelle(x.video, x.von, x.bis, x.zeiten, x.wert, x.momente.filter { m -> if (m.drop) i == 0 else zaehler++ % zahl == i }, x.ruhig, x.spitzen, x.staerke) }
-            val soll = if (anzahl > 0) anzahl + 1 else if (i > 0 && versetzt) grund else 0; val versatz = if (versetzt && i > 0) intArrayOf(0, 2, -1, 4)[i] else 0
+            val soll = if (anzahl > 0) anzahl + 1 else if (i > 0 && versetzt) grund else 0; val versatz = if (versetzt && i > 0) intArrayOf(0, 2, -1, 4)[i % 4] else 0
             val r = AutoSchnitt.machen(h.h, t, h.drops, eigen, stil, min(sek, mu.dauer / 1000.0), true, null, Plan.HOECHSTENS, saat, if (soll == 0) 0 else max(2, soll + versatz), lupe, belegt.mapNotNull { b -> nr.indexOf(b[0].toInt()).takeIf { it >= 0 }?.let { longArrayOf(it.toLong(), b[1], b[2], b[3], b[4]) } }) ?: throw Grund("Das hat hier nicht geklappt. Nimm ein längeres Lied oder andere Aufnahmen."); if (i == 0) grund = r.teile.size
             for (s in r.teile) belegt += longArrayOf(nr[s.quelle].toLong(), s.von, s.bis, (s.platz.von * 1000).toLong(), (s.platz.bis * 1000).toLong())
             Plan().also { f -> f.fuellen = true; f.weich = false; f.fxWo = Wirkung.JE_TAKT; f.kraft = if (stil == AutoSchnitt.WILD) .6f else .4f; f.musik = mu; f.takt = t.kopie(); f.imTakt = true; f.quellen = nr.map { quellen[it].id }; f.musikAb = Math.round(r.start * 1000); f.drop = if (r.drop >= 0) r.drop * 1000 else -1.0
                 for (s in r.teile) f.l += Stueck(quellen[nr[s.quelle]]).also { k -> k.von = s.von; k.bis = if (k.video) max(s.bis, s.von + 100) else max(200, s.bis); k.schlaege = max(1, s.platz.schlaege); k.ueber = s.platz.ueber; k.fx = s.platz.fx; if (k.video) { k.rampe = s.platz.rampe; k.tempo = s.platz.tempo }; k.drop = s.platz.drop } } }
-        neu.forEachIndexed { i, f -> felder[i] = f }; for (i in zahl until 4) felder[i] = null; laut.fill(0f); laut[0] = ton; lang = dauer; musikAb = musikStart
+        neu.forEachIndexed { i, f -> felder[i] = f }; /* rundum blitzen und rütteln wäre in der Brille zu viel: Effekte nur vorn und sanfter */ if (vr > 0) neu.forEachIndexed { i, f -> f.kraft *= .5f; if (i > 0) f.l.forEach { it.fx = 0 } }; for (i in zahl until HOECHSTENS) felder[i] = null; laut.fill(0f); laut[0] = ton; lang = dauer; musikAb = musikStart
     }
 }
 
@@ -76,7 +78,7 @@ object CollageBau {
     private const val RATE = 48000
     private val GOLD = Color(201, 162, 74); private val SCHWARZ = Color(8, 8, 8)
     /** Alle Spuren zusammen: Musik einmal, dazu der Originalton jedes Felds in seiner Lautstärke */
-    private fun ton(c: Collage, filme: List<Plan?>, gesamt: Long, ziel: Ablage, ab: () -> Boolean): Boolean {
+    fun ton(c: Collage, filme: List<Plan?>, gesamt: Long, ziel: Ablage, ab: () -> Boolean): Boolean {
         class Stimme(val f: Ablage, val spaeter: Long, val von: Long, val bis: Long); val l = ArrayList<Stimme>(); val n = gesamt * RATE / 1_000_000
         try {
             for ((i, p) in filme.withIndex()) { if (p == null || c.laut[i] * p.tonLaut <= .005f) continue; val q = p.kopie(); q.musik = null; q.takt = p.takt; q.tonLaut = p.tonLaut * c.laut[i]; val f = Kammer.zwischen(c.geheim, "feld", ".wav"); val fe = c.fenster && i == 1
