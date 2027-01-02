@@ -119,6 +119,12 @@ Rechte Maustaste auf einen Ordner oder ein Album, **VR-Film aus allem**. Oder Au
 - **In der Brille:** In Steam „DeoVR Video Player“ installieren (kostenlos), SteamVR und DeoVR starten, dort die Datei öffnen. Sieht es verzerrt aus, im Player „180°“ oder „360°“ wählen und dazu „side by side“ (LR), „top bottom“ (TB) oder „Mono“.
 - Aufnahmen aus dem Tresor gehen nicht, weil die Brille eine offene Datei braucht.
 
+## Wie lang der Film wird
+Piks merkt sich die Länge deines Films und hält sie: „Zufällig“, „Alle Stücke gleich lang“, Würfeln, „Schneiden“ und „Andere Version“ verteilen nur neu, der Film bleibt gleich lang.
+- **Auf Liedlänge bringen:** „Film auf die Länge der Musik“. Ab dann gilt diese Länge.
+- **Ändern:** Regler „Länge ungefähr“ beim Autoschnitt, oder von Hand kürzen und löschen. Auch das merkt sich Piks.
+- Werden die Stücke länger, passen weniger hinein, es fallen hinten welche weg. Werden sie kürzer, kommen wieder Aufnahmen dazu.
+
 ## Guter Ton
 Im Betrachter im Menü **Guter Ton**, oder mehrere Videos auswählen und unter „Mehr“. Wähle eine saubere Aufnahme desselben Auftritts. Piks findet die Stelle, du hörst zum Vergleich hinein und speicherst eine Kopie. Das Bild bleibt genau gleich.
 

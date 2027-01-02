@@ -1,5 +1,5 @@
-Ränder: einzelne Bewegungen an und aus, Stärke, Häufigkeit
+Der Film behält seine Länge
 
-- Jede „Bewegung in den Rändern“ lässt sich jetzt einzeln an- und abschalten. Sind mehrere an, wechselt Piks von Stück zu Stück nur zwischen diesen.
-- „Stärke“ geht von ganz sanft bis doppelt so kräftig. „Häufigkeit“ legt fest, ob jedes Stück eine Bewegung bekommt oder nur ein Teil. Auf dem Drop kommt immer eine.
-- Alles wird in deinen Profilen mitgespeichert.
+- Hast du den Film auf die Länge des Lieds gebracht, bleibt er jetzt so lang: bei „Schneiden“, „Andere Version“, „Zufällig“, „Alle Stücke gleich lang“ und beim Würfeln. Bisher wurde er dabei oft wieder länger.
+- Kürzt oder löschst du etwas von Hand, gilt ab dann die neue Länge.
+- Eine andere Länge stellst du mit dem Regler „Länge ungefähr“ ein oder mit „Film auf die Länge der Musik“.

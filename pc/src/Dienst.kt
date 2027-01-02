@@ -180,6 +180,7 @@ class Dienst(port: Int = 0, val geheim: String = Safe.zufall(24).joinToString(""
                 Arbeit.daten = de.gansklebrig.piks.Schnipsel.auto(von, bis, n, 2000, b.zeiten, FloatArray(b.zeiten.size) { b.werte[it][0] }).an.map { listOf(it.von, it.bis) }; "" } }
             "film/zufall" -> { val p = Plan.lies(j); val nur = (j.m["nur"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toLong() }.filter { it in 1..64 }; p.zufall(erlaubt = nur.toLongArray().takeIf { it.isNotEmpty() }); return p.json() }
             "film/strecken" -> { val p = Plan.lies(j.j("plan")); p.strecken(j.i("art").coerceIn(0, 2), j.b("ganz"), j.l("bis").coerceIn(0, 6 * 3_600_000L)); return p.json() }
+            "film/halten" -> { val p = Plan.lies(j.j("plan")); p.halten(Plan.lies(j.j("alt")), j.l("bis").coerceIn(0, 6 * 3_600_000L)); return p.json() }
             "film/wuerfeln" -> { val p = Plan.lies(j); p.wuerfeln(); return p.json() }
             "film/hatton" -> return j.a("ids").filterIsInstance<String>().distinct().filter { i -> Bestand.ding(i)?.let { it.art != BILD && Spur.von(it).ton } == true }
             "film/platz" -> { val p = Plan.lies(j); return mapOf("schritt" to de.gansklebrig.piks.Vortritt.SCHRITT * 1000, "l" to (FilmBau.platzKurve(p)?.map { Math.round(it * 100) / 100.0 } ?: emptyList<Double>())) }

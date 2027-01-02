@@ -75,7 +75,7 @@ class Plan {
     var ueber = Wirkung.HART; var fx = 0; var fxWo = Wirkung.JE_TAKT; var kraft = .6f; var filter = 0
     /** Feuer-Look 0 (aus) bis 1, [spur] = Lichtspuren in Sekunden ([Feuer]) */
     var feuer = 0f; var spur = 0f
-    var musik: Ding? = null; var musikAb = 0L; /** Gewollte Filmlänge aus der gekürzten Musik (ms), 0 = keine; gilt weiter, wenn neu gewürfelt oder geschnitten wird */ var ziel = 0L; var musikLaut = .8f; var tonLaut = 1f; var ausblenden = true
+    var musik: Ding? = null; var musikAb = 0L; /** Gewollte Filmlänge aus der gekürzten Musik (ms), 0 = keine; gilt weiter, wenn neu gewürfelt oder geschnitten wird */ var ziel = 0L; /** so lang soll der Film bleiben (ms), egal was neu gewürfelt oder geschnitten wird; 0 = noch nicht festgelegt */ var laenge = 0L; var musikLaut = .8f; var tonLaut = 1f; var ausblenden = true
     /** Musik wird leiser, sobald im Originalton jemand spricht */
     var platz = false
     var angleich = false
@@ -175,8 +175,23 @@ class Plan {
     fun zufall(z: java.util.Random = java.util.Random(), erlaubt: LongArray? = null) { if (!getaktet) throw Grund("Schalte zuerst „Im Takt schneiden“ ein."); val per = schlagMs(); val d = dropStueck
         for (teil in if (d > 0) listOf(0 until d, d until l.size) else listOf(l.indices)) { val m = teil.filter { !l[it].fest }
             val hoechst = LongArray(m.size) { val k = l[m[it]]; if (k.video) maxOf(1L, (k.d.dauer / k.mittel(0) / per).toLong()) else 256L }; val summe = m.sumOf { maxOf(1, l[it].schlaege).toLong() }
-            (if (erlaubt == null) Laengen.zufall(hoechst, summe, z) else Laengen.auswahl(hoechst, summe, erlaubt, z)).forEachIndexed { i, s -> l[m[i]].schlaege = s.toInt() } } }
+            /* in einem kurzen Film keine Stücke, die ihn allein füllen */ val passt = erlaubt?.filter { it * 4 <= summe }?.toLongArray()?.takeIf { it.isNotEmpty() } ?: erlaubt?.let { longArrayOf(it.min()) }
+            (if (passt == null) Laengen.zufall(hoechst, summe, z) else Laengen.auswahl(hoechst, summe, passt, z)).forEachIndexed { i, s -> l[m[i]].schlaege = s.toInt() } } }
 
+    /** Nach einer Änderung an den Stücklängen wieder auf [bis] ms bringen. [alt] = der Film davor: Dort steht, wo er beginnt und wie weit es bis zum Drop ist. */
+    fun halten(alt: Plan, bis: Long) {
+        if (!getaktet || l.isEmpty() || bis < 500) return; val t = takt!!; val per = schlagMs(); val ad = if (alt.getaktet) alt.dropStueck else -1; val d = dropStueck; val vorn = if (d > 0 && ad > 0) alt.l.take(ad).sumOf { maxOf(1, it.schlaege) }.toLong() else 0L
+        val e0 = if (vorn > 0) t.naechster(drop / 1000) - vorn.toInt() else erster; val schluss = musik!!.dauer / 1000.0; val drin = alt.grenzen().let { (alt.musikAbUs + it.last() - it.first()) / 1e6 } <= schluss + .1   // lief der Film schon über das Lied hinaus, darf er das weiter
+        val grenze = if (drin) minOf(schluss, t.zeit(e0) + bis / 1000.0) else t.zeit(e0) + bis / 1000.0; var ende = e0 + 1; while (t.zeit(ende + 1) <= grenze + .02) ende++
+        fun teil(a: List<Stueck>, reserve: List<Stueck>, ziel: Long): List<Stueck> { val q = a + reserve; fun hoechst(k: Stueck) = if (k.video) maxOf(1L, (k.d.dauer / k.mittel(0) / per).toLong()) else 256L
+            return Laengen.halten(LongArray(q.size) { q[it].schlaege.toLong() }, BooleanArray(q.size) { q[it].fest }, LongArray(q.size) { hoechst(q[it]) }, a.size, ziel, HOECHSTENS).map { (i, s, runde) -> val k = q[i.toInt()]; (if (runde == 0L) k else k.kopie().also { n -> n.fest = false; n.text = ""; n.drop = false
+                // Beim Wiederholen die nächste Stelle derselben Aufnahme zeigen statt noch einmal dasselbe
+                if (n.video && !n.gleich) { val lang = (s * per * n.mittel(0)).toLong(); val platz = n.d.dauer - lang; if (platz > 0) { n.von = (n.von + runde * lang) % platz; n.bis = n.von + lang } } }).also { it.schlaege = s.toInt() } } }
+        val weg = quellen.filter { i -> l.none { it.herkunft == i || it.d.id == i } && i != musik?.id }.mapNotNull { Bestand.ding(it) }.filter { it.art == VIDEO || it.art == BILD }; val mittel = l.map { it.schlaege }.sorted()[l.size / 2]
+        val reserve = weg.map { x -> Stueck(x).also { k -> k.schlaege = mittel; val lang = (mittel * per).toLong(); k.von = if (k.video) maxOf(0L, (x.dauer - lang) / 2) else 0; k.bis = k.von + maxOf(200L, if (k.video) minOf(lang, x.dauer) else lang); k.laut = if (musik!!.art == VIDEO) 0f else 1f } }
+        val neu = if (vorn > 0 && e0 + vorn < ende) { val a = teil(l.subList(0, d).toList(), emptyList(), vorn); val b = teil(l.subList(d, l.size).toList(), reserve, ende - e0 - vorn); a + b.also { it.forEachIndexed { i, k -> k.drop = i == 0 } } } else teil(l.toList(), reserve, (ende - e0).toLong())
+        l.clear(); l += neu; if (l.none { it.drop }) { if (drop >= 0) musikAb = Math.round(t.zeit(e0) * 1000); drop = -1.0 }
+    }
     /** Bringt den Film auf die Länge der Musik. [ganz] = ab dem Anfang des Lieds, sonst ab der gewählten Stelle. [bis] > 0: nur so lang (ms im Film), etwa weil die Musik gekürzt ist; dann geht es auch ohne Filmmusik, nur mit der Tonleiste. Gesperrte Stücke behalten ihre Länge. */
     fun strecken(art: Int, ganz: Boolean, bis: Long = 0) {
         if (musik == null && bis <= 0) throw Grund("Wähle zuerst ein Lied."); if (l.isEmpty()) throw Grund("Im Film ist noch nichts."); ziel = bis
@@ -214,7 +229,7 @@ class Plan {
     }
 
     fun json(): Map<String, Any?> = mapOf("l" to l.map { it.json() }, "format" to format, "fuellen" to fuellen, "balken" to balken, "balkenSaat" to balkenSaat, "randFx" to randFx, "randKraft" to randKraft, "randOft" to randOft, "randMix" to randMix, "profil" to profil, "weich" to weich, "hand" to hand, "ueber" to ueber, "fx" to fx, "fxWo" to fxWo, "kraft" to kraft, "filter" to filter, "feuer" to feuer, "spur" to spur,
-        "musik" to musik?.id, "musikAb" to musikAb, "ziel" to ziel, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "tonband" to tonband.map { it.json() }, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
+        "musik" to musik?.id, "musikAb" to musikAb, "ziel" to ziel, "laenge" to laenge, "musikLaut" to musikLaut, "tonLaut" to tonLaut, "ausblenden" to ausblenden, "platz" to platz, "angleich" to angleich, "imTakt" to imTakt, "dBpm" to dBpm, "dMs" to dMs, "drop" to drop, "tonband" to tonband.map { it.json() }, "quellen" to quellen, "feldB" to feldB, "feldH" to feldH)
 
     /** Was die Oberfläche zum Zeichnen braucht. Übergänge, Rampen und Fahrten kommen fertig gerechnet, damit die Vorschau nichts nachbauen muss. */
     fun ansicht(): Map<String, Any?> {
@@ -252,7 +267,7 @@ class Plan {
             val p = Plan(); j.a("l").mapNotNull { Stueck.lies(J(it)) }.take(HOECHSTENS).forEach { p.l += it }
             p.format = j.i("format").coerceIn(0, 5); p.fuellen = j.b("fuellen"); p.balken = j.i("balken").coerceIn(0, 2); p.balkenSaat = j.l("balkenSaat", 1); p.randFx = j.i("randFx").coerceIn(RandWirkung.NAMEN.indices); p.randKraft = j.f("randKraft", 1f).coerceIn(0f, 2f); p.randMix = j.i("randMix", RandWirkung.ALLE) and RandWirkung.ALLE; p.randOft = j.f("randOft", 1f).coerceIn(0f, 1f); p.profil = j.s("profil").take(40); p.weich = j.b("weich", true); p.hand = j.b("hand")
             p.ueber = j.i("ueber").coerceIn(0, 7); p.fx = j.i("fx").coerceIn(0, 15); p.fxWo = j.i("fxWo", 1).coerceIn(0, 2); p.kraft = j.f("kraft", .6f).coerceIn(0f, 1f); p.filter = j.i("filter").coerceIn(Farbe.FILTER.indices); p.feuer = j.f("feuer").coerceIn(0f, 1f); p.spur = if (p.feuer > 0) j.f("spur").coerceIn(0f, 5f) else 0f
-            p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.ziel = j.l("ziel").coerceIn(0, 6 * 3_600_000L); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
+            p.musik = Bestand.ding(j.s("musik")); p.musikAb = j.l("musikAb").coerceAtLeast(0); p.ziel = j.l("ziel").coerceIn(0, 6 * 3_600_000L); p.laenge = j.l("laenge").coerceIn(0, 6 * 3_600_000L); p.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f); p.tonLaut = j.f("tonLaut", 1f).coerceIn(0f, 2f)
             p.ausblenden = j.b("ausblenden", true); p.platz = j.b("platz"); p.angleich = j.b("angleich"); p.imTakt = j.b("imTakt"); p.dBpm = j.f("dBpm").coerceIn(-20f, 20f); p.dMs = j.f("dMs").coerceIn(-500f, 500f)
             p.drop = j.d("drop", -1.0); p.quellen = j.a("quellen").filterIsInstance<String>().take(2000); p.feldB = j.i("feldB").coerceIn(0, 4096) / 2 * 2; p.feldH = j.i("feldH").coerceIn(0, 4096) / 2 * 2; if (p.feldB < 2 || p.feldH < 2) { p.feldB = 0; p.feldH = 0 }
             j.a("tonband").mapNotNull { Tonstueck.lies(J(it)) }.take(Tonband.HOECHSTENS).forEach { p.tonband += it }

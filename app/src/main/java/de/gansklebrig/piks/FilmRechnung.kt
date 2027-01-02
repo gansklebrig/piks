@@ -99,6 +99,17 @@ object Laengen {
      * liegt sie dafür zu nah am kürzesten oder längsten Wert, wird frei gemischt und der Film kürzer oder länger. Ein Stück, für das jede
      * erlaubte Länge zu lang ist, bekommt die größte Zweierlänge, die noch hineinpasst.
      */
+    /**
+     * Hält die Länge: Die ersten [drin] Stücke sind im Film, dahinter stehen Aufnahmen in Reserve. Zu lang: hinten fällt weg oder wird kürzer, was nicht gesperrt ist.
+     * Zu kurz: erst kommt die Reserve, dann geht es von vorn los. Heraus kommen je Stück Nummer, Länge und die wievielte Wiederholung es ist.
+     */
+    fun halten(s: LongArray, fest: BooleanArray, hoechst: LongArray, drin: Int, ziel: Long, hoechstens: Int): List<LongArray> {
+        val o = (0 until drin).mapTo(ArrayList()) { longArrayOf(it.toLong(), maxOf(1L, s[it]), 0) }; var da = o.sumOf { it[1] }; if (ziel < 1) return o
+        while (da > ziel) { val j = o.indexOfLast { !fest[it[0].toInt()] }; if (j < 0) break; val zu = da - ziel; if (o[j][1] > zu) { o[j][1] -= zu; da = ziel } else { da -= o[j][1]; o.removeAt(j) } }
+        val reihe = (drin until s.size).toList(); val alle = (0 until s.size).filter { it >= drin || !fest[it] }; var n = 0
+        while (da < ziel && o.size < hoechstens && alle.isNotEmpty()) { val i = if (n < reihe.size) reihe[n] else alle[(n - reihe.size) % alle.size]; val runde = if (n < reihe.size) 0L else 1L + (n - reihe.size) / alle.size; val l = minOf(maxOf(1L, s[i]), maxOf(1L, hoechst[i]), ziel - da); o += longArrayOf(i.toLong(), l, runde); da += l; n++ }
+        return o
+    }
     fun auswahl(hoechst: LongArray, summe: Long, erlaubt: LongArray, z: java.util.Random): LongArray {
         val n = hoechst.size; if (n == 0 || erlaubt.isEmpty()) return zufall(hoechst, summe, z)
         val w = Array(n) { i -> erlaubt.filter { it <= maxOf(1L, hoechst[i]) }.sorted().toLongArray().ifLeer { longArrayOf(java.lang.Long.highestOneBit(maxOf(1L, hoechst[i]))) } }
