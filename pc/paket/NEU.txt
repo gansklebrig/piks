@@ -1,6 +1,5 @@
-VR-Filme: dein Ordner als Raum rundum
+VR-Filme jetzt auch in 180°
 
-- Neu: „VR-Film (360°)“. Rund um dich hängen 6, 8 oder 12 große Leinwände mit deinen Aufnahmen, die größte vorn. Alle sind auf dein Lied geschnitten, beim Drop wechseln sie gemeinsam.
-- Zu finden bei einem Ordner oder Album (rechte Maustaste) und bei ausgewählten Aufnahmen.
-- „Ansehen“ zeigt den Raum gleich am Bildschirm: ziehen zum Umsehen, Mausrad zum Vergrößern. Fertige VR-Filme siehst du dir in Piks genauso an.
-- Gespeichert wird in 4K, 6K oder 8K. Wie du ihn in der Brille ansiehst, steht oben unter „In der Brille ansehen“.
+- Im VR-Raum unter „Raum“: „180°, vor dir“ oder „360°, rundum“. Piks merkt sich deine Wahl.
+- Bei 180° hängen 5, 7 oder 9 Leinwände vor dir. Du kannst sitzen bleiben, und das Bild ist bei gleicher Dateigröße schärfer.
+- Der Dateiname endet auf „_MONO_180“, daran erkennen VR-Player die Art.

@@ -32,10 +32,10 @@ class Collage {
     val schub get() = if (fenster && felder[1]?.getaktet != true) pAb else 0L
     /** Etwas darin kommt aus dem Tresor, siehe [Plan.geheim] */
     val geheim: Boolean get() = felder.any { it?.geheim == true } || musik?.geheim == true
-    fun masse(kante: Int) = if (vr > 0) kante to kante / 2 else Plan().also { it.format = format }.masse(kante)
+    fun masse(kante: Int) = if (vr > 0) kante to (if (Vr.halb(vr)) kante else kante / 2) else Plan().also { it.format = format }.masse(kante)
     private fun fensterForm(): Float = if (form > 0) 1f else felder[1]?.l?.firstOrNull()?.d?.let { if (it.breite > 0 && it.hoehe > 0) (it.breite.toFloat() / it.hoehe).coerceIn(.45f, 2.2f) else 1f } ?: 1f
     /** links, oben, Breite, Höhe je Feld */
-    fun orte(w: Int, h: Int): List<IntArray> = if (vr > 0) waende().map { Vr.punkte(it, w * 3).let { p -> intArrayOf(0, 0, p[0], p[1]) } } else if (fenster) listOf(intArrayOf(0, 0, w, h), Felder.fenster(w, h, px, py, pb, fensterForm())) else Felder.punkte(art, w, h, if (rand == 0) 0 else max(2, min(w, h) / (if (rand == 2) 160 else 90)))
+    fun orte(w: Int, h: Int): List<IntArray> = if (vr > 0) waende().map { Vr.punkte(it, w * 3, Vr.halb(vr)).let { p -> intArrayOf(0, 0, p[0], p[1]) } } else if (fenster) listOf(intArrayOf(0, 0, w, h), Felder.fenster(w, h, px, py, pb, fensterForm())) else Felder.punkte(art, w, h, if (rand == 0) 0 else max(2, min(w, h) / (if (rand == 2) 160 else 90)))
     /** Der Film des Felds, genau [dauer] lang: zu Kurzes fängt von vorn an, zu Langes hört früher auf */
     fun film(i: Int): Plan? {
         val p = felder[i]?.kopie() ?: return null; if (p.l.isEmpty()) return null; p.weich = false; val ziel = dauer
@@ -51,7 +51,7 @@ class Collage {
     companion object {
         const val HOECHSTENS = 12
         fun ist(j: J) = j.i("collage") == 1
-        fun lies(j: J): Collage { val c = Collage(); c.art = j.i("art", 5).coerceIn(Felder.ARTEN.indices); c.vr = j.i("vr").takeIf { it in Vr.ZAHLEN } ?: 0; c.format = j.i("format").coerceIn(0, 5); c.rand = j.i("rand", 1).coerceIn(0, 2); c.rund = j.b("rund"); c.weich = j.b("weich", true); c.musik = Bestand.nach[j.s("musik")]; c.musikAb = j.l("musikAb").coerceAtLeast(0); c.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f)
+        fun lies(j: J): Collage { val c = Collage(); c.art = j.i("art", 5).coerceIn(Felder.ARTEN.indices); c.vr = j.i("vr").takeIf { it in Vr.ZAHLEN || it in Vr.HALB } ?: 0; c.format = j.i("format").coerceIn(0, 5); c.rand = j.i("rand", 1).coerceIn(0, 2); c.rund = j.b("rund"); c.weich = j.b("weich", true); c.musik = Bestand.nach[j.s("musik")]; c.musikAb = j.l("musikAb").coerceAtLeast(0); c.musikLaut = j.f("musikLaut", .8f).coerceIn(0f, 2f)
             j.a("laut").forEachIndexed { i, v -> if (i < HOECHSTENS) c.laut[i] = ((v as? Number)?.toFloat() ?: 0f).coerceIn(0f, 2f) }; c.lang = j.l("lang", 15000).coerceIn(1000, 21_600_000); c.px = j.f("px", .78f).coerceIn(0f, 1f); c.py = j.f("py", .76f).coerceIn(0f, 1f); c.pb = j.f("pb", .32f).coerceIn(.12f, .7f); c.form = j.i("form").coerceIn(0, 2); c.pAb = j.l("pAb").coerceAtLeast(0); c.pBis = j.l("pBis").coerceAtLeast(0)
             j.a("felder").forEachIndexed { i, v -> if (i < HOECHSTENS && v != null) c.felder[i] = Plan.lies(J(v)).takeIf { it.l.isNotEmpty() } }; return c }
     }
