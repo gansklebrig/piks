@@ -18,9 +18,12 @@ object RandWirkung {
     val NAMEN = listOf("Keine", "Bunt gemischt", "Puls", "Hereingleiten", "Spiegel", "Welle", "Lichtlauf", "Funken", "Pegel", "Sprung")
     const val GEMISCHT = 1; const val PULS = 2; const val GLEITEN = 3; const val SPIEGEL = 4; const val WELLE = 5; const val LAUF = 6; const val FUNKEN = 7; const val PEGEL = 8; const val SPRUNG = 9
     /** Goldlicht, Anteile Rot, Grün, Blau */ val LICHT = floatArrayOf(1f, .78f, .42f)
-    /** Welche Wirkung hat Stück [i]? Gemischt wechselt sie von Stück zu Stück und ist nie zweimal hintereinander gleich */
-    fun art(wahl: Int, i: Int, saat: Long): Int { if (wahl != GEMISCHT) return wahl; val r = java.util.Random(saat * 7919 + 13); repeat(3) { r.nextInt() }; var v = -1; val n = NAMEN.size - 2; repeat(i + 1) { v = if (v < 0) r.nextInt(n) else (v + 1 + r.nextInt(n - 1)) % n }; return v + 2 }
-
+    /** Alle acht Bewegungen an, für [art] */ const val ALLE = 255
+    /** Welche Wirkung hat Stück [i]? Gemischt wechselt sie zwischen den eingeschalteten ([mix], Bit 0 = Puls) und ist nie zweimal hintereinander gleich */
+    fun art(wahl: Int, i: Int, saat: Long, mix: Int = ALLE): Int { if (wahl != GEMISCHT) return wahl; val an = (0..7).filter { mix shr it and 1 == 1 }; if (an.isEmpty()) return 0; if (an.size == 1) return an[0] + 2; val r = java.util.Random(saat * 7919 + 13); repeat(3) { r.nextInt() }; var v = -1; val n = an.size; repeat(i + 1) { v = if (v < 0) r.nextInt(n) else (v + 1 + r.nextInt(n - 1)) % n }; return an[v] + 2 }
+    /** Die eingeschalteten Bewegungen als Bits und zurück: eine einzelne steht als ihre Nummer da, mehrere als [GEMISCHT] samt Bits */
+    fun an(wahl: Int, mix: Int) = if (wahl == 0) 0 else if (wahl == GEMISCHT) mix else 1 shl wahl - 2
+    fun wahl(bits: Int) = when (Integer.bitCount(bits and ALLE)) { 0 -> 0; 1 -> Integer.numberOfTrailingZeros(bits) + 2; else -> GEMISCHT }
     /** Wie oft: Anteil [oft] der Stücke bekommt eine Bewegung, gleichmäßig über den Film verteilt; das erste Stück auf dem Drop immer */
     fun dran(i: Int, oft: Float, drop: Boolean) = drop || oft >= .995f || floor((i + 1) * oft + .5f) > floor(i * oft + .5f)
     /** Ein Augenblick: [kraft] = Stärke, 1 normal, 0 nichts, bis 2. [t] = Sekunden ab Stückanfang, [schlaege] = Schläge im Stück (s ab Stückanfang), [drop] = das Stück beginnt auf dem Drop */

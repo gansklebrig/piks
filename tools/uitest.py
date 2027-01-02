@@ -906,7 +906,7 @@ def main():
         for z, eigen in ((2, rgb[0]), (10, rgb[2])):
             for x in (q[z][0], q[z][2]):
                 if nah(x, eigen, 30) or not any(nah(x, a, 30) for a in rgb): raise RuntimeError("Ränder falsch: " + h)
-        weiter(); tipp("Format", True); time.sleep(.6); runter("Bewegung in den Rändern"); foto("rand_wirkung")
+        weiter(); tipp("Format", True); time.sleep(.6); runter("Bewegung in den Rändern, jede einzeln an und aus"); foto("rand_wirkung")
         for _ in range(6):
             if da("Pegel", 1): break
             b = finde("Puls")[2] if da("Puls", 1) else finde("Spiegel")[2]; y = (b[1] + b[3]) // 2; adb(f"input swipe 900 {y} 250 {y} 300"); time.sleep(.8)
